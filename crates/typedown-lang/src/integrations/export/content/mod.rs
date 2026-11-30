@@ -412,9 +412,9 @@ full content:
       exported.content
     );
     assert!(
-      exported.content.contains(
-        r##"<h2 id="heading-2"><a class="td-header-anchor" href="#heading-2""##
-      )
+      exported
+        .content
+        .contains(r##"<h2 id="heading-2"><a class="td-header-anchor" href="#heading-2""##)
     );
     // H1 is not a TOC entry; only H2+ headings appear in headings
     assert_eq!(exported.headings.len(), 1);
