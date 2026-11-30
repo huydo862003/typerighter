@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::serial::format::fs::CacheSession;
+use crate::serial::format::fs::{CacheSession, session_sort_key};
 use crate::tests::fixtures::identity::VersionConfig;
 use crate::{QueryStorage, SerializableQueryDatabase};
 
@@ -212,16 +212,16 @@ fn old_finalized_sessions_are_removed() {
   let dir = tempfile::tempdir().unwrap();
 
   // Run three sessions so three finalized dirs accumulate
-  let mut dirs_before: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
-  let mut last_finalized_dir: Option<PathBuf> = None;
   for index in 0u8..3 {
     let (session, _) = open_session(dir.path());
     let db = make_db();
     identity::identity(&db, identity::IdInput::new(&db, index as usize));
     finalize(session, &db);
+  }
 
-    // The new dir is the one that wasn't there before
-    let current: std::collections::HashSet<PathBuf> = fs::read_dir(dir.path())
+  // Determine the expected survivor using the same sort key as GC
+  let expected_survivor = {
+    let mut dirs: Vec<PathBuf> = fs::read_dir(dir.path())
       .unwrap()
       .filter_map(|entry| entry.ok())
       .map(|entry| entry.path())
@@ -233,9 +233,9 @@ fn old_finalized_sessions_are_removed() {
             .is_some_and(|name| name.starts_with("s-") && !name.ends_with("-working"))
       })
       .collect();
-    last_finalized_dir = current.difference(&dirs_before).next().cloned();
-    dirs_before = current;
-  }
+    dirs.sort_unstable_by_key(|path| std::cmp::Reverse(session_sort_key(path)));
+    dirs.into_iter().next().unwrap()
+  };
 
   // Opening a 4th session triggers GC, which must remove all but the most recent
   let (session, _) = open_session(dir.path());
@@ -259,12 +259,10 @@ fn old_finalized_sessions_are_removed() {
     1,
     "GC must keep only the most recent finalized session, found: {finalized_dirs:?}"
   );
-  if let Some(expected) = last_finalized_dir {
-    assert_eq!(
-      finalized_dirs[0], expected,
-      "GC must keep the most recent session dir"
-    );
-  }
+  assert_eq!(
+    finalized_dirs[0], expected_survivor,
+    "GC must keep the most recent session dir"
+  );
 }
 
 // A non-directory file named like a session dir must not be mistaken for a session

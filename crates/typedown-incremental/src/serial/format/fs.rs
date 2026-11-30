@@ -120,7 +120,7 @@ impl CacheSession {
 
 // Extract (timestamp, revision) from a finalized session dir name (s-{timestamp}-{random}-{revision})
 // Revision is the last dash-separated segment; used as a tiebreaker when two sessions share a timestamp
-fn session_sort_key(path: &Path) -> (u128, u64) {
+pub(crate) fn session_sort_key(path: &Path) -> (u128, u64) {
   let name = path
     .file_name()
     .and_then(|name| name.to_str())

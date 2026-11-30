@@ -779,7 +779,6 @@ function shrinkSidebar () {
   position: sticky;
   top: 0;
   z-index: var(--layer-td-base);
-  overflow: hidden;
 }
 
 .td-header-left {
@@ -787,7 +786,6 @@ function shrinkSidebar () {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  overflow: hidden;
 }
 
 .td-header-right {
