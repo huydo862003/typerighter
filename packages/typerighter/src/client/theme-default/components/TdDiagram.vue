@@ -1012,7 +1012,7 @@ class="td-diagram-code-row"
 }
 
 .td-diagram {
-  margin: 16px 0;
+  margin: 24px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;

@@ -447,6 +447,7 @@
   height: auto;
   display: block;
   outline: none;
+  margin: 24px 0;
 }
 
 /* PDF file card */
@@ -455,7 +456,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 12px 0;
+  margin: 24px 0;
   padding: 12px 16px;
   border: 1px solid var(--color-td-line);
   border-radius: var(--radius-td-md);
@@ -505,7 +506,7 @@
 /* Image with caption (figure) */
 
 .td-content figure:not(.td-code-block) {
-  margin: 16px 0;
+  margin: 24px 0;
   text-align: center;
 }
 

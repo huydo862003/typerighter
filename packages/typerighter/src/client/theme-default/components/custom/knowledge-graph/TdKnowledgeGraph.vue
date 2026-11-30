@@ -279,6 +279,7 @@ function closeOverlay () {
   position: relative;
   width: 100%;
   height: 500px;
+  margin: 24px 0;
   border: 1px solid var(--color-td-line);
   border-radius: var(--radius-td-lg);
   overflow: hidden;
