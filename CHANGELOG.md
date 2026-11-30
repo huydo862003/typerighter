@@ -1,3 +1,30 @@
+## [Unreleased]
+
+### Added
+
+- packages/typerighter
+  - Knowledge graph: tooltips on zoom/focus buttons, fade transition on overlay, fullscreen button on inline graph
+  - Knowledge graph: custom canvas renderer with pre-computed colors and neighbor highlighting
+  - Ctrl+K opens collapsed sidebar and focuses search
+  - Justify alignment for paragraphs and list items
+
+### Fixed
+
+- crates/typedown-lang
+  - Mid-line `- ` after bold text (e.g. `**title** - content`) no longer parsed as a bullet list
+  - Heading anchor uses `&nbsp;` to stay attached to last word without nesting `<a>` inside `<a>`
+- crates/typedown-incremental
+  - Flaky `old_finalized_sessions_are_removed` test uses same sort key as GC
+- packages/typerighter
+  - Knowledge graph: force-graph kapsule export requires double invocation (`module.default()`)
+  - Knowledge graph: node click navigates correctly (`router.go` not `router.push`)
+  - Knowledge graph: redundant watchers no longer restart simulation causing canvas smearing
+  - Header no longer overflows on mobile pushing right icons offscreen
+  - Increased spacing around images, graphs, diagrams, and embeds
+  - Inline TOC padding increased for breathing room
+- homepage
+  - Added missing Neovim commands to editor setup docs (backlinks, forward links, toggle, etc.)
+
 ## [0.71.3] - 2026-11-27
 
 ### Fixed
