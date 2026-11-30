@@ -254,32 +254,30 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let mut children = vec![];
 
     loop {
-      // Parse all inline elements on this line or nested block
-      loop {
-        let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
-        if matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
-          break;
+      // Nested indented blocks (e.g. `  - item`) are only valid at the start of a line
+      let block_indent = self.peek_md_past_whitespace_at(0);
+      if block_indent > 0 && self.is_md_block_start_at(block_indent) {
+        self.consume_md_indent(&mut children);
+        let (item, early_exit) = self.parse_md_block_element(block_indent);
+        children.push(item);
+        if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdParagraph)) {
+          self.expr_ctx_stack.exit(ExprCtx::MdParagraph);
+          return (self.emit(SyntaxKind::MdParagraph, &children), early_exit);
         }
+      } else {
+        // Consume all inline elements until end of line
+        loop {
+          let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+          if matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
+            break;
+          }
 
-        // Check for nested indented block
-        let block_indent = self.peek_md_past_whitespace_at(0);
-        // There is an indent, possible nested block
-        if block_indent > 0 && self.is_md_block_start_at(block_indent) {
-          self.consume_md_indent(&mut children);
-          let (item, early_exit) = self.parse_md_block_element(block_indent);
-          children.push(item);
-          if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdParagraph)) {
+          let (inline, early_exit) = self.parse_md_inline_element();
+          children.push(inline);
+          if early_exit.is_some() {
             self.expr_ctx_stack.exit(ExprCtx::MdParagraph);
             return (self.emit(SyntaxKind::MdParagraph, &children), early_exit);
           }
-          break;
-        }
-
-        let (inline, early_exit) = self.parse_md_inline_element();
-        children.push(inline);
-        if early_exit.is_some() {
-          self.expr_ctx_stack.exit(ExprCtx::MdParagraph);
-          return (self.emit(SyntaxKind::MdParagraph, &children), early_exit);
         }
       }
 

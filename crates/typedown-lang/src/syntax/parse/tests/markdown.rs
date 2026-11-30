@@ -124,6 +124,39 @@ fn parse_paragraph_with_nested_list() {
   );
 }
 
+// Bold followed by dash-space should remain a paragraph, not become a bullet list
+#[test]
+fn parse_bold_then_dash_is_paragraph() {
+  let tree = parse_body(
+    r#"**title** - content
+"#,
+  );
+  assert_eq!(
+    tree,
+    r####"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdBold
+        "**"
+        (MdText
+          "title")
+        "**")
+      (MdText
+        " "
+        "-"
+        " "
+        "content"))
+    "\n"))"####
+  );
+}
+
 // Parses a level-1 heading
 #[test]
 fn parse_heading_simple() {

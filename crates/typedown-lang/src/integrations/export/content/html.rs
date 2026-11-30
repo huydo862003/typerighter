@@ -1463,6 +1463,27 @@ mod tests {
     );
   }
 
+  // Bold followed by dash-space should parse as paragraph, not bullet list
+  #[test]
+  fn bold_then_dash_is_paragraph_not_list() {
+    let root = parse_body(
+      r#"
+**title** - content
+"#,
+    );
+    let paragraph = find_first(&root, SyntaxKind::MdParagraph);
+    let list = find_first(&root, SyntaxKind::MdBulletList);
+
+    assert!(
+      paragraph.is_some(),
+      "**title** - content should be parsed as a paragraph"
+    );
+    assert!(
+      list.is_none(),
+      "**title** - content should not contain a bullet list"
+    );
+  }
+
   #[test]
   fn media_in_list_item_is_detected_as_block() {
     let root = parse_body(
