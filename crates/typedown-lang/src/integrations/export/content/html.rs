@@ -193,7 +193,10 @@ impl<'a> HtmlEmitter<'a> {
     }
 
     let escaped_slug = html_escape(&slug);
-    self.write(&format!("<h{level} id=\"{escaped_slug}\">"));
+    self.write(&format!(
+      "<h{level} id=\"{escaped_slug}\"><a class=\"td-header-anchor\" href=\"#{escaped_slug}\" aria-label=\"Permalink to &quot;{}&quot;\">",
+      html_escape(&plain_text)
+    ));
     let title_html_start = self.out.len();
     // Emit rich inline content (links, bold, etc) not just plain text
     for child in heading.inline_elements() {
@@ -207,10 +210,7 @@ impl<'a> HtmlEmitter<'a> {
       title_html,
       slug: slug.clone(),
     });
-    self.write(&format!(
-      " <a class=\"td-header-anchor\" href=\"#{escaped_slug}\" aria-label=\"Permalink to &quot;{}&quot;\">&#8203;</a>",
-      html_escape(&plain_text)
-    ));
+    self.write("</a>");
     self.write(&format!("</h{level}>\n"));
   }
 
