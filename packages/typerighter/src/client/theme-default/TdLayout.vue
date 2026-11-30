@@ -779,18 +779,22 @@ function shrinkSidebar () {
   position: sticky;
   top: 0;
   z-index: var(--layer-td-base);
+  overflow: hidden;
 }
 
 .td-header-left {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .td-header-right {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .td-header-commands-btn {

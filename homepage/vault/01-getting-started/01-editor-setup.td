@@ -85,6 +85,11 @@ This puts both `typedown-lsp` and `typedown-rpc` on your PATH. The plugin picks 
 | `TypedownFormat` | Format the current file via the LSP |
 | `TypedownLint` | Show diagnostics in the location list |
 | `TypedownPasteAsset` | Paste clipboard image as an asset and insert `fref` |
+| `TypedownBacklinks` | Show pages that link to the current file (quickfix) |
+| `TypedownForwardLinks` | Show pages that the current file links to (quickfix) |
+| `TypedownCreateLinkedResource` | Create a new file and insert an `fref` to it |
+| `TypedownToggleCheckbox` | Toggle a task list checkbox on/off |
+| `TypedownToggle` | Toggle a list item between bullet, task, and numbered |
 
 Standard LSP keybindings work: `gd` (go to definition), `gr` (find references), `K` (hover), `<leader>ca` (code actions), `<leader>rn` (rename).
 

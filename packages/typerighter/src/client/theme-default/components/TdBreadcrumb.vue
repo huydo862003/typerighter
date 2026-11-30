@@ -144,6 +144,7 @@ watch(() => route.path, () => {
   font-size: var(--font-size-td-sm);
   color: var(--color-td-ink-4);
   min-width: 0;
+  overflow: hidden;
 }
 
 .td-breadcrumb-sep {
