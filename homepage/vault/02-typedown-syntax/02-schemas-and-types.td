@@ -257,21 +257,6 @@ This task is assigned to ${self.assignee.name}.
 
 The expressions are evaluated at build time. The rendered page shows the resolved values.
 
-### The content graph
-
-Every `fref` is an edge. Every `.td` file is a node. Together they form a directed graph. The type system ensures that edges connect compatible node types, and the evaluator resolves data across edges at build time.
-
-```
-    alice.td ◄────── task-1.td ──────► launch.td
-    (Person)         (Task)            (Milestone)
-                       │
-                       ▼
-                  task-2.td
-                   (Task)
-```
-
-This graph is what powers autocompletion across links, type checking of `fref` targets, and the rendered relation lists in the site.
-
 ## Putting it together
 
 Here is a schema that uses most features: primitives, enums, nullable fields, links, nested objects, and defaults.

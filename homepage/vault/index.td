@@ -131,20 +131,20 @@ Assigned to ${self.assignee.name}.
 
 Here is what Typedown gives you across the language, editor, and build pipeline.
 
-**Language** - the Typedown format gives your notes structure that tools can understand:
+**Language**. The Typedown format gives your notes structure that tools can understand:
 
 - Typed frontmatter with schemas, inheritance, and nullable fields
 - Computed fields with expressions, dot access, and closures
 - File references that link documents into a traversable graph
 
-**Editor** - an LSP server brings IDE-grade tooling to your existing editor:
+**Editor**. An LSP server brings IDE-grade tooling to your existing editor:
 
 - Autocompletion for schema fields, types, and file references
 - Type checking with inline error diagnostics
 - Go-to-definition, semantic renaming, and hover info
 - Neovim, VS Code, and Zed extensions
 
-**Build** - a CLI that turns your vault into a polished static site:
+**Build**. A CLI that turns your vault into a polished static site:
 
 - Static site generation with search and sidebar navigation
 - Syntax highlighting, math rendering, and callout blocks
