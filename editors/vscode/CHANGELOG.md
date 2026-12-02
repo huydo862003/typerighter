@@ -1,6 +1,11 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.71.5] - 2026-12-02
+
+- packages/typerighter
+  - Remove justify alignment for list items
+
 ## [0.71.4] - 2026-11-30
 
 ### Added
