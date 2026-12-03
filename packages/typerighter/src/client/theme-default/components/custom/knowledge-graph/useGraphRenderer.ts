@@ -85,7 +85,9 @@ interface GraphNode {
 }
 
 // Cache the CDN module, not the factory (each instance needs its own factory)
-let modulePromise: Promise<{ default: () => ForceGraphFactory }> | undefined;
+let modulePromise: Promise<{
+  default: () => ForceGraphFactory;
+}> | undefined;
 
 export function useGraphRenderer (
   canvasRef: Readonly<ShallowRef<HTMLDivElement | null>>,
@@ -134,6 +136,7 @@ export function useGraphRenderer (
       .onNodeClick((node: GraphNode) => router.go(withBase(getTdContentUrl(node.id))))
       .onEngineStop(() => {
         const data = graph?.graphData();
+
         if (data && 0 < data.nodes.length) {
           graph?.zoomToFit(400, 40);
         }

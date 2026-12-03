@@ -3,7 +3,7 @@ import path from 'node:path';
 import cac from 'cac';
 import pc from 'picocolors';
 import {
-  createServer,
+  createLogger, createServer,
 } from 'vite';
 import {
   buildSite,
@@ -68,6 +68,7 @@ export function cli () {
           // Skip configFile so user's vite.config.ts does not duplicate the typedown plugin
           configFile: false,
           plugins: [typedown()],
+          customLogger: createFilteredLogger(),
           server: {
             port: options.port !== undefined ? Number(options.port) : undefined,
             strictPort: options.port !== undefined,
@@ -283,14 +284,35 @@ export function cli () {
   program.parse();
 }
 
+// Vite logger that filters noisy messages
+function createFilteredLogger () {
+  const logger = createLogger();
+  const originalInfo = logger.info.bind(logger);
+
+  logger.info = (message: string, options?: {
+    timestamp?: boolean;
+  }) => {
+    if (message.includes('injected env')) return;
+    originalInfo(message, options);
+  };
+
+  return logger;
+}
+
 function handleError (command: string, error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
 
   console.error(`\n${TAG} ${pc.red(`${command} failed`)}\n`);
   console.error(pc.red(message));
-  if (error instanceof Error && error.stack) {
-    console.error(pc.red(error.stack));
+
+  if (
+    error instanceof Error
+    && error.stack
+    && process.env.TYPEDOWN_VERBOSE === '1'
+  ) {
+    console.error(pc.dim(error.stack));
   }
+
   console.error('');
   process.exit(1);
 }
