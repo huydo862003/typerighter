@@ -112,6 +112,17 @@
         {
           "command": "typedown.createLinkedResource",
           "when": "editorLangId == typedown"
+        },
+        {
+          "command": "typedown.openPreview",
+          "when": "editorLangId == typedown"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "typedown.openPreview",
+          "when": "editorLangId == typedown",
+          "group": "navigation"
         }
       ]
     },

@@ -236,11 +236,11 @@
     },
     "md-table": {
       "comment": "Table: header row, then separator, then data rows",
-      "begin": "^(\\|)(.+)(\\|)\\s*$",
+      "begin": "^\\s*(\\|)(.+)(\\|)\\s*$",
       "beginCaptures": {
-        "0": { "name": "markup.bold.table.header.typedown" },
         "1": { "name": "keyword.control.table.typedown" },
         "2": {
+          "name": "markup.bold.typedown",
           "patterns": [
             {
               "match": "\\|",
@@ -250,16 +250,16 @@
         },
         "3": { "name": "keyword.control.table.typedown" }
       },
-      "end": "(?=^\\s*$|^[^|])",
+      "end": "(?=^\\s*$|^(?!\\s*\\|))",
       "patterns": [
         {
           "comment": "Separator row: |---|---|",
-          "match": "^\\|[-:\\| ]+\\s*$",
+          "match": "^\\s*\\|[-:\\| ]+\\s*$",
           "name": "comment.line.table.separator.typedown"
         },
         {
           "comment": "Data row: | cell | cell |",
-          "match": "^(\\|)(.+)(\\|)\\s*$",
+          "match": "^\\s*(\\|)(.+)(\\|)\\s*$",
           "captures": {
             "1": { "name": "keyword.control.table.typedown" },
             "2": {
@@ -277,11 +277,12 @@
       ]
     },
     "md-list": {
-      "match": "^(\\s*)([-*]|\\d+\\.)(\\s+)(\\[[ xX]\\]\\s)?(.*)",
+      "match": "^(\\s*)([-*+]|\\d+\\.)(\\s+)(\\[[xX]\\]\\s)?(\\[[ ]\\]\\s)?(.*)",
       "captures": {
         "2": { "name": "punctuation.definition.list.begin.markdown" },
-        "4": { "name": "markup.list.checkbox.typedown" },
-        "5": {
+        "4": { "name": "markup.list.checked.typedown" },
+        "5": { "name": "markup.list.unchecked.typedown" },
+        "6": {
           "patterns": [{ "include": "#md-inline" }]
         }
       }
@@ -289,6 +290,7 @@
     "md-inline": {
       "patterns": [
         { "include": "#md-code-span" },
+        { "include": "#md-math-display" },
         { "include": "#md-math-span" },
         { "include": "#md-strong" },
         { "include": "#md-strikethrough" },
@@ -307,7 +309,17 @@
         "3": { "name": "punctuation.definition.raw.end.typedown" }
       }
     },
+    "md-math-display": {
+      "comment": "Display math $$...$$ on a single line or spanning the line",
+      "match": "(\\$\\$)(.+?)(\\$\\$)",
+      "captures": {
+        "1": { "name": "punctuation.definition.math.begin.typedown" },
+        "2": { "name": "markup.math.typedown" },
+        "3": { "name": "punctuation.definition.math.end.typedown" }
+      }
+    },
     "md-math-span": {
+      "comment": "Inline math $...$ (single dollar, not double)",
       "match": "(?<!\\$)(\\$)(?!\\$)([^$]+?)(\\$)(?!\\$)",
       "captures": {
         "1": { "name": "punctuation.definition.math.begin.typedown" },
