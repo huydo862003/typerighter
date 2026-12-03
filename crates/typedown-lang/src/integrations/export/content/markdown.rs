@@ -143,13 +143,7 @@ impl<'a> MarkdownExporter<'a> {
   }
 
   fn emit_paragraph(&mut self, node: &RedNode) {
-    let start = self.out.len();
     self.emit_inline_children(node);
-    let raw = self.out[start..].to_string();
-    // Collapse continuation lines: trim each line, join with single space
-    self.out.truncate(start);
-    let joined: String = raw.split_whitespace().collect::<Vec<_>>().join(" ");
-    self.write(&joined);
     self.newline();
   }
 
@@ -336,27 +330,61 @@ impl<'a> MarkdownExporter<'a> {
 
   fn emit_inline_children(&mut self, node: &RedNode) {
     let mut started = false;
-    self.emit_inline_children_inner(node, &mut started);
+    let mut after_newline = false;
+    self.emit_inline_children_inner(node, &mut started, &mut after_newline);
   }
 
-  fn emit_inline_children_inner(&mut self, node: &RedNode, started: &mut bool) {
+  fn emit_inline_children_inner(
+    &mut self,
+    node: &RedNode,
+    started: &mut bool,
+    after_newline: &mut bool,
+  ) {
     for child in node.children() {
       let kind = child.kind();
       // Replace newlines with a space for paragraph continuation
       if kind == SyntaxKind::Newline {
         if *started {
           self.write(" ");
+          *after_newline = true;
         }
         continue;
       }
+      // Skip whitespace/prefix tokens after a newline (continuation indent)
+      if *after_newline && matches!(kind, SyntaxKind::Whitespace | SyntaxKind::MdPrefix) {
+        continue;
+      }
+      // Continuation MdText may have leading whitespace baked in
+      if *after_newline && kind == SyntaxKind::MdText {
+        *after_newline = false;
+        self.emit_inline_trimmed_start(&child);
+        continue;
+      }
+      *after_newline = false;
       if !*started && kind == SyntaxKind::Whitespace {
         continue;
       }
       if !*started && child.as_token().is_none() && kind != SyntaxKind::InterpFragment {
-        self.emit_inline_children_inner(&child, started);
+        self.emit_inline_children_inner(&child, started, after_newline);
         continue;
       }
       *started = true;
+      self.emit_inline(&child);
+    }
+  }
+
+  // Emit an inline node but skip leading whitespace
+  fn emit_inline_trimmed_start(&mut self, node: &RedNode) {
+    if node.as_token().is_some() {
+      self.write(node.text().trim_start());
+      return;
+    }
+    let mut skipping = true;
+    for child in node.children() {
+      if skipping && child.kind() == SyntaxKind::Whitespace {
+        continue;
+      }
+      skipping = false;
       self.emit_inline(&child);
     }
   }

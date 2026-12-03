@@ -412,6 +412,16 @@ full content:
       content.contains("Deep indent here with six spaces on the next line."),
       "deep-indent continuation should collapse to one space: {content}"
     );
+
+    // Inline code spaces must be preserved across continuation
+    assert!(
+      content.contains("`foo   bar`"),
+      "inline code spaces must not be collapsed: {content}"
+    );
+    assert!(
+      content.contains("`foo   bar` must preserve spaces across continuation."),
+      "continuation after inline code should join with a space: {content}"
+    );
   }
 
   #[test]

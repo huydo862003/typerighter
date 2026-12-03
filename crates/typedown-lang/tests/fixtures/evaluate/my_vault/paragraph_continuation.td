@@ -14,3 +14,6 @@ on this continuation line either.
 
 Deep indent here
       with six spaces on the next line.
+
+Inline code `foo   bar` must preserve spaces
+across continuation.
