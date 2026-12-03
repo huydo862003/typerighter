@@ -86,6 +86,18 @@
         "command": "typedown.createLinkedResource",
         "title": "Create Linked Resource",
         "category": "Typedown"
+      },
+      {
+        "command": "typedown.onEnterKey",
+        "title": "List Continuation on Enter",
+        "category": "Typedown"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "typedown.onEnterKey",
+        "key": "enter",
+        "when": "editorTextFocus && !editorReadonly && editorLangId == typedown && !suggestWidgetVisible && !renameInputVisible && !inSnippetMode && !quickFixWidgetVisible"
       }
     ],
     "menus": {
@@ -95,6 +107,23 @@
           "when": "editorLangId == typedown"
         }
       ]
+    },
+    "configuration": {
+      "title": "Typedown",
+      "properties": {
+        "typedown.autoWrap.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically break long lines in paragraphs at the configured column"
+        },
+        "typedown.autoWrap.column": {
+          "type": "number",
+          "default": 80,
+          "minimum": 40,
+          "maximum": 200,
+          "description": "Column at which to break long lines (only applies when autoWrap is enabled)"
+        }
+      }
     },
     "configurationDefaults": {
       "[typedown]": {

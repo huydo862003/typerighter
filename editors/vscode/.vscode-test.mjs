@@ -90,4 +90,16 @@ export default defineConfig([
 		workspaceFolder: './src/tests/fixtures/basic-vault',
 		...shared,
 	},
+	{
+		label: 'list-continuation',
+		files: 'out/tests/list-continuation/**/*.test.js',
+		workspaceFolder: './src/tests/fixtures/basic-vault',
+		...shared,
+	},
+	{
+		label: 'auto-wrap',
+		files: 'out/tests/auto-wrap/**/*.test.js',
+		workspaceFolder: './src/tests/fixtures/basic-vault',
+		...shared,
+	},
 ]);

@@ -17,3 +17,11 @@ export {
 export {
   PasteHandlerManager,
 } from './pasteHandler';
+
+export {
+  ListContinuationManager,
+} from './listContinuation';
+
+export {
+  AutoWrapManager,
+} from './autoWrap';

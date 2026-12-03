@@ -4,7 +4,9 @@ import {
   window,
 } from 'vscode';
 import {
+  AutoWrapManager,
   ExtensionContextManager,
+  ListContinuationManager,
   LogManager,
   LspManager,
   SchemaTemplateManager,
@@ -28,6 +30,8 @@ export function activate (context: ExtensionContext) {
 
   context.subscriptions.push(SchemaTemplateManager.getInstance());
   context.subscriptions.push(PasteHandlerManager.getInstance());
+  context.subscriptions.push(ListContinuationManager.getInstance());
+  context.subscriptions.push(AutoWrapManager.getInstance());
 
   // Create Linked Resource command: triggers code actions filtered to linking actions
   context.subscriptions.push(
