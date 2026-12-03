@@ -43,32 +43,35 @@ export class AutoWrapManager implements Disposable {
 
     const column = config.get<number>('column', 80);
 
-    for (const change of event.contentChanges) {
-      // Only trigger on single-character inserts (typing)
-      if (change.text.length !== 1 || change.text === '\n') continue;
+    // Only process the last change to avoid stale line references with multi-cursor
+    const change = event.contentChanges[event.contentChanges.length - 1];
 
-      const line = event.document.lineAt(change.range.start.line);
-      const lineText = line.text;
+    if (!change) return;
 
-      // Skip block-level syntax lines
-      if (SKIP_LINE_RE.test(lineText)) continue;
+    // Only trigger on single-character inserts (typing), skip newlines to prevent recursion
+    if (change.text.length !== 1 || change.text === '\n') return;
 
-      // Only wrap if the line exceeds the column
-      if (lineText.length <= column) continue;
+    const line = event.document.lineAt(change.range.start.line);
+    const lineText = line.text;
 
-      // Find the last space before or at the column
-      const breakAt = lineText.lastIndexOf(' ', column);
+    // Skip block-level syntax lines
+    if (SKIP_LINE_RE.test(lineText)) return;
 
-      if (breakAt <= 0) continue;
+    // Only wrap if the line exceeds the column
+    if (lineText.length <= column) return;
 
-      const edit = new WorkspaceEdit();
+    // Find the last space before or at the column
+    const breakAt = lineText.lastIndexOf(' ', column);
 
-      edit.replace(
-        event.document.uri,
-        new Range(new Position(line.lineNumber, breakAt), new Position(line.lineNumber, breakAt + 1)),
-        '\n',
-      );
-      void workspace.applyEdit(edit);
-    }
+    if (breakAt <= 0) return;
+
+    const edit = new WorkspaceEdit();
+
+    edit.replace(
+      event.document.uri,
+      new Range(new Position(line.lineNumber, breakAt), new Position(line.lineNumber, breakAt + 1)),
+      '\n',
+    );
+    void workspace.applyEdit(edit);
   }
 }
