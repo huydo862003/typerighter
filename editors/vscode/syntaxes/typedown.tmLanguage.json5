@@ -121,9 +121,9 @@
 
     /* markdown mode */
     "md-heading": {
-      "match": "^(#{1,6})\\s+(.*)",
+      "match": "^\\s*(#{1,6})\\s+(.*)",
       "captures": {
-        "1": { "name": "markup.heading.typedown" },
+        "1": { "name": "punctuation.definition.heading.typedown" },
         "2": {
           "name": "markup.heading.typedown",
           "patterns": [{ "include": "#md-inline" }]
@@ -145,11 +145,11 @@
       "contentName": "markup.raw.block.typedown"
     },
     "md-math-block": {
-      "begin": "^(\\$\\$+)\\s*$",
-      "end": "^(\\1)\\s*$",
-      "beginCaptures": { "0": { "name": "keyword.control.math.begin.typedown" } },
-      "endCaptures": { "0": { "name": "keyword.control.math.end.typedown" } },
-      "contentName": "meta.embedded.math.typedown"
+      "begin": "^\\s*(\\$\\$+)\\s*$",
+      "end": "^\\s*(\\$\\$+)\\s*$",
+      "beginCaptures": { "1": { "name": "punctuation.definition.math.begin.typedown" } },
+      "endCaptures": { "1": { "name": "punctuation.definition.math.end.typedown" } },
+      "contentName": "markup.math.typedown"
     },
     "md-container": {
       "begin": "^(:::)\\s+([\\w-]+)\\s*(\\{[^}]*\\})?\\s*(.*)?",
@@ -168,10 +168,8 @@
       },
       "patterns": [
         { "include": "#md-container-slot-separator" },
-        { "include": "#md-fenced-code" },
-        { "include": "#md-math-block" },
-        { "include": "#md-list" },
-        { "include": "#md-inline" }
+        { "include": "#md-container" },
+        { "include": "#md-block" }
       ]
     },
     "md-container-props": {
@@ -304,41 +302,41 @@
     "md-code-span": {
       "match": "(`+)(.+?)(\\1)",
       "captures": {
-        "1": { "name": "markup.inline.raw.typedown" },
-        "2": { "name": "markup.inline.raw.typedown" },
-        "3": { "name": "markup.inline.raw.typedown" }
+        "1": { "name": "punctuation.definition.raw.begin.typedown" },
+        "2": { "name": "markup.inline.raw.string.typedown" },
+        "3": { "name": "punctuation.definition.raw.end.typedown" }
       }
     },
     "md-math-span": {
-      "match": "(\\$)([^$]+)(\\$)",
+      "match": "(?<!\\$)(\\$)(?!\\$)([^$]+?)(\\$)(?!\\$)",
       "captures": {
-        "1": { "name": "keyword.control.math.begin.typedown" },
-        "2": { "name": "meta.embedded.math.typedown" },
-        "3": { "name": "keyword.control.math.end.typedown" }
+        "1": { "name": "punctuation.definition.math.begin.typedown" },
+        "2": { "name": "markup.math.typedown" },
+        "3": { "name": "punctuation.definition.math.end.typedown" }
       }
     },
     "md-strong": {
       "match": "(\\*\\*|__)(.+?)(\\1)",
       "captures": {
-        "1": { "name": "markup.bold.typedown" },
+        "1": { "name": "punctuation.definition.bold.typedown" },
         "2": { "name": "markup.bold.typedown" },
-        "3": { "name": "markup.bold.typedown" }
+        "3": { "name": "punctuation.definition.bold.typedown" }
       }
     },
     "md-strikethrough": {
       "match": "(~~)(.+?)(~~)",
       "captures": {
-        "1": { "name": "keyword.control.strikethrough.begin.typedown" },
+        "1": { "name": "punctuation.definition.strikethrough.begin.typedown" },
         "2": { "name": "markup.strikethrough.typedown" },
-        "3": { "name": "keyword.control.strikethrough.end.typedown" }
+        "3": { "name": "punctuation.definition.strikethrough.end.typedown" }
       }
     },
     "md-emphasis": {
       "match": "(\\*|_)(.+?)(\\1)",
       "captures": {
-        "1": { "name": "markup.italic.typedown" },
+        "1": { "name": "punctuation.definition.italic.typedown" },
         "2": { "name": "markup.italic.typedown" },
-        "3": { "name": "markup.italic.typedown" }
+        "3": { "name": "punctuation.definition.italic.typedown" }
       }
     },
     "md-image": {
@@ -346,14 +344,14 @@
       "captures": {
         "1": { "name": "punctuation.definition.image.typedown" },
         "2": { "name": "string.other.link.description.typedown" },
-        "3": { "name": "markup.underline.link.typedown" }
+        "3": { "name": "string.other.link.image.typedown" }
       }
     },
     "md-link": {
       "match": "\\[([^\\]]*)\\]\\(([^)]+)\\)",
       "captures": {
         "1": { "name": "string.other.link.title.typedown" },
-        "2": { "name": "markup.underline.link.typedown" }
+        "2": { "name": "string.other.link.typedown" }
       }
     },
     "md-escape": {
