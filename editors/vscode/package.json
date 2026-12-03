@@ -147,6 +147,74 @@
       "[typedown]": {
         "editor.tabSize": 2,
         "editor.insertSpaces": true
+      },
+      "editor.tokenColorCustomizations": {
+        "textMateRules": [
+          {
+            "scope": "meta.embedded.math.typedown",
+            "settings": { "foreground": "#C3E88D" }
+          },
+          {
+            "scope": "punctuation.definition.math.begin.typedown, punctuation.definition.math.end.typedown",
+            "settings": { "foreground": "#89DDFF" }
+          },
+          {
+            "scope": "markup.heading.typedown",
+            "settings": { "foreground": "#82AAFF", "fontStyle": "bold" }
+          },
+          {
+            "scope": "punctuation.definition.heading.typedown",
+            "settings": { "foreground": "#82AAFF" }
+          },
+          {
+            "scope": "markup.bold.typedown",
+            "settings": { "fontStyle": "bold" }
+          },
+          {
+            "scope": "markup.italic.typedown",
+            "settings": { "fontStyle": "italic" }
+          },
+          {
+            "scope": "markup.strikethrough.typedown",
+            "settings": { "fontStyle": "strikethrough" }
+          },
+          {
+            "scope": "markup.inline.raw.string.typedown",
+            "settings": { "foreground": "#F78C6C" }
+          },
+          {
+            "scope": "markup.list.checked.typedown",
+            "settings": { "foreground": "#C3E88D" }
+          },
+          {
+            "scope": "markup.list.unchecked.typedown",
+            "settings": { "foreground": "#676E95" }
+          },
+          {
+            "scope": "string.other.link.title.typedown, string.other.link.description.typedown",
+            "settings": { "foreground": "#82AAFF" }
+          },
+          {
+            "scope": "string.other.link.typedown, string.other.link.image.typedown",
+            "settings": { "foreground": "#676E95" }
+          },
+          {
+            "scope": "punctuation.definition.container.typedown, keyword.control.container.begin.typedown, keyword.control.container.end.typedown",
+            "settings": { "foreground": "#C792EA" }
+          },
+          {
+            "scope": "string.other.container.title.typedown",
+            "settings": { "foreground": "#FFCB6B" }
+          },
+          {
+            "scope": "punctuation.definition.slot.typedown, keyword.control.container.separator.typedown",
+            "settings": { "foreground": "#FFCB6B" }
+          },
+          {
+            "scope": "comment.line.table.separator.typedown",
+            "settings": { "foreground": "#676E95" }
+          }
+        ]
       }
     },
     "grammars": [
@@ -160,8 +228,7 @@
         "scopeName": "source.typedown",
         "path": "./syntaxes/typedown.tmLanguage.json",
         "embeddedLanguages": {
-          "meta.embedded.math.typedown": "latex",
-          "markup.math.typedown": "latex"
+          "meta.embedded.math.typedown": "latex"
         }
       },
       {
