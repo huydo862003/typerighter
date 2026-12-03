@@ -35,6 +35,7 @@ import {
 export class LspManager implements Disposable {
   private static instance: LspManager | undefined;
   private client: LanguageClient | undefined;
+  private serverProcess: ReturnType<typeof spawn> | undefined;
   private disposed = false;
 
   private constructor () {}
@@ -90,7 +91,13 @@ export class LspManager implements Disposable {
     this.client = new LanguageClient(
       'typedown-lsp',
       'Typedown LSP',
-      (): Promise<StreamInfo> => startLspServer(binaryPath),
+      async (): Promise<StreamInfo> => {
+        const handle = await startLspServer(binaryPath);
+
+        this.serverProcess = handle.process;
+
+        return handle.stream;
+      },
       clientOptions,
     );
 
@@ -107,15 +114,22 @@ export class LspManager implements Disposable {
 
   dispose (): Thenable<void> {
     this.disposed = true;
+    this.serverProcess?.kill();
+    this.serverProcess = undefined;
 
     return this.client?.stop() ?? Promise.resolve();
   }
 }
 
+interface ServerHandle {
+  stream: StreamInfo;
+  process: ReturnType<typeof spawn>;
+}
+
 // Spawn the LSP binary and read the TCP port it prints to stdout
-function startLspServer (binaryPath: string): Promise<StreamInfo> {
+function startLspServer (binaryPath: string): Promise<ServerHandle> {
   return new Promise((resolve, reject) => {
-    const process = spawn(binaryPath, [], {
+    const serverProcess = spawn(binaryPath, [], {
       stdio: [
         'ignore',
         'pipe',
@@ -123,14 +137,14 @@ function startLspServer (binaryPath: string): Promise<StreamInfo> {
       ],
     });
 
-    const cleanup = () => process.kill();
+    const cleanup = () => serverProcess.kill();
 
-    process.on('error', (error) => {
+    serverProcess.on('error', (error) => {
       cleanup();
       reject(error);
     });
 
-    if (!process.stdout) {
+    if (!serverProcess.stdout) {
       reject(new Error('LSP process stdout is not available'));
 
       return;
@@ -138,7 +152,7 @@ function startLspServer (binaryPath: string): Promise<StreamInfo> {
 
     // Read one line from stdout - the binary prints its TCP address on startup
     const reader = createInterface({
-      input: process.stdout,
+      input: serverProcess.stdout,
     });
 
     reader.once('line', (line) => {
@@ -161,8 +175,11 @@ function startLspServer (binaryPath: string): Promise<StreamInfo> {
         port,
       }, () => {
         resolve({
-          reader: socket,
-          writer: socket,
+          stream: {
+            reader: socket,
+            writer: socket,
+          },
+          process: serverProcess,
         });
       });
 
