@@ -84,7 +84,8 @@ interface GraphNode {
   __neighbors?: Set<string>;
 }
 
-let forceGraphPromise: Promise<ForceGraphFactory> | undefined;
+// Cache the CDN module, not the factory (each instance needs its own factory)
+let modulePromise: Promise<{ default: () => ForceGraphFactory }> | undefined;
 
 export function useGraphRenderer (
   canvasRef: Readonly<ShallowRef<HTMLDivElement | null>>,
@@ -131,7 +132,12 @@ export function useGraphRenderer (
       .linkLineDash(dashLink)
       .onNodeHover(handleNodeHover)
       .onNodeClick((node: GraphNode) => router.go(withBase(getTdContentUrl(node.id))))
-      .onEngineStop(() => graph?.zoomToFit(400, 40))
+      .onEngineStop(() => {
+        const data = graph?.graphData();
+        if (data && 0 < data.nodes.length) {
+          graph?.zoomToFit(400, 40);
+        }
+      })
       .onZoom((transform) => {
         currentZoom.value = transform.k;
       });
@@ -142,7 +148,7 @@ export function useGraphRenderer (
 
   // Pre-compute colors, radii, and neighbor sets at data load time
   function updateData () {
-    if (!canvasRef.value || !graph) return;
+    if (!graph) return;
 
     const data = filteredData.value;
 
@@ -181,6 +187,11 @@ export function useGraphRenderer (
       nodes,
       links,
     });
+
+    // Data may arrive after initial mount via HMR, fit the view
+    if (0 < nodes.length) {
+      graph.zoomToFit(400, 40);
+    }
   }
 
   function paintNode (node: GraphNode, context: CanvasRenderingContext2D, globalScale: number) {
@@ -332,13 +343,13 @@ function extractLinkEndpoints (link: GraphLink): {
   };
 }
 
-function loadForceGraph (): Promise<ForceGraphFactory> {
-  if (!forceGraphPromise) {
-    // force-graph uses kapsule: module.default is a component definition,
-    // calling it with no args returns the actual factory (container => instance)
-    forceGraphPromise = import(/* @vite-ignore */ CDN_URL)
-      .then((module) => module.default() as ForceGraphFactory);
+// Each call creates a fresh factory so multiple instances don't share kapsule state
+async function loadForceGraph (): Promise<ForceGraphFactory> {
+  if (!modulePromise) {
+    modulePromise = import(/* @vite-ignore */ CDN_URL);
   }
 
-  return forceGraphPromise;
+  const module = await modulePromise;
+
+  return module.default() as ForceGraphFactory;
 }
