@@ -10,7 +10,6 @@
 
 - crates/typedown-lang
   - Paragraph continuation lines joined without space in markdown export
-  - Mid-line `- ` after bold text parsed as bullet list
 - packages/typerighter
   - Multiple inline knowledge graphs on same page share kapsule state
   - Knowledge graph zoomToFit on empty data produces NaN zoom

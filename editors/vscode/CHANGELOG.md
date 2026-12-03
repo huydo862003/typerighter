@@ -1,6 +1,24 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.71.6] - 2026-12-03
+
+### Added
+
+- editors/vscode
+  - Ordered list continuation increments number on Enter (1. -> 2. -> 3.)
+  - Auto-wrap long paragraph lines at configurable column (typedown.autoWrap.enabled, typedown.autoWrap.column)
+
+### Fixed
+
+- crates/typedown-lang
+  - Paragraph continuation lines joined without space in markdown export
+- packages/typerighter
+  - Multiple inline knowledge graphs on same page share kapsule state
+  - Knowledge graph zoomToFit on empty data produces NaN zoom
+- examples
+  - Add knowledge graph and paragraph continuation to project tracker
+
 ## [0.71.5] - 2026-12-02
 
 - packages/typerighter
