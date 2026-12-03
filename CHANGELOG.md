@@ -1,3 +1,11 @@
+## [0.72.1] - 2026-12-03
+
+### Fixed
+
+- editors/vscode
+  - Syntax highlighting grammar fixes now applied to json5 source (were lost on rebuild from json5)
+  - LSP server process killed when extension disposes (no more zombie processes after closing VS Code)
+
 ## [0.72.0] - 2026-12-03
 
 ### Added
