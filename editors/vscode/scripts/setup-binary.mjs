@@ -47,6 +47,8 @@ if (mode === 'local') {
     process.exit(1);
   }
   mkdirSync(binDir, { recursive: true });
+  // Remove the old binary first to avoid ETXTBSY if it's still running
+  rmSync(binDest, { force: true });
   copyFileSync(source, binDest);
   console.log(`Copied ${source} -> ${binDest}`);
 } else if (mode === 'staging') {
