@@ -72,7 +72,8 @@
         "icon": {
           "light": "./icons/typedown-yaml.svg",
           "dark": "./icons/typedown-yaml.svg"
-        }
+        },
+        "configuration": "./yaml-language-configuration.json"
       }
     ],
     "snippets": [
@@ -91,13 +92,19 @@
         "command": "typedown.onEnterKey",
         "title": "List Continuation on Enter",
         "category": "Typedown"
+      },
+      {
+        "command": "typedown.openPreview",
+        "title": "Open Preview",
+        "category": "Typedown",
+        "icon": "$(open-preview)"
       }
     ],
     "keybindings": [
       {
         "command": "typedown.onEnterKey",
         "key": "enter",
-        "when": "editorTextFocus && !editorReadonly && editorLangId == typedown && !suggestWidgetVisible && !renameInputVisible && !inSnippetMode && !quickFixWidgetVisible"
+        "when": "editorTextFocus && !editorReadonly && editorLangId == typedown && !suggestWidgetVisible && !renameInputVisible && !inSnippetMode && !quickFixWidgetVisible && !inlineSuggestVisible"
       }
     ],
     "menus": {
@@ -133,11 +140,17 @@
     },
     "grammars": [
       {
+        "language": "typedown-yaml",
+        "scopeName": "source.typedown-yaml",
+        "path": "./syntaxes/typedown-yaml.tmLanguage.json"
+      },
+      {
         "language": "typedown",
         "scopeName": "source.typedown",
         "path": "./syntaxes/typedown.tmLanguage.json",
         "embeddedLanguages": {
-          "meta.embedded.math.typedown": "latex"
+          "meta.embedded.math.typedown": "latex",
+          "markup.math.typedown": "latex"
         }
       },
       {
