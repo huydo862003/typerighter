@@ -1,6 +1,6 @@
 {
   "name": "project_tracker",
-  "version": "0.71.6",
+  "version": "0.72.0",
   "private": true,
   "type": "module",
   "scripts": {

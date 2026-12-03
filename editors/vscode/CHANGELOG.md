@@ -1,6 +1,30 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.72.0] - 2026-12-03
+
+### Added
+
+- editors/vscode
+  - Live preview panel with singleton dev server (`Typedown: Open Preview`)
+  - Decorations for code blocks, math blocks, containers (colored by type), and blockquotes
+  - Syntax highlighting for `typedown.yaml` / `typedown.yml` config files
+
+### Fixed
+
+- crates/typedown-lang
+  - Paragraph continuation preserves spaces inside inline code and math spans
+- editors/vscode
+  - `$$` math block detection broken by inline `$` matching
+  - Code block syntax injection broken by `{3,5-7}` line range annotation
+  - Link/image URL no longer shows underline decoration
+  - Container `:::`, slot separator `===`, and `[[shorthand]]` get distinct punctuation colors
+  - Auto-wrap avoids stale line references with multi-cursor edits
+  - Enter keybinding does not intercept Copilot inline suggestions
+  - Preview iframe CSP allows localhost dev server
+  - Preview server cleanup works on Windows (taskkill /T)
+  - Decoration updates debounced to avoid per-keystroke full scan
+
 ## [0.71.6] - 2026-12-03
 
 ### Added
