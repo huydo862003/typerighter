@@ -112,12 +112,15 @@ export class LspManager implements Disposable {
     return LspManager.instance;
   }
 
-  dispose (): Thenable<void> {
+  async dispose (): Promise<void> {
     this.disposed = true;
-    this.serverProcess?.kill();
-    this.serverProcess = undefined;
 
-    return this.client?.stop() ?? Promise.resolve();
+    // Stop LSP client first (sends shutdown request)
+    await (this.client?.stop() ?? Promise.resolve());
+
+    // Then signal the server to save cache and exit
+    this.serverProcess?.kill('SIGTERM');
+    this.serverProcess = undefined;
   }
 }
 

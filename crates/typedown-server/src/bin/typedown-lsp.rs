@@ -6,6 +6,8 @@ use lsp_types::{
   ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind,
   WorkDoneProgressOptions, WorkspaceFileOperationsServerCapabilities, WorkspaceServerCapabilities,
 };
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use typedown_server::core::logger;
 use typedown_server::core::multiproject::Multiproject;
 use typedown_server::core::transport::{self, accept_tcp};
@@ -165,7 +167,22 @@ pub fn main() -> anyhow::Result<()> {
     let (mut connection, mut io_handle, listener, _) = transport::connect_tcp(&addr, port)?;
     let mut multiproject = Multiproject::default();
 
+    // Handle SIGTERM gracefully so the cache is saved before exit
+    let shutdown_flag = Arc::new(AtomicBool::new(false));
+    {
+      let flag = shutdown_flag.clone();
+      ctrlc::set_handler(move || {
+        flag.store(true, Ordering::SeqCst);
+      })
+      .ok();
+    }
+
     loop {
+      if shutdown_flag.load(Ordering::SeqCst) {
+        log::info!("Received shutdown signal");
+        break;
+      }
+
       let (init_id, init_params) = connection.initialize_start()?;
       let init_data = serde_json::to_value(make_init_result(&capabilities))?;
       connection.initialize_finish(init_id, init_data)?;
@@ -181,6 +198,11 @@ pub fn main() -> anyhow::Result<()> {
       multiproject = server.disconnect();
 
       io_handle.join();
+
+      if shutdown_flag.load(Ordering::SeqCst) {
+        log::info!("Received shutdown signal");
+        break;
+      }
 
       match accept_tcp(&listener) {
         Ok((conn, io, _)) => {

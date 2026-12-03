@@ -48,8 +48,9 @@ export class AutoWrapManager implements Disposable {
 
     if (!change) return;
 
-    // Only trigger on single-character inserts (typing), skip newlines to prevent recursion
-    if (change.text.length !== 1 || change.text === '\n') return;
+    // Skip newlines to prevent recursion, skip multi-line inserts (paste)
+    if (change.text.includes('\n')) return;
+    if (change.text.length === 0) return;
 
     const line = event.document.lineAt(change.range.start.line);
     const lineText = line.text;
