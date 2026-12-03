@@ -657,10 +657,16 @@ components.describe('component check', () => {
         timeout: 15_000,
       });
 
-      const hasWarning = testProject.serverStderr.some((line) =>
-        line.includes('unknown prop'));
+      // Wait for the vault check diagnostic to appear in stderr
+      // Diagnostic messages are capitalized so match case-insensitively
+      await expect(async () => {
+        const hasWarning = testProject.serverStderr.some((line) =>
+          line.toLowerCase().includes('unknown prop'));
 
-      expect(hasWarning).toBe(true);
+        expect(hasWarning).toBe(true);
+      }).toPass({
+        timeout: 30_000,
+      });
     },
   );
 });
