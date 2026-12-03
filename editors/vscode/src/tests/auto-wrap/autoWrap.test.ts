@@ -53,7 +53,7 @@ suite('Auto Wrap', () => {
     await editor.edit((editBuilder) => {
       editBuilder.insert(endPosition, ' wrap');
     });
-    await pauseMs(300);
+    await pauseMs(1000);
 
     // The line should have been split
     const lineCount = document.lineCount;
