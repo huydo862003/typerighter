@@ -20,7 +20,7 @@
     "theme": "dark"
   },
   "author": "Huy-DNA <huydo862003@gmail.com>",
-  "version": "0.72.1",
+  "version": "0.72.2",
   "icon": "icons/typedown.png",
   "engines": {
     "vscode": "^1.140.0"
@@ -152,67 +152,100 @@
         "textMateRules": [
           {
             "scope": "meta.embedded.math.typedown",
-            "settings": { "foreground": "#C3E88D" }
+            "settings": {
+              "foreground": "#C3E88D"
+            }
           },
           {
             "scope": "punctuation.definition.math.begin.typedown, punctuation.definition.math.end.typedown",
-            "settings": { "foreground": "#89DDFF" }
+            "settings": {
+              "foreground": "#89DDFF"
+            }
           },
           {
             "scope": "markup.heading.typedown",
-            "settings": { "foreground": "#82AAFF", "fontStyle": "bold" }
+            "settings": {
+              "foreground": "#82AAFF",
+              "fontStyle": "bold"
+            }
           },
           {
             "scope": "punctuation.definition.heading.typedown",
-            "settings": { "foreground": "#82AAFF" }
+            "settings": {
+              "foreground": "#82AAFF"
+            }
           },
           {
             "scope": "markup.bold.typedown",
-            "settings": { "fontStyle": "bold" }
+            "settings": {
+              "fontStyle": "bold"
+            }
           },
           {
             "scope": "markup.italic.typedown",
-            "settings": { "fontStyle": "italic" }
+            "settings": {
+              "fontStyle": "italic"
+            }
           },
           {
             "scope": "markup.strikethrough.typedown",
-            "settings": { "fontStyle": "strikethrough" }
+            "settings": {
+              "fontStyle": "strikethrough"
+            }
           },
           {
             "scope": "markup.inline.raw.string.typedown",
-            "settings": { "foreground": "#F78C6C" }
+            "settings": {
+              "foreground": "#F78C6C"
+            }
           },
           {
             "scope": "markup.list.checked.typedown",
-            "settings": { "foreground": "#C3E88D" }
+            "settings": {
+              "foreground": "#C3E88D"
+            }
           },
           {
             "scope": "markup.list.unchecked.typedown",
-            "settings": { "foreground": "#676E95" }
+            "settings": {
+              "foreground": "#676E95"
+            }
           },
           {
             "scope": "string.other.link.title.typedown, string.other.link.description.typedown",
-            "settings": { "foreground": "#82AAFF" }
+            "settings": {
+              "foreground": "#82AAFF"
+            }
           },
           {
             "scope": "string.other.link.typedown, string.other.link.image.typedown",
-            "settings": { "foreground": "#676E95" }
+            "settings": {
+              "foreground": "#676E95"
+            }
           },
           {
             "scope": "punctuation.definition.container.typedown, keyword.control.container.begin.typedown, keyword.control.container.end.typedown",
-            "settings": { "foreground": "#C792EA" }
+            "settings": {
+              "foreground": "#C792EA"
+            }
           },
           {
             "scope": "string.other.container.title.typedown",
-            "settings": { "foreground": "#FFCB6B" }
+            "settings": {
+              "foreground": "#FFCB6B"
+            }
           },
           {
             "scope": "punctuation.definition.slot.typedown, keyword.control.container.separator.typedown",
-            "settings": { "foreground": "#FFCB6B" }
+            "settings": {
+              "foreground": "#FFCB6B"
+            }
           },
           {
             "scope": "comment.line.table.separator.typedown",
-            "settings": { "foreground": "#676E95" }
+            "settings": {
+              "foreground": "#676E95"
+            }
           }
         ]
       }

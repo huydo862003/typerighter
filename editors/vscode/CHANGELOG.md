@@ -1,6 +1,31 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.72.2] - 2026-12-03
+
+### Added
+
+- editors/vscode
+  - Preview button in editor title bar for `.td` files
+  - LaTeX injection for math spans (colorful `\frac`, `\text`, etc.)
+  - Token colors for math, headings, code spans, links, containers, checkboxes, tables
+  - Display math `$$...$$` on a single line now highlighted
+
+### Fixed
+
+- crates/typedown-lang
+  - Diagnostic messages now start with a capital letter
+  - Paragraph continuation preserves spaces inside inline code spans
+- crates/typedown-server
+  - LSP handles SIGTERM gracefully, saves cache before exit
+- editors/vscode
+  - Syntax highlighting grammar fixes applied to json5 source (were lost on rebuild)
+  - LSP server process killed on extension dispose (no zombie processes)
+  - `build:local` removes old binary before copy to avoid ETXTBSY
+  - Table highlighting works with leading whitespace
+  - Container `:::` supports nested containers in grammar
+  - Inline math `$` no longer matches `$$`
+
 ## [0.72.1] - 2026-12-03
 
 ### Fixed
