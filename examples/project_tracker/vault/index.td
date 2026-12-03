@@ -1,7 +1,11 @@
 
-A sample vault that tracks **people**, **projects**, and **tasks** across a development team.
+A sample vault that tracks **people**, **projects**, and **tasks**
+across a development team. Each person, project, and task is a typed
+document with schema validation, file references, and computed fields.
 
 See the [Navigation Guide](navigation) for keyboard shortcuts and tips.
+
+[[knowledge-graph]]
 
 [[directory-index]]
 
