@@ -1,0 +1,8 @@
+{
+  "scopeName": "source.typedown-yaml",
+  "patterns": [
+    {
+      "include": "source.yaml"
+    }
+  ]
+}

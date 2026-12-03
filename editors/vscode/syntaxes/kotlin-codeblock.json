@@ -3,7 +3,7 @@
   "injectionSelector": "L:source.typedown",
   "patterns": [
     {
-      "begin": "(^```+)(kotlin|kt)\\s*$",
+      "begin": "(^```+)(kotlin|kt)(\\{[^}]*\\})?\\s*$",
       "end": "^(\\1)\\s*$",
       "beginCaptures": {
         "1": {
@@ -11,6 +11,9 @@
         },
         "2": {
           "name": "entity.name.tag.td"
+        },
+        "3": {
+          "name": "comment.line.code-range.td"
         }
       },
       "endCaptures": {
