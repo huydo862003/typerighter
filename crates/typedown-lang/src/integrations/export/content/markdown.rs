@@ -143,7 +143,13 @@ impl<'a> MarkdownExporter<'a> {
   }
 
   fn emit_paragraph(&mut self, node: &RedNode) {
+    let start = self.out.len();
     self.emit_inline_children(node);
+    let raw = self.out[start..].to_string();
+    // Collapse continuation lines: trim each line, join with single space
+    self.out.truncate(start);
+    let joined: String = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    self.write(&joined);
     self.newline();
   }
 
@@ -336,7 +342,11 @@ impl<'a> MarkdownExporter<'a> {
   fn emit_inline_children_inner(&mut self, node: &RedNode, started: &mut bool) {
     for child in node.children() {
       let kind = child.kind();
+      // Replace newlines with a space for paragraph continuation
       if kind == SyntaxKind::Newline {
+        if *started {
+          self.write(" ");
+        }
         continue;
       }
       if !*started && kind == SyntaxKind::Whitespace {

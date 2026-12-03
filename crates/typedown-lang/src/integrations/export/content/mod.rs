@@ -378,6 +378,43 @@ full content:
   }
 
   #[test]
+  fn markdown_paragraph_continuation_joins_with_space() {
+    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "paragraph_continuation.td");
+    let exported = export_page_resource_markdown(&db, project, file).expect("should export");
+    let content = &exported.content;
+
+    // Continuation line should be joined with a single space
+    assert!(
+      content.contains("paragraph that continues on the next line"),
+      "continuation lines should join with a space: {content}"
+    );
+
+    // Bold + dash should stay as a single paragraph
+    assert!(
+      content.contains("**bold title** - with a dash"),
+      "bold + dash should remain inline: {content}"
+    );
+
+    // Indented continuation should also join with a single space
+    assert!(
+      content.contains("Paragraph with indented continuation and another line."),
+      "indented continuation should join with a space: {content}"
+    );
+
+    // No-indent continuation
+    assert!(
+      content.contains("No indent at all on this continuation line either."),
+      "no-indent continuation should join with a space: {content}"
+    );
+
+    // Deep indent continuation
+    assert!(
+      content.contains("Deep indent here with six spaces on the next line."),
+      "deep-indent continuation should collapse to one space: {content}"
+    );
+  }
+
+  #[test]
   fn markdown_export_body_only_file() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "body_only.td");
     let exported =
