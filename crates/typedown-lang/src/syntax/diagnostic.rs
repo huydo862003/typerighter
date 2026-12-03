@@ -251,7 +251,13 @@ impl TdDiagnostic {
   }
 
   pub fn message(&self) -> String {
-    self.kind.message()
+    let message = self.kind.message();
+    let mut chars = message.chars();
+
+    match chars.next() {
+      None => message,
+      Some(first) => first.to_uppercase().to_string() + chars.as_str(),
+    }
   }
 }
 
