@@ -154,8 +154,6 @@ export class PreviewManager implements Disposable {
 
       const cwd = workspaceFolder.uri.fsPath;
 
-      const isWindows = process.platform === 'win32';
-
       this.serverProcess = spawn('npx', ['typerighter'], {
         cwd,
         stdio: [
@@ -163,8 +161,8 @@ export class PreviewManager implements Disposable {
           'pipe',
           'pipe',
         ],
-        shell: isWindows,
-        detached: !isWindows,
+        shell: true,
+        detached: process.platform !== 'win32',
       });
 
       const timeout = setTimeout(() => {
