@@ -23,10 +23,6 @@ export {
 } from './listContinuation';
 
 export {
-  AutoWrapManager,
-} from './autoWrap';
-
-export {
   DecorationManager,
 } from './decorations';
 

@@ -126,27 +126,13 @@
         }
       ]
     },
-    "configuration": {
-      "title": "Typedown",
-      "properties": {
-        "typedown.autoWrap.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatically break long lines in paragraphs at the configured column"
-        },
-        "typedown.autoWrap.column": {
-          "type": "number",
-          "default": 80,
-          "minimum": 40,
-          "maximum": 200,
-          "description": "Column at which to break long lines (only applies when autoWrap is enabled)"
-        }
-      }
-    },
     "configurationDefaults": {
       "[typedown]": {
+        "editor.wordWrap": "on",
+        "editor.wordWrapColumn": 100,
         "editor.tabSize": 2,
-        "editor.insertSpaces": true
+        "editor.insertSpaces": true,
+        "editor.unicodeHighlight.ambiguousCharacters": false
       },
       "editor.tokenColorCustomizations": {
         "textMateRules": [

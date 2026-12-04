@@ -4,7 +4,6 @@ import {
   window,
 } from 'vscode';
 import {
-  AutoWrapManager,
   DecorationManager,
   ExtensionContextManager,
   ListContinuationManager,
@@ -33,7 +32,6 @@ export function activate (context: ExtensionContext) {
   context.subscriptions.push(SchemaTemplateManager.getInstance());
   context.subscriptions.push(PasteHandlerManager.getInstance());
   context.subscriptions.push(ListContinuationManager.getInstance());
-  context.subscriptions.push(AutoWrapManager.getInstance());
   context.subscriptions.push(PreviewManager.getInstance());
   context.subscriptions.push(DecorationManager.getInstance());
 
