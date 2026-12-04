@@ -1,7 +1,10 @@
 use std::{
   fmt::Debug,
+  panic::{AssertUnwindSafe, catch_unwind},
   path::{Path, PathBuf},
-  sync::{Arc, RwLock, atomic::Ordering},
+  sync::{Arc, RwLock, atomic::Ordering, mpsc},
+  thread,
+  time::Duration,
 };
 
 use dashmap::DashMap;
@@ -103,12 +106,39 @@ impl Multiproject {
         .into_db();
 
       let revision = db.storage.revision.load(Ordering::Acquire) as u64;
-      let serialized = db.dump();
-      if let Err(error) = session.finalize(&serialized, revision) {
-        log::error!(
-          "Failed to save incremental cache for {}: {error}",
-          root_dir.display()
-        );
+
+      // Dump with timeout and panic catch, matching RPC server behavior
+      let dump_timeout = Duration::from_secs(120);
+      let (tx, rx) = mpsc::channel();
+      let dump_thread = thread::spawn(move || {
+        let result = catch_unwind(AssertUnwindSafe(|| db.dump()));
+        let _ = tx.send(result);
+      });
+
+      match rx.recv_timeout(dump_timeout) {
+        Ok(Ok(serialized)) => {
+          if let Err(error) = session.finalize(&serialized, revision) {
+            log::error!(
+              "Failed to save incremental cache for {}: {error}",
+              root_dir.display()
+            );
+          }
+        }
+        Ok(Err(_)) => {
+          log::error!(
+            "Cache dump panicked for {}, clearing stale cache",
+            root_dir.display()
+          );
+          let cache_dir = utils::fs::get_cache_dir(&root_dir);
+          let _ = std::fs::remove_dir_all(cache_dir);
+        }
+        Err(_) => {
+          log::warn!(
+            "Cache dump timed out for {} after {dump_timeout:?}, skipping save",
+            root_dir.display()
+          );
+          drop(dump_thread);
+        }
       }
     }
   }

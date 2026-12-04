@@ -73,12 +73,20 @@ export class RpcServer extends EventEmitter {
         TYPEDOWN_RPC_PORT: String(this._port),
         ...(this._fresh ? { TYPEDOWN_NO_CACHE: "1" } : {}),
       },
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", "pipe"],
       // Detach so the server can save its cache after Node exits
       detached: true,
     });
 
     this._process = child;
+
+    // Capture stderr for crash diagnostics
+    if (child.stderr) {
+      const stderrReader = createInterface({ input: child.stderr });
+      stderrReader.on("line", (line) => {
+        this.emit("stderr", line);
+      });
+    }
 
     const stdout = child.stdout;
     if (!stdout) {

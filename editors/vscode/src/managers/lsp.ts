@@ -15,10 +15,14 @@ import {
   workspace,
 } from 'vscode';
 import type {
+  CloseHandlerResult,
+  ErrorHandlerResult,
   LanguageClientOptions,
   StreamInfo,
 } from 'vscode-languageclient/node';
 import {
+  CloseAction,
+  ErrorAction,
   LanguageClient,
   RevealOutputChannelOn,
 } from 'vscode-languageclient/node';
@@ -31,6 +35,9 @@ import {
 import {
   LogManager,
 } from './log';
+
+const MAX_RESTART_ATTEMPTS = 3;
+const ISSUE_URL = 'https://github.com/huydo862003/typerighter/issues';
 
 export class LspManager implements Disposable {
   private static instance: LspManager | undefined;
@@ -58,6 +65,9 @@ export class LspManager implements Disposable {
     // Extension was deactivated while downloading
     if (this.disposed) return;
 
+    let crashCount = 0;
+    const log = LogManager.getInstance();
+
     // Configure the LSP client with document selectors and middleware
     const clientOptions: LanguageClientOptions = {
       documentSelector: [
@@ -71,8 +81,47 @@ export class LspManager implements Disposable {
         },
       ],
       workspaceFolder: workspace.workspaceFolders?.[0],
-      outputChannel: LogManager.getInstance().mainChannel,
+      outputChannel: log.mainChannel,
       revealOutputChannelOn: RevealOutputChannelOn.Error,
+      // LanguageClient calls closed() on any connection drop, including intentional dispose
+      errorHandler: {
+        error: (): ErrorHandlerResult => ({
+          action: ErrorAction.Continue,
+        }),
+        closed: (): CloseHandlerResult => {
+          // Intentional shutdown via dispose(), do not restart
+          if (this.disposed) {
+            return {
+              action: CloseAction.DoNotRestart,
+            };
+          }
+
+          crashCount++;
+
+          if (crashCount <= MAX_RESTART_ATTEMPTS) {
+            log.warn(`LSP connection lost, restarting (${crashCount}/${MAX_RESTART_ATTEMPTS})`);
+
+            return {
+              action: CloseAction.Restart,
+            };
+          }
+
+          void window.showErrorMessage(
+            'Typedown LSP server crashed unexpectedly. '
+            + 'Error details have been written to the Typedown output channel. '
+            + `Please report this issue at ${ISSUE_URL} and include the output log.`,
+            'Show Output',
+          ).then((choice) => {
+            if (choice === 'Show Output') {
+              log.mainChannel.show();
+            }
+          });
+
+          return {
+            action: CloseAction.DoNotRestart,
+          };
+        },
+      },
       middleware: {
         executeCommand: async (command, args, next) => {
           if (command.startsWith('_typerighter.')) {
@@ -115,10 +164,9 @@ export class LspManager implements Disposable {
   async dispose (): Promise<void> {
     this.disposed = true;
 
-    // Stop LSP client first (sends shutdown request)
+    // LanguageClient.stop() sends shutdown, then signals the server
     await (this.client?.stop() ?? Promise.resolve());
 
-    // Then signal the server to save cache and exit
     this.serverProcess?.kill('SIGTERM');
     this.serverProcess = undefined;
   }
@@ -132,13 +180,26 @@ interface ServerHandle {
 // Spawn the LSP binary and read the TCP port it prints to stdout
 function startLspServer (binaryPath: string): Promise<ServerHandle> {
   return new Promise((resolve, reject) => {
+    const log = LogManager.getInstance();
+
     const serverProcess = spawn(binaryPath, [], {
       stdio: [
         'ignore',
         'pipe',
-        'inherit',
+        'pipe',
       ],
     });
+
+    // Capture stderr for crash diagnostics
+    if (serverProcess.stderr) {
+      const stderrReader = createInterface({
+        input: serverProcess.stderr,
+      });
+
+      stderrReader.on('line', (line) => {
+        log.error(`[lsp-server] ${line}`);
+      });
+    }
 
     const cleanup = () => serverProcess.kill();
 

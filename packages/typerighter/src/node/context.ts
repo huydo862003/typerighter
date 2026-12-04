@@ -84,6 +84,24 @@ export function createAppContext (root: string, {
       verbose,
     });
 
+    // Write RPC server stderr to log file
+    server.on('stderr', (line: string) => {
+      logger.writeToFile('RPC', line);
+    });
+
+    // Show friendly error on unexpected crash
+    server.on('close', (code: number | null) => {
+      if (code !== null && code !== 0 && !disposed) {
+        const logPath = logger.filePath;
+        const logHint = logPath ? ` Error details have been written to ${logPath}` : '';
+
+        logger.error(
+          `RPC server crashed unexpectedly (exit code ${code}).${logHint}`
+          + ' Please report this at https://github.com/huydo862003/typerighter/issues',
+        );
+      }
+    });
+
     await new Promise<void>((resolve, reject) => {
       server?.once('error', reject);
       server?.listen(() => {

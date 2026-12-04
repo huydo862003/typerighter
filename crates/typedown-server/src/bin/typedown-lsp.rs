@@ -8,6 +8,7 @@ use lsp_types::{
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use typedown_incremental::Cancelled;
 use typedown_server::core::logger;
 use typedown_server::core::multiproject::Multiproject;
 use typedown_server::core::transport::{self, accept_tcp};
@@ -15,6 +16,14 @@ use typedown_server::lsp::server::Server;
 use typedown_server::lsp::service::{commands, semantic_tokens};
 
 pub fn main() -> anyhow::Result<()> {
+  // Cancelled panics are expected control flow in the incremental query engine
+  let default_hook = std::panic::take_hook();
+  std::panic::set_hook(Box::new(move |info| {
+    if info.payload().downcast_ref::<Cancelled>().is_some() {
+      return;
+    }
+    default_hook(info);
+  }));
   let mut args = pico_args::Arguments::from_env();
 
   if args.contains(["-h", "--help"]) {
@@ -54,7 +63,7 @@ pub fn main() -> anyhow::Result<()> {
     .unwrap_or(0);
 
   let fresh = args.contains("--fresh")
-    || std::env::var("TYPEDOWN_NO_CACHE").is_ok_and(|vaule| vaule == "1" || vaule == "true");
+    || std::env::var("TYPEDOWN_NO_CACHE").is_ok_and(|value| value == "1" || value == "true");
 
   let remaining = args.finish();
   if !remaining.is_empty() {
@@ -192,10 +201,17 @@ pub fn main() -> anyhow::Result<()> {
       log::info!("Typedown LSP server started");
 
       let server = Server::new(connection, multiproject, init_params.capabilities);
-      server.run()?;
+      let run_result = server.run();
+
+      // Always reclaim multiproject so cache can be saved even on error
+      multiproject = server.disconnect();
+
+      if let Err(error) = run_result {
+        log::error!("LSP server error: {error}");
+        break;
+      }
 
       log::info!("Client disconnected, waiting for next connection");
-      multiproject = server.disconnect();
 
       io_handle.join();
 

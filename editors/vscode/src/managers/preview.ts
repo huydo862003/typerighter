@@ -1,21 +1,18 @@
 import {
-  type ChildProcess,
-  spawn,
+  type ChildProcess, execFile, spawn,
 } from 'node:child_process';
+import {
+  existsSync,
+} from 'node:fs';
+import path from 'node:path';
 import {
   createInterface,
 } from 'node:readline';
 import type {
-  Disposable,
-  WebviewPanel,
-
-  Uri,
+  Disposable, WebviewPanel, Uri,
 } from 'vscode';
 import {
-  ViewColumn,
-  commands,
-  window,
-  workspace,
+  ViewColumn, commands, window, workspace,
 } from 'vscode';
 import {
   getTdContentUrl,
@@ -29,10 +26,10 @@ const LOCAL_URL_RE = /https?:\/\/localhost:(\d+)/;
  */
 export class PreviewManager implements Disposable {
   private static instance: PreviewManager | undefined;
-
   private serverProcess: ChildProcess | undefined;
   private serverUrl: string | undefined;
   private panel: WebviewPanel | undefined;
+  private startupTimeout: ReturnType<typeof setTimeout> | undefined;
   private disposables: Disposable[] = [];
 
   private constructor () {
@@ -43,7 +40,11 @@ export class PreviewManager implements Disposable {
     // Sync preview to active editor file
     this.disposables.push(
       window.onDidChangeActiveTextEditor((editor) => {
-        if (editor && editor.document.languageId === 'typedown' && this.panel?.visible) {
+        if (
+          editor
+          && editor.document.languageId === 'typedown'
+          && this.panel?.visible
+        ) {
           this.navigateTo(editor.document.uri);
         }
       }),
@@ -65,66 +66,63 @@ export class PreviewManager implements Disposable {
     for (const disposable of this.disposables) {
       disposable.dispose();
     }
-
-    PreviewManager.instance = undefined;
   }
 
-  private async open (): Promise<void> {
-    // Reuse existing panel if open
+  async open (): Promise<void> {
     if (this.panel) {
-      this.panel.reveal(ViewColumn.Beside);
-
-      if (window.activeTextEditor) {
-        this.navigateTo(window.activeTextEditor.document.uri);
-      }
+      this.panel.reveal();
 
       return;
     }
 
-    // Start dev server if not running
-    if (!this.serverUrl) {
-      const url = await this.startServer();
+    const url = this.serverUrl ?? await this.startServer();
 
-      if (!url) return;
+    if (!url) return;
 
-      this.serverUrl = url;
-    }
+    this.serverUrl = url;
+    this.showPanel(url);
 
-    this.panel = window.createWebviewPanel(
-      'typedown.preview',
-      'Typedown Preview',
-      ViewColumn.Beside,
-      {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-      },
-    );
-
-    this.panel.onDidDispose(() => {
-      this.panel = undefined;
-    });
-
-    if (window.activeTextEditor) {
+    // Navigate to the currently active file
+    if (window.activeTextEditor?.document.languageId === 'typedown') {
       this.navigateTo(window.activeTextEditor.document.uri);
     }
   }
 
-  private navigateTo (fileUri: Uri): void {
-    if (!this.panel || !this.serverUrl) return;
+  navigateTo (uri: Uri): void {
+    const workspaceRoot = workspace.workspaceFolders?.[0]?.uri.fsPath;
 
-    const workspaceFolder = workspace.workspaceFolders?.[0];
+    if (!workspaceRoot) return;
 
-    if (!workspaceFolder) return;
+    const relativePath = path.relative(workspaceRoot, uri.fsPath);
+    const contentUrl = getTdContentUrl(relativePath);
 
-    const relativePath = workspace.asRelativePath(fileUri, false);
-    const pageUrl = getTdContentUrl(relativePath);
-    const fullUrl = `${this.serverUrl}${pageUrl}`;
+    if (!contentUrl || !this.panel || !this.serverUrl) return;
 
-    this.panel.webview.html = this.buildHtml(fullUrl);
+    const fullUrl = `${this.serverUrl}${contentUrl}`;
+
+    this.panel.webview.html = PreviewManager.buildHtml(fullUrl);
   }
 
-  private buildHtml (url: string): string {
-    const escapedUrl = url.replace(/"/g, '&quot;');
+  private showPanel (url: string): void {
+    this.panel = window.createWebviewPanel(
+      'typedownPreview',
+      'Typedown Preview',
+      ViewColumn.Beside,
+      {
+        enableScripts: true,
+      },
+    );
+
+    this.panel.webview.html = PreviewManager.buildHtml(url);
+    this.panel.onDidDispose(() => {
+      this.panel = undefined;
+    });
+  }
+
+  private static buildHtml (url: string): string {
+    const escapedUrl = url
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;');
 
     return `<!DOCTYPE html>
 <html>
@@ -141,36 +139,39 @@ export class PreviewManager implements Disposable {
 </html>`;
   }
 
-  private startServer (): Promise<string | undefined> {
+  private async startServer (): Promise<string | undefined> {
+    const workspaceFolder = workspace.workspaceFolders?.[0];
+
+    if (!workspaceFolder) {
+      void window.showErrorMessage('No workspace folder open');
+
+      return undefined;
+    }
+
+    const cwd = workspaceFolder.uri.fsPath;
+    const resolved = await resolveTyperighter(cwd);
+
+    this.serverProcess = spawn(resolved.command, resolved.args, {
+      cwd,
+      stdio: [
+        'ignore',
+        'pipe',
+        'pipe',
+      ],
+      shell: resolved.shell,
+      detached: process.platform !== 'win32',
+    });
+
     return new Promise((resolve) => {
-      const workspaceFolder = workspace.workspaceFolders?.[0];
-
-      if (!workspaceFolder) {
-        void window.showErrorMessage('No workspace folder open');
+      this.startupTimeout = setTimeout(() => {
+        this.startupTimeout = undefined;
+        void window.showErrorMessage(
+          'Dev server did not start within 30 seconds',
+        );
         resolve(undefined);
+      }, 30_000);
 
-        return;
-      }
-
-      const cwd = workspaceFolder.uri.fsPath;
-
-      this.serverProcess = spawn('npx', ['typerighter'], {
-        cwd,
-        stdio: [
-          'ignore',
-          'pipe',
-          'pipe',
-        ],
-        shell: true,
-        detached: process.platform !== 'win32',
-      });
-
-      const timeout = setTimeout(() => {
-        void window.showErrorMessage('Dev server did not start within 30 seconds');
-        resolve(undefined);
-      }, 30000);
-
-      if (this.serverProcess.stdout) {
+      if (this.serverProcess?.stdout) {
         const reader = createInterface({
           input: this.serverProcess.stdout,
         });
@@ -179,34 +180,39 @@ export class PreviewManager implements Disposable {
           const match = line.match(LOCAL_URL_RE);
 
           if (match) {
-            clearTimeout(timeout);
+            this.clearStartupTimeout();
             resolve(`http://localhost:${match[1]}`);
           }
         });
       }
 
-      if (this.serverProcess.stderr) {
+      if (this.serverProcess?.stderr) {
         const reader = createInterface({
           input: this.serverProcess.stderr,
         });
 
         reader.on('line', (line) => {
-          // Forward dev server errors to the output channel
           console.error('[typedown-preview]', line);
         });
       }
 
-      this.serverProcess.on('error', (error) => {
-        clearTimeout(timeout);
-        void window.showErrorMessage(`Failed to start dev server: ${error.message}`);
+      this.serverProcess?.on('error', (error) => {
+        this.clearStartupTimeout();
+        void window.showErrorMessage(
+          `Failed to start dev server: ${error.message}`,
+        );
         resolve(undefined);
       });
 
-      this.serverProcess.on('exit', (code) => {
-        clearTimeout(timeout);
+      this.serverProcess?.on('exit', (code) => {
+        this.clearStartupTimeout();
 
         if (code !== null && code !== 0) {
-          void window.showErrorMessage(`Dev server exited with code ${code}`);
+          const message = code === 127
+            ? 'typerighter CLI not found. Run `npm install` in your project first.'
+            : `Dev server exited with code ${code}`;
+
+          void window.showErrorMessage(message);
         }
 
         this.serverProcess = undefined;
@@ -215,19 +221,32 @@ export class PreviewManager implements Disposable {
     });
   }
 
+  private clearStartupTimeout (): void {
+    if (this.startupTimeout !== undefined) {
+      clearTimeout(this.startupTimeout);
+      this.startupTimeout = undefined;
+    }
+  }
+
   private stopServer (): void {
+    this.clearStartupTimeout();
+
     if (this.serverProcess?.pid) {
       // On Unix, kill the process group to stop child processes too
       // On Windows, taskkill /T kills the process tree
       if (process.platform === 'win32') {
-        spawn('taskkill', [
-          '/pid',
-          String(this.serverProcess.pid),
-          '/T',
-          '/F',
-        ], {
-          shell: true,
-        });
+        spawn(
+          'taskkill',
+          [
+            '/pid',
+            String(this.serverProcess.pid),
+            '/T',
+            '/F',
+          ],
+          {
+            shell: true,
+          },
+        );
       } else {
         try {
           process.kill(-this.serverProcess.pid, 'SIGTERM');
@@ -240,4 +259,48 @@ export class PreviewManager implements Disposable {
       this.serverUrl = undefined;
     }
   }
+}
+
+// Locate npx via which/where, falling back to bare npx
+function resolveNpx (): Promise<string> {
+  const command = process.platform === 'win32' ? 'where' : 'which';
+
+  return new Promise((resolve) => {
+    execFile(command, ['npx'], (error, stdout) => {
+      if (error || !stdout.trim()) {
+        resolve('npx');
+
+        return;
+      }
+
+      resolve(stdout.trim().split('\n')[0]);
+    });
+  });
+}
+
+// Resolve the typerighter CLI: project-local binary first, then npx
+async function resolveTyperighter (cwd: string): Promise<{
+  command: string;
+  args: string[];
+  shell: boolean;
+}> {
+  // On Windows, npm shims are .cmd files
+  const suffix = process.platform === 'win32' ? '.cmd' : '';
+  const localBin = path.join(cwd, 'node_modules', '.bin', `typerighter${suffix}`);
+
+  if (existsSync(localBin)) {
+    return {
+      command: localBin,
+      args: [],
+      shell: false,
+    };
+  }
+
+  const npx = await resolveNpx();
+
+  return {
+    command: npx,
+    args: ['typerighter'],
+    shell: true,
+  };
 }

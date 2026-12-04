@@ -6,7 +6,11 @@ const ANSI_RE = /\u001B\[[0-9;]*m/g;
 export class TdLogger {
   private logStream: fs.WriteStream | undefined;
 
+  readonly filePath: string | undefined;
+
   constructor (logFilePath?: string) {
+    this.filePath = logFilePath;
+
     if (logFilePath !== undefined) {
       this.logStream = fs.createWriteStream(logFilePath, {
         flags: 'a',
