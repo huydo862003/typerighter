@@ -1,3 +1,10 @@
+## [0.72.4] - 2026-12-04
+
+### Fixed
+
+- editors/vscode
+  - Revert auto insert enter for wrapping, but enable vscode auto wrap instead
+
 ## [0.72.3] - 2026-12-04
 
 ### Fixed
