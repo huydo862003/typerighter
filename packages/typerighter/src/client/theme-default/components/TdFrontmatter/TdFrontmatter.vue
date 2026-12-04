@@ -300,13 +300,15 @@ function toggleRail () {
   border: 1px solid var(--color-td-line-soft);
   border-radius: 6px;
   background: var(--color-td-bg);
-  overflow: hidden;
+  overflow: auto;
 }
 
 .td-fm-box-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
   width: 100%;
   padding: 10px 14px;
   border: none;
@@ -320,6 +322,7 @@ function toggleRail () {
   letter-spacing: var(--tracking-td-wide);
   text-transform: uppercase;
   color: var(--color-td-ink-4);
+  white-space: nowrap;
 }
 
 .td-fm-box-count {
@@ -344,11 +347,18 @@ function toggleRail () {
   padding: 14px;
   border-top: 1px solid var(--color-td-line-soft);
   font-size: var(--font-size-td-xs);
+  min-width: 0;
 }
 
 @media (width < 64rem) {
   .td-fm-box-body {
     grid-template-columns: 100px 1fr;
+  }
+}
+
+@media (width < 24rem) {
+  .td-fm-box-body {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -369,5 +379,7 @@ function toggleRail () {
   flex-wrap: wrap;
   gap: 5px;
   align-items: center;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 </style>

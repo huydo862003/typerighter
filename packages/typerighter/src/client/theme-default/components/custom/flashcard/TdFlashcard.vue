@@ -211,6 +211,8 @@ defineExpose({
   justify-content: center;
   text-align: left;
   overflow-wrap: anywhere;
+  overflow-x: auto;
+  min-width: 0;
 }
 
 /* Slot content belongs to the page, not this component, so it needs :slotted */

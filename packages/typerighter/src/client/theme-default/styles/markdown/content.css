@@ -502,6 +502,17 @@
   text-decoration: none;
 }
 
+/* Very small screens */
+@media (width < 24rem) {
+  .td-content h1 {
+    font-size: 1.5rem;
+  }
+
+  .td-content h2 {
+    font-size: 1.25rem;
+  }
+}
+
 /* Image with caption (figure) */
 
 .td-content figure:not(.td-code-block) {

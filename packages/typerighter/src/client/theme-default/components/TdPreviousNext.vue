@@ -92,6 +92,7 @@ const {
   border: 1px solid var(--color-td-line);
   border-radius: var(--radius-td-lg);
   text-decoration: none;
+  min-width: 0;
   transition:
     border-color var(--duration-td-move) var(--ease-td-out-quart),
     background var(--duration-td-move) var(--ease-td-out-quart),
@@ -121,6 +122,7 @@ const {
   letter-spacing: var(--tracking-td-wide);
   text-transform: uppercase;
   color: var(--color-td-ink-4);
+  overflow: hidden;
 }
 
 .td-prevnext-link.is-next .td-prevnext-label {
@@ -135,6 +137,12 @@ const {
   font-size: 15px;
   font-weight: 600;
   color: var(--color-td-accent);
+  overflow-wrap: break-word;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 /* Mobile: stacked full-width */

@@ -1170,4 +1170,34 @@ function shrinkSidebar () {
     padding: 24px 16px 60px;
   }
 }
+
+/* Very small screens: keep it readable, hide non-essential chrome */
+@media (width < 24rem) {
+  .td-header {
+    padding: 0 10px;
+  }
+
+  .td-header-breadcrumb,
+  .td-brand-name,
+  .td-header-commands-btn,
+  .td-header-icon-link {
+    display: none;
+  }
+
+  .td-header-right {
+    gap: 0;
+  }
+
+  .td-content {
+    padding: 16px 12px 48px;
+  }
+
+  .td-rail {
+    display: none;
+  }
+
+  .td-main-and-rail {
+    grid-template-columns: 1fr;
+  }
+}
 </style>
