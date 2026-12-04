@@ -1,6 +1,13 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.72.3] - 2026-12-04
+
+### Fixed
+
+- editors/vscode
+  - Preview panel: spawn dev server with `shell: true` on all platforms, fixing `ENOENT` on Arch Linux and other systems where `npx` is managed by nix/nvm/fnm
+
 ## [0.72.2] - 2026-12-03
 
 ### Added
