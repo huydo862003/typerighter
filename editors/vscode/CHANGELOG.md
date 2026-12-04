@@ -1,6 +1,29 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.72.5] - 2026-12-04
+
+### Added
+
+- editors/vscode
+  - LSP crash recovery via LanguageClient errorHandler (up to 3 restarts)
+  - LSP and RPC server stderr captured for crash diagnostics
+  - Preview opens to the currently active file
+  - Preview resolves typerighter from node_modules/.bin first, falls back to npx via which/where
+- crates/typedown-server
+  - Cancelled panic hook in LSP binary (matches RPC server)
+  - Cache dump timeout and panic catch in multiproject save (matches RPC server)
+
+### Fixed
+
+- crates/typedown-server
+  - LSP server error no longer drops cache without saving
+  - Typo in env var check (`vaule` -> `value`)
+- editors/vscode
+  - Preview navigateTo passes workspace-relative path instead of Uri
+  - Preview resolves .cmd extension on Windows
+  - Preview shows actionable error on exit code 127
+
 ## [0.72.4] - 2026-12-04
 
 ### Fixed
