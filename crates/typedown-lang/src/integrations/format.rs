@@ -235,7 +235,13 @@ fn format_bullet_item(out: &mut String, item: &MdBulletListItem, indent: &str) {
   let child_indent = format!("{indent}  ");
   let remaining: Vec<_> = blocks.map(|block| block.syntax().clone()).collect();
   if !remaining.is_empty() {
-    ensure_blank_line(out);
+    // Lists are tight continuations, other blocks need a blank line separator
+    if !matches!(
+      remaining[0].kind(),
+      SyntaxKind::MdBulletList | SyntaxKind::MdOrderedList
+    ) {
+      ensure_blank_line(out);
+    }
     format_block_sequence(out, &remaining, &child_indent);
   }
 }
@@ -258,7 +264,12 @@ fn format_task_item(out: &mut String, item: &MdTaskListItem, indent: &str) {
   let child_indent = format!("{indent}  ");
   let remaining: Vec<_> = blocks.map(|block| block.syntax().clone()).collect();
   if !remaining.is_empty() {
-    ensure_blank_line(out);
+    if !matches!(
+      remaining[0].kind(),
+      SyntaxKind::MdBulletList | SyntaxKind::MdOrderedList
+    ) {
+      ensure_blank_line(out);
+    }
     format_block_sequence(out, &remaining, &child_indent);
   }
 }
@@ -299,7 +310,12 @@ fn format_ordered_item(out: &mut String, item: &MdOrderedListItem, indent: &str,
   let child_indent = format!("{indent}{}", " ".repeat(marker.len()));
   let remaining: Vec<_> = blocks.map(|block| block.syntax().clone()).collect();
   if !remaining.is_empty() {
-    ensure_blank_line(out);
+    if !matches!(
+      remaining[0].kind(),
+      SyntaxKind::MdBulletList | SyntaxKind::MdOrderedList
+    ) {
+      ensure_blank_line(out);
+    }
     format_block_sequence(out, &remaining, &child_indent);
   }
 }
@@ -740,7 +756,7 @@ Some text.
     assert_eq!(first, second, "formatter should be idempotent with lists");
   }
 
-  // Nested bullet list content is not lost
+  // Nested bullet list with 1-space indent (atypical, 2-space is standard)
   #[test]
   fn nested_bullet_list() {
     let result = fmt(
@@ -761,7 +777,7 @@ Some text.
     );
   }
 
-  // Ordered list nested inside bullet list content is not lost
+  // Ordered list nested inside bullet list is tight
   #[test]
   fn nested_ordered_in_bullet() {
     let result = fmt(
@@ -775,14 +791,13 @@ Some text.
     assert_eq!(
       result,
       r#"- parent
-
   1. first
   2. second
 "#
     );
   }
 
-  // Three levels deep content is not lost
+  // Three levels deep: each nested list is tight
   #[test]
   fn nested_list_three_levels() {
     let result = fmt(
@@ -796,9 +811,7 @@ Some text.
     assert_eq!(
       result,
       r#"- level one
-
   1. level two
-
      - level three
 "#
     );
@@ -1079,7 +1092,6 @@ if (x) {
     assert_eq!(
       result,
       r#"- Outer
-
   - Inner
 
     ```js
@@ -1107,7 +1119,6 @@ if (x) {
     assert_eq!(
       result,
       r#"- Limitations:
-
   - Cannot use from browser:
 
     ```
@@ -1506,12 +1517,9 @@ Important note.
     assert_eq!(
       result,
       r#"- **Parent**: description.
-
   - **Child one**: info.
-
     - Sub-child one.
   - **Child two**: info.
-
     - Sub-child two.
 
   Trailing text.
@@ -1899,6 +1907,226 @@ Answer two.
 :::details Question three
 Answer three.
 :::
+"#
+    );
+  }
+
+  // Nested bullet in ordered list should not get extra blank line
+  #[test]
+  fn bullet_in_ordered_list_no_extra_blanks() {
+    let result = fmt(
+      r#"---
+---
+1. First item
+2. Second item
+   - sub a
+   - sub b
+3. Third item
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. First item
+2. Second item
+   - sub a
+   - sub b
+3. Third item
+"#
+    );
+  }
+
+  // Numbering is sequential even after nested bullet list
+  #[test]
+  fn ordered_list_numbering_after_nested_bullet() {
+    let result = fmt(
+      r#"---
+---
+1. Alpha
+2. Beta
+   - nested one
+   - nested two
+3. Gamma
+4. Delta
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. Alpha
+2. Beta
+   - nested one
+   - nested two
+3. Gamma
+4. Delta
+"#
+    );
+  }
+
+  // Bullet list inside ordered list should not add blank line between siblings
+  #[test]
+  fn bullet_in_ordered_no_blank_between_siblings() {
+    let result = fmt(
+      r#"---
+---
+1. Item
+   - a
+   - b
+   - c
+"#,
+    );
+    // The sub-items should be tight (no blank lines between them)
+    assert!(
+      !result.contains("- a\n\n"),
+      "should not have blank line after - a: {result}"
+    );
+  }
+
+  // Formatting is idempotent with nested lists
+  #[test]
+  fn idempotent_bullet_in_ordered() {
+    let input = r#"---
+---
+1. First
+   - sub a
+   - sub b
+2. Second
+"#;
+    let first = fmt(input);
+    let second_input = format!("---\n---\n{first}");
+    let second = fmt(&second_input);
+    assert_eq!(
+      first, second,
+      "formatter should be idempotent with nested lists: first={first:?} second={second:?}"
+    );
+  }
+
+  // Nested ordered list in bullet item should not get extra blank line
+  #[test]
+  fn ordered_in_bullet_no_extra_blanks() {
+    let result = fmt(
+      r#"---
+---
+- Parent
+  1. one
+  2. two
+  3. three
+- Next parent
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- Parent
+  1. one
+  2. two
+  3. three
+- Next parent
+"#
+    );
+  }
+
+  // Nested bullet list is a tight continuation of the ordered item
+  #[test]
+  fn ordered_list_index_reset_after_nested_bullet() {
+    let result = fmt(
+      r#"---
+---
+1. First
+   - nested a
+   - nested b
+2. Second
+3. Third
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. First
+   - nested a
+   - nested b
+2. Second
+3. Third
+"#
+    );
+  }
+
+  // Paragraph then nested bullet: paragraph gets blank line, list does not
+  #[test]
+  fn ordered_list_with_paragraph_then_nested() {
+    let result = fmt(
+      r#"---
+---
+1. First item
+
+   Some continuation text.
+
+   - nested a
+   - nested b
+
+2. Second item
+3. Third item
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. First item
+
+   Some continuation text.
+
+   - nested a
+   - nested b
+
+2. Second item
+3. Third item
+"#
+    );
+  }
+
+  // Multiple ordered items each with nested bullets
+  #[test]
+  fn ordered_list_multiple_nested_bullets() {
+    let result = fmt(
+      r#"---
+---
+1. Alpha
+   - a1
+   - a2
+2. Beta
+   - b1
+3. Gamma
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. Alpha
+   - a1
+   - a2
+2. Beta
+   - b1
+3. Gamma
+"#
+    );
+  }
+
+  // Deeply nested: ordered > bullet > ordered
+  #[test]
+  fn deeply_nested_ordered_bullet_ordered() {
+    let result = fmt(
+      r#"---
+---
+1. Outer one
+   - bullet
+     1. inner one
+     2. inner two
+2. Outer two
+3. Outer three
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. Outer one
+   - bullet
+     1. inner one
+     2. inner two
+2. Outer two
+3. Outer three
 "#
     );
   }
