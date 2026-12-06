@@ -1,3 +1,24 @@
+## [0.72.6] - 2026-12-06
+
+### Added
+
+- crates/typedown-lang
+  - Inline formatting (bold, italic, strikethrough) supported inside link text
+  - Tests for link text with inline elements, unclosed bold, and mixed formatting
+- packages/typerighter
+  - Apple touch icon generated during scaffold (`npx typerighter init`)
+  - Very small screen layout (< 24rem): hide non-essential header chrome, scale headings
+  - Prev/next titles clamped to 3 lines
+
+### Fixed
+
+- crates/typedown-lang
+  - Formatter no longer inserts blank line before nested list in parent item
+- crates/typedown-server
+  - Extensionless links resolve to `.td` only (`.md` does not fallback to `.md.td`)
+- packages/typerighter
+  - Properties box scrolls instead of clipping on small screens
+
 ## [0.72.5] - 2026-12-04
 
 ### Added
@@ -6,10 +27,12 @@
   - LSP crash recovery via LanguageClient errorHandler (up to 3 restarts)
   - LSP and RPC server stderr captured for crash diagnostics
   - Preview opens to the currently active file
-  - Preview resolves typerighter from node_modules/.bin first, falls back to npx via which/where
+  - Preview resolves typerighter from node_modules/.bin, falls back to npx via which/where
 - crates/typedown-server
   - Cancelled panic hook in LSP binary (matches RPC server)
   - Cache dump timeout and panic catch in multiproject save (matches RPC server)
+- packages/typerighter
+  - Very small screen layout (< 24rem): hide non-essential header chrome
 
 ### Fixed
 
@@ -17,9 +40,13 @@
   - LSP server error no longer drops cache without saving
   - Typo in env var check (`vaule` -> `value`)
 - editors/vscode
-  - Preview navigateTo passes workspace-relative path instead of Uri
-  - Preview resolves .cmd extension on Windows
+  - Preview navigateTo converts Uri to workspace-relative path
+  - Preview resolves `.cmd` extension on Windows
   - Preview shows actionable error on exit code 127
+- packages/typerighter
+  - Header overflow on mobile (flex-shrink, min-width, overflow)
+  - Properties box scrolls instead of clipping on small screens
+  - Prev/next titles clamped to 3 lines
 
 ## [0.72.4] - 2026-12-04
 

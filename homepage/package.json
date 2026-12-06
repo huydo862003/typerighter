@@ -1,6 +1,6 @@
 {
   "name": "@typedown/homepage",
-  "version": "0.72.5",
+  "version": "0.72.6",
   "private": true,
   "type": "module",
   "scripts": {
