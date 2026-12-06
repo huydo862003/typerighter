@@ -15,6 +15,10 @@
 (inline_link "]" @punctuation.delimiter)
 (inline_link "(" @punctuation.delimiter)
 (inline_link ")" @punctuation.delimiter)
+
+(reference_link) @link_uri
+(reference_link "[" @punctuation.delimiter)
+(reference_link "]" @punctuation.delimiter)
 (link_text) @link_text
 (link_destination) @link_uri
 

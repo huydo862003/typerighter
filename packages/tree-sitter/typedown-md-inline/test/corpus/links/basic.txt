@@ -21,6 +21,27 @@ Image
     source: (link_destination)))
 
 ================
+Full reference link
+================
+[text][ref]
+---
+
+(inline
+  (reference_link
+    text: (link_text)
+    label: (link_label)))
+
+================
+Collapsed reference link
+================
+[ref][]
+---
+
+(inline
+  (reference_link
+    text: (link_text)))
+
+================
 Link with emphasis in text
 ================
 [*bold*](url)
@@ -53,3 +74,24 @@ Image with title
   (image
     alt: (image_alt)
     source: (link_destination)))
+
+================
+Full reference link
+================
+[text][ref]
+---
+
+(inline
+  (reference_link
+    text: (link_text)
+    label: (link_label)))
+
+================
+Collapsed reference link
+================
+[ref][]
+---
+
+(inline
+  (reference_link
+    text: (link_text)))

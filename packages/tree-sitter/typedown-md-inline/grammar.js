@@ -60,6 +60,7 @@ export default grammar({
         $.code_span,
         $.math_span,
         $.inline_link,
+        $.reference_link,
         $.image,
         $.footnote_reference,
         $.citation,
@@ -130,6 +131,18 @@ export default grammar({
         field('destination', $.link_destination),
         ')',
       ),
+
+    reference_link: ($) =>
+      seq(
+        '[',
+        field('text', $.link_text),
+        ']',
+        '[',
+        optional(field('label', $.link_label)),
+        ']',
+      ),
+
+    link_label: ($) => /[^\]\r\n]+/,
 
     link_text: ($) =>
       repeat1(
