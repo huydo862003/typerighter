@@ -1516,56 +1516,47 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     self.expr_ctx_stack.enter(ExprCtx::MdLinkText);
 
-    // Collect alt text tokens until `]`, Newline, or EOF
-    // Recognizes `![` as embedded image and inline code/math as distinct nodes
+    // Parse link text as inline elements until `]`, Newline, or EOF
+    // Links may not contain other links (CommonMark 6.3)
     let mut alt_children = vec![];
     loop {
-      let peek = self.lex_ctx.peek_md(SKIP_NONE);
-      match peek.token.kind() {
-        SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof => break,
-        SyntaxKind::MdSymbol
-          if peek.token.chars().collect::<String>() == "!"
-            && self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::LBracket =>
-        {
-          // Flush accumulated text before the embedded image
-          if !alt_children.is_empty() {
-            children.push(self.emit(SyntaxKind::MdText, &alt_children));
-            alt_children = vec![];
-          }
-          let (media, handler) = self.parse_media();
-          children.push(media);
-          if let Some(ctx) = handler {
-            self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-            return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
-          }
-        }
-        // Inline code and math inside link text get their own nodes
-        SyntaxKind::InlineCode | SyntaxKind::InlineMath => {
-          if !alt_children.is_empty() {
-            children.push(self.emit(SyntaxKind::MdText, &alt_children));
-            alt_children = vec![];
-          }
-          let kind = peek.token.kind();
-          let mut code_children = vec![];
-          self.advance_md(&mut code_children, SKIP_NONE);
-          children.push(self.emit(kind, &code_children));
-        }
-        _ => {
-          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkText, &mut alt_children) {
-            children.push(self.emit(SyntaxKind::MdText, &alt_children));
-            self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-            return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
-          }
-        }
+      let next = self.lex_ctx.peek_md(SKIP_NONE);
+      if matches!(
+        next.token.kind(),
+        SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
+      ) {
+        break;
       }
+
+      // Check if the current token starts an inline element (bold, italic, etc.) but exclude LBracket since links cannot nest
+      if next.token.kind() != SyntaxKind::LBracket && self.is_md_inline_start() {
+        if !alt_children.is_empty() {
+          children.push(self.emit(SyntaxKind::MdText, &alt_children));
+          alt_children = vec![];
+        }
+        let (inline, early_exit) = self.parse_md_inline_element();
+        children.push(inline);
+        if let Some(ctx) = early_exit {
+          self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
+          return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
+        }
+        continue;
+      }
+
+      // Plain text token, respects context boundaries (stops at `]`)
+      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkText, &mut alt_children) {
+        children.push(self.emit(SyntaxKind::MdText, &alt_children));
+        self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
+        return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
+      }
+    }
+    if !alt_children.is_empty() {
+      children.push(self.emit(SyntaxKind::MdText, &alt_children));
     }
     let is_unclosed = !matches!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
       SyntaxKind::RBracket
     );
-    if !alt_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdText, &alt_children));
-    }
 
     // Hit newline or EOF before ]: treat the whole thing as plain text
     if is_unclosed {

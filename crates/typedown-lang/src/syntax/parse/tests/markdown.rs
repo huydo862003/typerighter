@@ -6121,6 +6121,186 @@ fn parse_link_with_inline_code_text() {
   );
 }
 
+// Bold text inside a link
+#[test]
+fn parse_link_with_bold_text() {
+  let tree = parse_body(
+    "[**bold text**](./link)
+",
+  );
+  assert_eq!(
+    tree,
+    r####"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdLink
+        "["
+        (MdBold
+          "**"
+          (MdText
+            "bold"
+            " "
+            "text")
+          "**")
+        "]"
+        "("
+        (MdText
+          "."
+          "/"
+          "link")
+        ")"))
+    "\n"))"####
+  );
+}
+
+// Italic text inside a link
+#[test]
+fn parse_link_with_italic_text() {
+  let tree = parse_body(
+    "[*italic text*](./link)
+",
+  );
+  assert_eq!(
+    tree,
+    r####"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdLink
+        "["
+        (MdItalic
+          "*"
+          (MdText
+            "italic"
+            " "
+            "text")
+          "*")
+        "]"
+        "("
+        (MdText
+          "."
+          "/"
+          "link")
+        ")"))
+    "\n"))"####
+  );
+}
+
+// Strikethrough inside a link
+#[test]
+fn parse_link_with_strikethrough_text() {
+  let tree = parse_body(
+    "[~~struck~~](./link)
+",
+  );
+  assert_eq!(
+    tree,
+    r####"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdLink
+        "["
+        (MdStrikethrough
+          "~~"
+          (MdText
+            "struck")
+          "~~")
+        "]"
+        "("
+        (MdText
+          "."
+          "/"
+          "link")
+        ")"))
+    "\n"))"####
+  );
+}
+
+// Mixed inline elements inside a link
+#[test]
+fn parse_link_with_mixed_inline() {
+  let tree = parse_body(
+    "[**bold** and *italic*](./link)
+",
+  );
+  assert_eq!(
+    tree,
+    r####"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdLink
+        "["
+        (MdBold
+          "**"
+          (MdText
+            "bold")
+          "**")
+        (MdText
+          " "
+          "and"
+          " ")
+        (MdItalic
+          "*"
+          (MdText
+            "italic")
+          "*")
+        "]"
+        "("
+        (MdText
+          "."
+          "/"
+          "link")
+        ")"))
+    "\n"))"####
+  );
+}
+
+// Unclosed bold inside link text emits diagnostic without crashing
+#[test]
+fn parse_link_with_unclosed_bold() {
+  let (_tree, diagnostics) = parse_body_with_diagnostics(
+    "[**unclosed](./link)
+",
+  );
+  assert!(
+    diagnostics.iter().any(|diagnostic| matches!(
+      diagnostic,
+      TdDiagnostic {
+        kind: TdDiagnosticKind::UnclosedBold,
+        ..
+      }
+    )),
+    "should report UnclosedBold diagnostic: {diagnostics:?}"
+  );
+}
+
 // JS prop value error recovery
 
 // Invalid token inside a list synchronizes to the next delimiter, no crash
