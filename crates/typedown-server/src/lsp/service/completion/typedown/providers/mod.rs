@@ -10,7 +10,11 @@ mod member_access;
 mod type_name;
 mod value;
 
-use lsp_types::CompletionItem;
+use lsp_types::{CompletionItem, CompletionItemKind};
+use typedown_lang::db::derived::name_resolver::members::members;
+use typedown_lang::db::derived::name_resolver::scope::scope;
+use typedown_lang::db::types::{ProjectRedNode, SymbolKind};
+use typedown_lang::syntax::ast::{AstNode, MdLinkReferenceDefinition};
 
 use super::position::CursorPosition;
 use crate::lsp::service::utils::cursor::CursorContext;
@@ -34,5 +38,32 @@ pub(super) fn complete(
     CursorPosition::Interpolation => Some(interpolation::complete(ctx)),
     CursorPosition::Value => Some(value::complete(ctx)),
     CursorPosition::FieldKey => field_key::complete(ctx),
+    CursorPosition::ReferenceLinkLabel => complete_reference_link_label(ctx),
+    CursorPosition::ReferenceLinkDefinitionUrl => Some(imports::complete(ctx)),
   }
+}
+
+fn complete_reference_link_label(ctx: &CursorContext) -> Option<Vec<CompletionItem>> {
+  let project_node = ProjectRedNode::new(ctx.project, ctx.file, ctx.node.clone());
+  let file_scope = scope(ctx.db, project_node);
+  let scope_members = members(ctx.db, file_scope);
+  let items: Vec<CompletionItem> = scope_members
+    .members(ctx.db)
+    .values()
+    .filter_map(|symbol| match symbol.kind(ctx.db) {
+      SymbolKind::DocumentReferenceLink(_, _, definition_node, label) => {
+        let detail = MdLinkReferenceDefinition::cast(definition_node.node)
+          .and_then(|definition| definition.url_and_title())
+          .map(|(url, _)| url);
+        Some(CompletionItem {
+          label,
+          detail,
+          kind: Some(CompletionItemKind::REFERENCE),
+          ..Default::default()
+        })
+      }
+      _ => None,
+    })
+    .collect();
+  (!items.is_empty()).then_some(items)
 }

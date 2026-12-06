@@ -1,16 +1,20 @@
 use typedown_macros::query_derived;
 
+use crate::db::derived::name_resolver::members::members;
+use crate::db::derived::name_resolver::scope::scope;
 use crate::syntax::diagnostic::*;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_vault_config::get_vault_config;
 use crate::db::derived::name_resolver::referee::referee;
-use crate::db::types::{File, Project, ProjectRedNode, ResolveResult};
+use crate::db::types::{File, Project, ProjectRedNode, ResolveResult, SymbolKind};
 use crate::db::utils::resolve_fref_path;
 use crate::syntax::ast::{
-  AstNode, Expr, IdentLit, InterpFragment, SourceFile, StringLit, YamlOpKind,
+  AstNode, Expr, IdentLit, InterpFragment, MdLinkReferenceDefinition, SourceFile, StringLit,
+  YamlOpKind,
 };
 use crate::syntax::red::RedNode;
+use crate::syntax::syntax_kind::SyntaxKind;
 use typedown_incremental::QueryDatabase;
 use typedown_types::either::Either;
 
@@ -253,8 +257,53 @@ fn collect_unresolved_in_md_body(
     }
     return;
   }
+  // Check that reference-style links ([text][label] / [label][]) resolve to a definition
+  if node.kind() == SyntaxKind::MdReferenceLink {
+    let project_node = ProjectRedNode::new(project, file, node.clone());
+    if referee(db, project_node).value(db).is_none() {
+      let (start, end) = node.trimmed_range();
+      diagnostics
+        .push(TdDiagnosticKind::UnresolvedIdentifier { name: node.text() }.into_error(start, end));
+    }
+    return;
+  }
+  // Flag duplicate [label]: url definitions (first definition wins in file scope)
+  if node.kind() == SyntaxKind::MdLinkReferenceDefinition {
+    check_duplicate_link_reference_definition(db, project, file, &node, diagnostics);
+    return;
+  }
   for child in node.children() {
     collect_unresolved_in_md_body(db, project, file, child, diagnostics);
+  }
+}
+
+// Emit a diagnostic if a [label]: url definition shadows an earlier one in the same file
+fn check_duplicate_link_reference_definition(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  node: &RedNode,
+  diagnostics: &mut Vec<TdDiagnostic>,
+) {
+  let Some(definition) = MdLinkReferenceDefinition::cast(node.clone()) else {
+    return;
+  };
+  let Some(label_node) = definition.label_node() else {
+    return;
+  };
+  let Some(label) = definition.label() else {
+    return;
+  };
+  let file_scope = scope(db, ProjectRedNode::new(project, file, node.clone()));
+  let scope_members = members(db, file_scope).members(db);
+  let Some(symbol) = scope_members.get(&format!("@link_ref:{label}")) else {
+    return;
+  };
+  if let SymbolKind::DocumentReferenceLink(_, _, first_definition, _) = symbol.kind(db)
+    && first_definition.node.start_offset() != node.start_offset()
+  {
+    let (start, end) = label_node.trimmed_range();
+    diagnostics.push(TdDiagnosticKind::DuplicateKey { key: label }.into_error(start, end));
   }
 }
 

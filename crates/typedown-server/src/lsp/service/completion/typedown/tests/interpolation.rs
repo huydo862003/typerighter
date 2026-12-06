@@ -3,7 +3,7 @@ use lsp_types::CompletionResponse;
 
 // Inside ${} interpolation, suggest fref("path") completions and scope variables
 #[test]
-fn fref_completion_in_interpolation() {
+fn completion_fref_completion_in_interpolation() {
   let (content, offset) = cursor(
     r#"---
 _type: Person

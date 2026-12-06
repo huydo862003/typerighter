@@ -1,8 +1,8 @@
 use super::fixtures::*;
-use lsp_types::{CompletionItemKind, CompletionResponse};
+use lsp_types::{CompletionItemKind, CompletionResponse, InsertTextFormat};
 
 #[test]
-fn schema_name_completion_in_typ_value() {
+fn completion_schema_name_completion_in_typ_value() {
   let (content, offset) = cursor(
     r#"---
 _type: |
@@ -38,7 +38,7 @@ _type: |
 }
 
 #[test]
-fn schema_completion_generates_snippet_with_fields() {
+fn completion_schema_completion_generates_snippet_with_fields() {
   let (content, offset) = cursor(
     r#"---
 _type: |
@@ -83,13 +83,13 @@ _type: |
     "number field should have 0 placeholder: {snippet}"
   );
   assert!(
-    person.insert_text_format == Some(lsp_types::InsertTextFormat::SNIPPET),
+    person.insert_text_format == Some(InsertTextFormat::SNIPPET),
     "should use snippet format"
   );
 }
 
 #[test]
-fn schema_snippet_includes_enum_and_relation() {
+fn completion_schema_snippet_includes_enum_and_relation() {
   let (content, offset) = cursor(
     r#"---
 _type: |
@@ -121,7 +121,7 @@ _type: |
 }
 
 #[test]
-fn schema_name_completion_while_partially_typd() {
+fn completion_schema_name_completion_while_partially_typd() {
   // Cursor in the middle of a partially typed schema name
   let (content, offset) = cursor(
     r#"---

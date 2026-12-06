@@ -115,6 +115,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
       _ if self.is_container_start(SKIP_NONE) => self.parse_container_block(indent),
       _ if self.is_container_shorthand_start(SKIP_NONE) => self.parse_container_shorthand(),
       _ if self.is_media_block_start(SKIP_NONE) => self.parse_media(),
+      _ if self.is_link_reference_definition_start(SKIP_NONE) => {
+        self.parse_link_reference_definition()
+      }
       _ if self.is_code_or_math_block_start(SKIP_NONE) => {
         let mut children = vec![];
         let kind = next.token.kind();
@@ -1582,7 +1585,26 @@ impl<S: Utf8Stream> ParseCtx<S> {
       return (self.emit(SyntaxKind::MdLink, &children), handler);
     }
 
-    // No `(` after `]` means this is just `[text]`, not a link
+    // `[text][label]` or `[label][]` -> reference-style link
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket {
+      self.advance_md(&mut children, SKIP_NONE);
+      let mut label_children = vec![];
+      while !matches!(
+        self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
+        SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
+      ) {
+        self.advance_md(&mut label_children, SKIP_NONE);
+      }
+      if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::RBracket {
+        children.push(self.emit(SyntaxKind::MdLinkLabel, &label_children));
+        self.advance_md(&mut children, SKIP_NONE);
+        return (self.emit(SyntaxKind::MdReferenceLink, &children), None);
+      }
+      children.extend(label_children);
+      return (self.emit(SyntaxKind::MdText, &children), None);
+    }
+
+    // No `(` or `[` after `]` means this is just `[text]`, not a link
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() != SyntaxKind::LParen {
       return (self.emit(SyntaxKind::MdText, &children), None);
     }
@@ -2547,6 +2569,87 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let no_ws = skip & !SKIP_WS;
     matches!(text.as_str(), "-" | "*" | "+")
       && self.lex_ctx.peek_md_nth(1, no_ws).token.kind() == SyntaxKind::Whitespace
+  }
+
+  // Check whether the current line starts a link reference definition (`[label]: url`)
+  fn is_link_reference_definition_start(&mut self, skip: usize) -> bool {
+    if self.lex_ctx.peek_md(skip).token.kind() != SyntaxKind::LBracket {
+      return false;
+    }
+    let mut index = 1;
+    loop {
+      let token = &self.lex_ctx.peek_md_nth(index, skip).token;
+      match token.kind() {
+        SyntaxKind::Newline | SyntaxKind::Eof => return false,
+        SyntaxKind::RBracket => {
+          let after = &self.lex_ctx.peek_md_nth(index + 1, skip).token;
+          return after.kind() == SyntaxKind::MdSymbol && after.chars().collect::<String>() == ":";
+        }
+        _ => index += 1,
+      }
+    }
+  }
+
+  fn collect_md_tokens_while(&mut self, predicate: impl Fn(SyntaxKind) -> bool) -> Vec<GreenNode> {
+    let mut collected = vec![];
+    while predicate(self.lex_ctx.peek_md(SKIP_NONE).token.kind()) {
+      self.advance_md(&mut collected, SKIP_NONE);
+    }
+    collected
+  }
+
+  // Parse a link reference definition (`[label]: url "title"`)
+  fn parse_link_reference_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    debug_assert!(
+      self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket,
+      "[ParseCtx::parse_link_reference_definition] Expected ["
+    );
+    let mut children = vec![];
+
+    // `[label]:`
+    self.advance_md(&mut children, SKIP_NONE);
+    let label_children = self.collect_md_tokens_while(|kind| {
+      !matches!(
+        kind,
+        SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
+      )
+    });
+    children.push(self.emit(SyntaxKind::MdLinkLabel, &label_children));
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::RBracket {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+
+    // URL
+    children.extend(self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace));
+    let url_children = self.collect_md_tokens_while(|kind| {
+      !matches!(
+        kind,
+        SyntaxKind::Whitespace | SyntaxKind::Newline | SyntaxKind::Eof
+      )
+    });
+    if !url_children.is_empty() {
+      children.push(self.emit(SyntaxKind::MdText, &url_children));
+    }
+
+    // Optional title
+    let title_ws = self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace);
+    let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+    if !title_ws.is_empty() && !matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
+      children.extend(title_ws);
+      let title_children =
+        self.collect_md_tokens_while(|kind| !matches!(kind, SyntaxKind::Newline | SyntaxKind::Eof));
+      if !title_children.is_empty() {
+        children.push(self.emit(SyntaxKind::MdText, &title_children));
+      }
+    }
+
+    (
+      self.emit(SyntaxKind::MdLinkReferenceDefinition, &children),
+      None,
+    )
   }
 
   fn is_ordered_list_start(&mut self, skip: usize) -> bool {

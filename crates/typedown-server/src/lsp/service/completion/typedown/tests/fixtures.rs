@@ -347,7 +347,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
   (analysis, uri)
 }
 
-pub(super) fn assert_no_reference_items(items: &[CompletionItem], ctx: &str) {
+pub(super) fn assert_no_reference_items(items: &[CompletionItem], context: &str) {
   let found: Vec<&str> = items
     .iter()
     .filter(|item| item.kind == Some(CompletionItemKind::REFERENCE))
@@ -355,7 +355,7 @@ pub(super) fn assert_no_reference_items(items: &[CompletionItem], ctx: &str) {
     .collect();
   assert!(
     found.is_empty(),
-    "{ctx}: unexpected resource items: {found:?}"
+    "{context}: unexpected resource items: {found:?}"
   );
 }
 

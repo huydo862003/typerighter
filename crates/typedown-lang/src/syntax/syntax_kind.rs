@@ -38,15 +38,18 @@ pub enum SyntaxKind {
   MdContainerPropBlock, // {key=value}
   MdContainerPropItem,  // key=value or key
   MdContainerSlot,
-  MdContainerSlotSeparator, // ===
-  MdLink,                   // [text](url)
-  MdMedia,                  // ![alt](src)
-  MdBold,                   // **text**
-  MdItalic,                 // *text* or _text_
-  MdBoldItalic,             // ***text***
-  MdStrikethrough,          // ~~text~~
-  MdText,                   // plain text run
-  MdBlankLine,              // blank line separator (a consumed newline between blocks)
+  MdContainerSlotSeparator,  // ===
+  MdLink,                    // [text](url)
+  MdReferenceLink,           // [text][label] or [label][]
+  MdLinkReferenceDefinition, // [label]: url "title"
+  MdLinkLabel,               // label in [text][label] or [label]: url
+  MdMedia,                   // ![alt](src)
+  MdBold,                    // **text**
+  MdItalic,                  // *text* or _text_
+  MdBoldItalic,              // ***text***
+  MdStrikethrough,           // ~~text~~
+  MdText,                    // plain text run
+  MdBlankLine,               // blank line separator (a consumed newline between blocks)
   MdPrefix, // prefix tokens on continuation lines (e.g. `>` in blockquotes, indent in lists)
 
   // Expression nodes
@@ -159,6 +162,7 @@ impl SyntaxKind {
         | SyntaxKind::MdBoldItalic
         | SyntaxKind::MdStrikethrough
         | SyntaxKind::MdLink
+        | SyntaxKind::MdReferenceLink
         | SyntaxKind::MdText
         | SyntaxKind::MdHtmlEntity
         | SyntaxKind::InlineCode

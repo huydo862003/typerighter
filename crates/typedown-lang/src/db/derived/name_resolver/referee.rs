@@ -1,7 +1,7 @@
 use typedown_macros::query_derived;
 use typedown_types::either::Either;
 
-use crate::syntax::ast::{AstNode, CallExpr, IdentLit, StringLit};
+use crate::syntax::ast::{AstNode, CallExpr, IdentLit, MdReferenceLink, StringLit};
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
 
@@ -24,8 +24,14 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
       return resolve_ident(db, project_node, name);
     }
   }
-  if CallExpr::cast(node).is_some() {
+  if CallExpr::cast(node.clone()).is_some() {
     return resolve_call(db, project_node);
+  }
+  if let Some(ref_link) = MdReferenceLink::cast(node) {
+    let label = ref_link.label();
+    if !label.is_empty() {
+      return resolve_ident(db, project_node, format!("@link_ref:{label}"));
+    }
   }
   MaybeSymbol::new(db, None)
 }

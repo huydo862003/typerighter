@@ -50,6 +50,9 @@ pub fn get_symbol_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResu
       };
       TypResult::new(db, Some(typ), vec![])
     }
+    SymbolKind::DocumentHeading(_, _, _, _) | SymbolKind::DocumentReferenceLink(_, _, _, _) => {
+      TypResult::new(db, None, vec![])
+    }
   }
 }
 

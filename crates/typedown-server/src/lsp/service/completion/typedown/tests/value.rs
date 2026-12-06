@@ -2,7 +2,7 @@ use super::fixtures::*;
 use lsp_types::CompletionResponse;
 
 #[test]
-fn boolean_keywords_suggested_in_any_value_position() {
+fn completion_boolean_keywords_suggested_in_any_value_position() {
   // true/false are keywords usable in any value position, not limited to boolean-typed fields
   let (content, offset) = cursor(
     r#"---
@@ -34,7 +34,7 @@ name: tru|
 }
 
 #[test]
-fn null_completion_for_optional_field() {
+fn completion_null_completion_for_optional_field() {
   // Cursor in the value of a nullable field: suggest null
   let (content, offset) = cursor(
     r#"---
@@ -60,7 +60,7 @@ nickname: nu|
 // Global symbols (fref, string, number, vault, icon, etc.) should be suggested in expression positions:
 // (|), [|], : [], f(|), f(a, |), | + 1, a - |
 #[test]
-fn global_symbols_suggested_in_expression_positions() {
+fn completion_global_symbols_suggested_in_expression_positions() {
   for raw_input in [
     r#"---
 _type: Person
@@ -130,7 +130,7 @@ featured: f(|)
 
 // Enum field suggests literal values
 #[test]
-fn enum_field_suggests_literal_values() {
+fn completion_enum_field_suggests_literal_values() {
   let (content, offset) = cursor(
     r#"---
 _type: Task
@@ -166,7 +166,7 @@ priority: "high"
 
 // Date field suggests ISO 8601 placeholder and "today" with current date
 #[test]
-fn date_field_suggests_date_placeholder() {
+fn completion_date_field_suggests_date_placeholder() {
   let (content, offset) = cursor(
     r#"---
 _type: Event
@@ -204,7 +204,7 @@ date: d|
 
 // Time field suggests HH:MM:SS placeholder and "now" with current time
 #[test]
-fn time_field_suggests_time_placeholder_and_now() {
+fn completion_time_field_suggests_time_placeholder_and_now() {
   let (content, offset) = cursor(
     r#"---
 _type: Event
@@ -234,7 +234,7 @@ start_time: n|
 
 // Datetime field suggests ISO datetime placeholder and "now" with current datetime
 #[test]
-fn datetime_field_suggests_datetime_placeholder_and_now() {
+fn completion_datetime_field_suggests_datetime_placeholder_and_now() {
   let (content, offset) = cursor(
     r#"---
 _type: Event
@@ -263,7 +263,7 @@ created_at: n|
 }
 
 #[test]
-fn value_position_suggests_builtin_variables() {
+fn completion_value_position_suggests_builtin_variables() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -285,7 +285,7 @@ name: i|
 }
 
 #[test]
-fn value_position_suggests_typ_names() {
+fn completion_value_position_suggests_typ_names() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -316,7 +316,7 @@ name: s|
 }
 
 #[test]
-fn value_position_suggests_project_file_names() {
+fn completion_value_position_suggests_project_file_names() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -343,7 +343,7 @@ name: a|
 }
 
 #[test]
-fn value_position_excludes_underscore_prefixed() {
+fn completion_value_position_excludes_underscore_prefixed() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -367,7 +367,7 @@ name: x|
 }
 
 #[test]
-fn value_position_includes_keywords_and_variables() {
+fn completion_value_position_includes_keywords_and_variables() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -391,7 +391,7 @@ name: ic|
 }
 
 #[test]
-fn closure_param_suggested_in_body() {
+fn completion_closure_param_suggested_in_body() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -420,7 +420,7 @@ name: (x) -> x|
 }
 
 #[test]
-fn multi_param_closure_suggests_all_params() {
+fn completion_multi_param_closure_suggests_all_params() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -449,7 +449,7 @@ name: (a, b) -> a|
 }
 
 #[test]
-fn self_suggested_in_value_position() {
+fn completion_self_suggested_in_value_position() {
   let (content, offset) = cursor(
     r#"---
 _type: Person

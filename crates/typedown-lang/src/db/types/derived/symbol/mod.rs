@@ -9,6 +9,7 @@ use crate::db::derived::name_resolver::scope::{
   get_builtin_runtime_scope, get_file_runtime_scope, get_project_runtime_scope, parent_scope,
 };
 use crate::db::types::{File, Project, ProjectRedNode, TdObjEnum, TdRuntimeObj};
+use crate::syntax::ast::AstNode;
 use typedown_incremental::{
   Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
 };
@@ -22,6 +23,8 @@ pub enum SymbolKind {
   BuiltinMacro(BuiltinMacroKind),
   BuiltinGlobal(BuiltinGlobalKind),
   FuncParam(Project, File, ProjectRedNode, String),
+  DocumentHeading(Project, File, ProjectRedNode, String),
+  DocumentReferenceLink(Project, File, ProjectRedNode, String),
 }
 
 #[derive(FromRepr)]
@@ -34,6 +37,8 @@ enum SymbolKindTag {
   Asset = 4,
   BuiltinGlobal = 5,
   FnParam = 6,
+  DocumentHeading = 7,
+  DocumentReferenceLink = 8,
 }
 
 impl SymbolKind {
@@ -59,6 +64,8 @@ impl SymbolKind {
         | SymbolKind::UserDefinedResource(_, _)
         | SymbolKind::Asset(_, _, _)
         | SymbolKind::FuncParam(_, _, _, _)
+        | SymbolKind::DocumentHeading(_, _, _, _)
+        | SymbolKind::DocumentReferenceLink(_, _, _, _)
     )
   }
 
@@ -80,6 +87,13 @@ impl StableHash for SymbolKind {
         project.stable_hash(db, hasher);
         file.stable_hash(db, hasher);
         closure.stable_hash(db, hasher);
+        name.stable_hash(db, hasher);
+      }
+      SymbolKind::DocumentHeading(project, file, definition_node, name)
+      | SymbolKind::DocumentReferenceLink(project, file, definition_node, name) => {
+        project.stable_hash(db, hasher);
+        file.stable_hash(db, hasher);
+        definition_node.stable_hash(db, hasher);
         name.stable_hash(db, hasher);
       }
       SymbolKind::Asset(asset_kind, project, file) => {
@@ -132,6 +146,18 @@ impl Encodable for SymbolKind {
         closure.field_encode(buffer, encoder);
         name.encode(buffer, encoder);
       }
+      SymbolKind::DocumentHeading(project, file, definition_node, name)
+      | SymbolKind::DocumentReferenceLink(project, file, definition_node, name) => {
+        let tag = match self {
+          SymbolKind::DocumentHeading(_, _, _, _) => SymbolKindTag::DocumentHeading,
+          _ => SymbolKindTag::DocumentReferenceLink,
+        };
+        encoder.emit_u8(buffer, tag as u8);
+        project.field_encode(buffer, encoder);
+        file.field_encode(buffer, encoder);
+        definition_node.field_encode(buffer, encoder);
+        name.encode(buffer, encoder);
+      }
     }
   }
 }
@@ -163,6 +189,18 @@ impl Decodable for SymbolKind {
         SymbolKind::BuiltinGlobal(BuiltinGlobalKind::decode(data, decoder))
       }
       SymbolKindTag::FnParam => SymbolKind::FuncParam(
+        Project::field_decode(data, decoder),
+        File::field_decode(data, decoder),
+        ProjectRedNode::field_decode(data, decoder),
+        String::decode(data, decoder),
+      ),
+      SymbolKindTag::DocumentHeading => SymbolKind::DocumentHeading(
+        Project::field_decode(data, decoder),
+        File::field_decode(data, decoder),
+        ProjectRedNode::field_decode(data, decoder),
+        String::decode(data, decoder),
+      ),
+      SymbolKindTag::DocumentReferenceLink => SymbolKind::DocumentReferenceLink(
         Project::field_decode(data, decoder),
         File::field_decode(data, decoder),
         ProjectRedNode::field_decode(data, decoder),
@@ -603,6 +641,13 @@ impl Symbol {
       SymbolKind::BuiltinMacro(kind) => kind.name_str().to_string(),
       SymbolKind::BuiltinGlobal(kind) => kind.name_str().to_string(),
       SymbolKind::FuncParam(_, _, _, name) => name,
+      SymbolKind::DocumentHeading(_, _, _, name) => format!("#{name}"),
+      SymbolKind::DocumentReferenceLink(_, _, definition_node, name) => {
+        crate::syntax::ast::MdLinkReferenceDefinition::cast(definition_node.node)
+          .and_then(|def| def.url_and_title())
+          .map(|(url, _)| url)
+          .unwrap_or(name)
+      }
     }
   }
 
@@ -625,6 +670,19 @@ impl Symbol {
         let relative = path.strip_prefix(&*root).unwrap_or(&path);
         let offset = closure.node.start_offset();
         format!("@param::{}:{}:{}", normalize_path(relative), offset, name)
+      }
+      SymbolKind::DocumentHeading(project, file, definition_node, name)
+      | SymbolKind::DocumentReferenceLink(project, file, definition_node, name) => {
+        let root = project.root_dir(db);
+        let path = file.handle(db).path().cloned().unwrap_or_default();
+        let relative = path.strip_prefix(&*root).unwrap_or(&path);
+        let offset = definition_node.node.start_offset();
+        format!(
+          "@link_ref::{}:{}:{}",
+          normalize_path(relative),
+          offset,
+          name
+        )
       }
     }
   }

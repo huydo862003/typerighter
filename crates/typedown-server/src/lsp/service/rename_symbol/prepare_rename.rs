@@ -2,6 +2,7 @@ use lsp_types::{PrepareRenameResponse, TextDocumentPositionParams};
 
 use crate::core::analysis::Analysis;
 use crate::core::utils::{position::lsp_position_to_byte_offset, uri::uri_to_path};
+use crate::lsp::service::rename_symbol::utils::reference_link_label_range;
 use crate::lsp::service::utils::symbol::find_symbol_at_cursor;
 
 pub fn prepare_rename(
@@ -20,6 +21,10 @@ pub fn prepare_rename(
   let offset = lsp_position_to_byte_offset(&rope, editor_position)?;
 
   // Find the symbol that is requested a rename + qualifying information
+  if let Some(range) = reference_link_label_range(&analysis.db, project, file, &rope, offset) {
+    return Some(PrepareRenameResponse::Range(range));
+  }
+
   let rename_symbol = find_symbol_at_cursor(&analysis.db, project, file, offset)?;
 
   Some(PrepareRenameResponse::Range(rename_symbol.get_range(&rope)))

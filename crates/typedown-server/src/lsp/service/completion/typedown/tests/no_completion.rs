@@ -2,7 +2,7 @@ use super::fixtures::*;
 use lsp_types::CompletionResponse;
 
 #[test]
-fn no_completion_in_plain_markdown_body() {
+fn completion_no_completion_in_plain_markdown_body() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -25,7 +25,7 @@ Some bod|y text.
 }
 
 #[test]
-fn no_completions_inside_code_block() {
+fn completion_no_completions_inside_code_block() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -48,7 +48,7 @@ co|de here
 
 // No completions when cursor is inside a quoted string in code block body
 #[test]
-fn no_completions_inside_code_block_string_content() {
+fn completion_no_completions_inside_code_block_string_content() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -71,7 +71,7 @@ name: Alice
 
 // No completions when cursor is inside a quoted string in the code fence info string
 #[test]
-fn no_completions_inside_code_block_string_lang() {
+fn completion_no_completions_inside_code_block_string_lang() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -93,7 +93,7 @@ code here
 }
 
 #[test]
-fn no_completions_inside_inline_code() {
+fn completion_no_completions_inside_inline_code() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -113,7 +113,7 @@ Some text with `inl|ine code` here.
 }
 
 #[test]
-fn no_completions_inside_inline_math() {
+fn completion_no_completions_inside_inline_math() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -133,7 +133,7 @@ Some text with $x^|2$ here.
 }
 
 #[test]
-fn no_completions_inside_math_block() {
+fn completion_no_completions_inside_math_block() {
   let (content, offset) = cursor(
     r#"---
 _type: Person

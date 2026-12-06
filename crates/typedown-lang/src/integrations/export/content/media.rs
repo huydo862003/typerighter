@@ -343,7 +343,7 @@ mod tests {
   }
 
   #[test]
-  fn image_by_extension() {
+  fn export_image_by_extension() {
     assert_image("photo.png");
     assert_image("photo.JPG");
     assert_image("/assets/icon.svg");
@@ -352,7 +352,7 @@ mod tests {
   }
 
   #[test]
-  fn pdf_by_extension() {
+  fn export_pdf_by_extension() {
     assert_pdf("report.pdf");
     assert_pdf("report.PDF");
     assert_pdf("/assets/whitepaper.pdf");
@@ -361,27 +361,27 @@ mod tests {
   }
 
   #[test]
-  fn image_by_domain() {
+  fn export_image_by_domain() {
     assert_image("https://img.shields.io/badge/Email-blue");
     assert_image("https://badge.fury.io/js/typerighter");
     assert_image("https://img.buymeacoffee.com/button.png");
   }
 
   #[test]
-  fn relative_urls_are_images() {
+  fn export_relative_urls_are_images() {
     assert_image("assets/diagram");
     assert_image("/files/doc");
     assert_image("_assets/photo");
   }
 
   #[test]
-  fn github_code() {
+  fn export_github_code() {
     assert_github("https://github.com/user/repo/blob/main/src/lib.rs#L10-L20");
     assert_github("https://gist.github.com/user/abc123");
   }
 
   #[test]
-  fn youtube() {
+  fn export_youtube() {
     assert_embed(
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
       "https://www.youtube.com/embed/dQw4w9WgXcQ",
@@ -397,7 +397,7 @@ mod tests {
   }
 
   #[test]
-  fn spotify() {
+  fn export_spotify() {
     assert_embed(
       "https://open.spotify.com/track/abc123",
       "https://open.spotify.com/embed/track/abc123",
@@ -413,7 +413,7 @@ mod tests {
   }
 
   #[test]
-  fn vimeo() {
+  fn export_vimeo() {
     assert_embed(
       "https://vimeo.com/123456",
       "https://player.vimeo.com/video/123456",
@@ -421,7 +421,7 @@ mod tests {
   }
 
   #[test]
-  fn codepen() {
+  fn export_codepen() {
     assert_embed(
       "https://codepen.io/user/pen/abcdef",
       "https://codepen.io/user/embed/abcdef",
@@ -429,7 +429,7 @@ mod tests {
   }
 
   #[test]
-  fn codesandbox() {
+  fn export_codesandbox() {
     assert_embed(
       "https://codesandbox.io/s/my-sandbox",
       "https://codesandbox.io/embed/my-sandbox",
@@ -437,7 +437,7 @@ mod tests {
   }
 
   #[test]
-  fn direct_embed_urls_pass_through() {
+  fn export_direct_embed_urls_pass_through() {
     assert_embed(
       "https://www.youtube.com/embed/dQw4w9WgXcQ",
       "https://www.youtube.com/embed/dQw4w9WgXcQ",
@@ -457,7 +457,7 @@ mod tests {
   }
 
   #[test]
-  fn generic_iframe() {
+  fn export_generic_iframe() {
     assert_iframe("https://example.com/some-page");
     assert_iframe("https://docs.google.com/spreadsheets/d/abc");
     // dbdiagram embed URLs fall through to generic iframe

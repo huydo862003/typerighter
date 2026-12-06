@@ -254,7 +254,7 @@ mod tests {
   }
 
   #[test]
-  fn missing_alt_text() {
+  fn lint_missing_alt_text() {
     let diagnostics = lint(
       r#"---
 ---
@@ -265,7 +265,7 @@ mod tests {
   }
 
   #[test]
-  fn image_with_alt_text() {
+  fn lint_image_with_alt_text() {
     let diagnostics = lint(
       r#"---
 ---
@@ -276,7 +276,7 @@ mod tests {
   }
 
   #[test]
-  fn generic_link_text() {
+  fn lint_generic_link_text() {
     let diagnostics = lint(
       r#"---
 ---
@@ -287,7 +287,7 @@ mod tests {
   }
 
   #[test]
-  fn descriptive_link_text() {
+  fn lint_descriptive_link_text() {
     let diagnostics = lint(
       r#"---
 ---
@@ -298,7 +298,7 @@ mod tests {
   }
 
   #[test]
-  fn multiple_h1() {
+  fn lint_multiple_h1() {
     let diagnostics = lint(
       r#"---
 ---
@@ -311,7 +311,7 @@ mod tests {
   }
 
   #[test]
-  fn single_h1() {
+  fn lint_single_h1() {
     let diagnostics = lint(
       r#"---
 ---
@@ -324,7 +324,7 @@ mod tests {
   }
 
   #[test]
-  fn duplicate_headings() {
+  fn lint_duplicate_headings() {
     let diagnostics = lint(
       r#"---
 ---
@@ -339,7 +339,7 @@ Text.
   }
 
   #[test]
-  fn unique_headings() {
+  fn lint_unique_headings() {
     let diagnostics = lint(
       r#"---
 ---
@@ -352,7 +352,7 @@ Text.
   }
 
   #[test]
-  fn trailing_whitespace() {
+  fn lint_trailing_whitespace() {
     let diagnostics = lint(
       r"---
 ---
@@ -363,7 +363,7 @@ Hello
   }
 
   #[test]
-  fn no_trailing_whitespace() {
+  fn lint_no_trailing_whitespace() {
     let diagnostics = lint(
       r#"---
 ---
@@ -374,7 +374,7 @@ Hello
   }
 
   #[test]
-  fn heading_missing_space() {
+  fn lint_heading_missing_space() {
     let diagnostics = lint(
       r#"---
 ---
@@ -385,7 +385,7 @@ Hello
   }
 
   #[test]
-  fn heading_missing_blank_line() {
+  fn lint_heading_missing_blank_line() {
     let diagnostics = lint(
       r#"---
 ---
@@ -397,7 +397,7 @@ Some text.
   }
 
   #[test]
-  fn list_then_paragraph_missing_blank_line() {
+  fn lint_list_then_paragraph_missing_blank_line() {
     let diagnostics = lint(
       r#"---
 ---
@@ -410,7 +410,7 @@ Some text.
   }
 
   #[test]
-  fn paragraph_then_list_missing_blank_line() {
+  fn lint_paragraph_then_list_missing_blank_line() {
     let diagnostics = lint(
       r#"---
 ---
@@ -422,7 +422,7 @@ Some text.
   }
 
   #[test]
-  fn blocks_with_blank_lines() {
+  fn lint_blocks_with_blank_lines() {
     let diagnostics = lint(
       r#"---
 ---
@@ -437,7 +437,7 @@ More text.
   }
 
   #[test]
-  fn consecutive_blank_lines() {
+  fn lint_consecutive_blank_lines() {
     let diagnostics = lint(
       r#"---
 ---
@@ -452,7 +452,7 @@ Second.
   }
 
   #[test]
-  fn heading_after_frontmatter_no_blank_line_warning() {
+  fn lint_heading_after_frontmatter_no_blank_line_warning() {
     let diagnostics = lint(
       r#"---
 ---
@@ -466,7 +466,7 @@ Some text.
   }
 
   #[test]
-  fn blank_line_after_frontmatter_missing() {
+  fn lint_blank_line_after_frontmatter_missing() {
     let diagnostics = lint(
       r#"---
 ---
@@ -477,7 +477,7 @@ Some text.
   }
 
   #[test]
-  fn blank_line_after_frontmatter_present() {
+  fn lint_blank_line_after_frontmatter_present() {
     let diagnostics = lint(
       r#"---
 ---
@@ -489,7 +489,7 @@ Some text.
   }
 
   #[test]
-  fn clean_file() {
+  fn lint_clean_file() {
     let diagnostics = lint(
       r#"---
 ---
@@ -504,5 +504,20 @@ Some text.
       "unexpected warnings: {:?}",
       codes(&diagnostics)
     );
+  }
+
+  #[test]
+  fn lint_adjacent_link_reference_definitions_no_blank_line_warning() {
+    let diagnostics = lint(
+      r#"---
+---
+
+See [a][a] and [b][b].
+
+[a]: https://example.com
+[b]: https://example.org
+"#,
+    );
+    assert!(!codes(&diagnostics).contains(&"block-blank-line"));
   }
 }

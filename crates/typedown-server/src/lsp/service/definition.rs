@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use typedown_lang::db::types::ScopeKind;
 
-use lsp_types::{GotoDefinitionParams, GotoDefinitionResponse, Location, Range};
+use lsp_types::{GotoDefinitionParams, GotoDefinitionResponse, Location, Range, Uri};
+use ropey::Rope;
+use std::path::Path;
 
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_component_contract::get_component_contract;
@@ -16,7 +18,7 @@ use typedown_lang::db::utils::kebab_to_pascal;
 use typedown_lang::db::utils::{get_mapping_schema_name, is_external_url, resolve_fref_path};
 use typedown_lang::syntax::ast::StringLit;
 use typedown_lang::syntax::ast::{
-  AstNode, MdContainerBlock, MdContainerShorthand, MdLink, MdMedia,
+  AstNode, MdContainerBlock, MdContainerShorthand, MdLink, MdLinkReferenceDefinition, MdMedia,
 };
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
@@ -28,6 +30,61 @@ use crate::core::utils::ast::{
 use crate::core::utils::position::{byte_offset_to_lsp_position, lsp_position_to_byte_offset};
 use crate::core::utils::uri::{path_to_uri, uri_to_path};
 use typedown_lang::db::utils::resolve_md_link_path;
+
+fn resolve_reference_link_definition(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  uri: &Uri,
+  rope: &Rope,
+  node: &RedNode,
+) -> Option<GotoDefinitionResponse> {
+  let reference_link = find_ancestor(node, SyntaxKind::MdReferenceLink)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, reference_link)).value(db)?;
+  let SymbolKind::DocumentReferenceLink(_, _, definition_node, _) = symbol.kind(db) else {
+    return None;
+  };
+  let (start, end) = definition_node.node.trimmed_range();
+  Some(GotoDefinitionResponse::Scalar(Location {
+    uri: uri.clone(),
+    range: Range {
+      start: byte_offset_to_lsp_position(rope, start),
+      end: byte_offset_to_lsp_position(rope, end),
+    },
+  }))
+}
+
+fn resolve_reference_link_target(
+  db: &TypedownDatabase,
+  project: Project,
+  path: &Path,
+  uri: &Uri,
+  node: &RedNode,
+) -> Option<GotoDefinitionResponse> {
+  let reference_definition_node = find_ancestor(node, SyntaxKind::MdLinkReferenceDefinition)?;
+  let reference_definition = MdLinkReferenceDefinition::cast(reference_definition_node)?;
+  let (url, _) = reference_definition.url_and_title()?;
+  if is_external_url(&url) {
+    return None;
+  }
+  let config = get_vault_config(db, project);
+  let root_directory = config.root_dir(db);
+  let source_directory = path.parent().unwrap_or(&root_directory);
+  let target_path = resolve_md_link_path(
+    &url,
+    &root_directory,
+    source_directory,
+    &config.base_path(db),
+  );
+  if !project.files(db).contains_key(&target_path) {
+    return None;
+  }
+  let scheme = uri.scheme().map(|scheme| scheme.as_str()).unwrap_or("file");
+  Some(GotoDefinitionResponse::Scalar(Location {
+    uri: path_to_uri(&target_path, scheme),
+    range: Range::default(),
+  }))
+}
 
 pub fn resolve_definition(
   analysis: &Analysis,
@@ -45,6 +102,13 @@ pub fn resolve_definition(
   let root = parse_file(db, project, file).ast(db).node.clone();
   let lookup = offset.saturating_sub(1);
   let node = node_at_offset(root, lookup)?;
+
+  if let Some(response) = resolve_reference_link_definition(db, project, file, uri, &rope, &node) {
+    return Some(response);
+  }
+  if let Some(response) = resolve_reference_link_target(db, project, &path, uri, &node) {
+    return Some(response);
+  }
 
   // Field key: jump to the property definition in the schema file
   if let Some(response) = resolve_field_key_definition(analysis, db, project, &node) {
@@ -958,6 +1022,57 @@ name: "Test"
     assert!(
       response.is_none(),
       "dangling link should not have a definition"
+    );
+  }
+
+  #[test]
+  fn definition_on_reference_link_jumps_to_definition() {
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: "Test"
+---
+
+See [Alice][al|ice].
+
+[alice]: alice.td
+"#,
+    );
+    let (analysis, uri) = setup(&content);
+    let params = make_params(uri.clone(), &content, offset);
+
+    let response = definition(&analysis, params);
+    let Some(GotoDefinitionResponse::Scalar(loc)) = response else {
+      panic!("expected scalar definition, got: {:?}", response);
+    };
+    assert_eq!(loc.uri, uri);
+    assert_eq!(loc.range.start.line, 7);
+  }
+
+  #[test]
+  fn definition_on_reference_link_definition_jumps_to_target_file() {
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: "Test"
+---
+
+See [Alice][alice].
+
+[al|ice]: alice.td
+"#,
+    );
+    let (analysis, uri) = setup(&content);
+    let params = make_params(uri, &content, offset);
+
+    let response = definition(&analysis, params);
+    let Some(GotoDefinitionResponse::Scalar(loc)) = response else {
+      panic!("expected scalar definition, got: {:?}", response);
+    };
+    assert!(
+      loc.uri.path().as_str().ends_with("alice.td"),
+      "expected alice.td, got: {}",
+      loc.uri.as_str()
     );
   }
 

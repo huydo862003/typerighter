@@ -23,9 +23,10 @@ pub use crate::db::derived::name_resolver::file_symbol::file_symbol;
 mod tests {
   use super::*;
   use crate::db::fixtures::load_vault_fixture;
+  use serde_json::json;
 
   #[test]
-  fn exports_list_field_schema() {
+  fn export_list_field_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/WithListField.td");
     let props =
       export_prop_descriptors(&db, project, file).expect("WithListField schema should export");
@@ -36,7 +37,7 @@ mod tests {
   }
 
   #[test]
-  fn exports_schema_props() {
+  fn export_schema_props() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let props = export_prop_descriptors(&db, project, file).expect("Person schema should export");
     assert_eq!(props["name"]["widget"], "text");
@@ -44,18 +45,18 @@ mod tests {
   }
 
   #[test]
-  fn exports_schema_select_prop() {
+  fn export_schema_select_prop() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Status.td");
     let props = export_prop_descriptors(&db, project, file).expect("Status schema should export");
     assert_eq!(props["status"]["widget"], "select");
     assert_eq!(
       props["status"]["options"],
-      serde_json::json!(["archived", "draft", "published"])
+      json!(["archived", "draft", "published"])
     );
   }
 
   #[test]
-  fn exports_schema_relation_prop() {
+  fn export_schema_relation_prop() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Event.td");
     let props = export_prop_descriptors(&db, project, file).expect("Event schema should export");
     assert_eq!(props["title"]["widget"], "text");
@@ -64,7 +65,7 @@ mod tests {
   }
 
   #[test]
-  fn exports_schema_list_relation_prop() {
+  fn export_schema_list_relation_prop() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/BookType.td");
     let props = export_prop_descriptors(&db, project, file).expect("BookType schema should export");
     assert_eq!(
@@ -84,7 +85,7 @@ mod tests {
   }
 
   #[test]
-  fn returns_none_for_non_schema() {
+  fn export_returns_none_for_non_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let result = export_prop_descriptors(&db, project, file);
     assert!(

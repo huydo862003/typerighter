@@ -112,7 +112,7 @@ mod tests {
 
   // Lowercase, non-alphanum becomes hyphens, collapsed
   #[test]
-  fn slugify_basic() {
+  fn export_slugify_basic() {
     assert_eq!(slugify("Hello World"), "hello-world");
     assert_eq!(slugify("  Foo  Bar  "), "foo-bar");
     assert_eq!(slugify("UPPER CASE"), "upper-case");
@@ -120,14 +120,14 @@ mod tests {
 
   // Special characters stripped, consecutive hyphens collapsed
   #[test]
-  fn slugify_special_chars() {
+  fn export_slugify_special_chars() {
     assert_eq!(slugify("Hello & World!"), "hello-world");
     assert_eq!(slugify("foo/bar"), "foo-bar");
   }
 
   // HTML special characters escaped
   #[test]
-  fn html_escape_basic() {
+  fn export_html_escape_basic() {
     assert_eq!(html_escape("<div>"), "&lt;div&gt;");
     assert_eq!(html_escape("a & b"), "a &amp; b");
     assert_eq!(html_escape("\"quoted\""), "&quot;quoted&quot;");
@@ -136,7 +136,7 @@ mod tests {
 
   // .td extension stripped from internal links so browsers navigate instead of download
   #[test]
-  fn resolve_vault_url_strips_td_extension() {
+  fn export_resolve_vault_url_strips_td_extension() {
     assert_eq!(
       resolve_vault_url("page.td", "", Path::new("")),
       "/page",
@@ -156,7 +156,7 @@ mod tests {
 
   // Protocol-based external URL detection
   #[test]
-  fn external_url_detection() {
+  fn export_external_url_detection() {
     assert!(is_external_url("https://example.com"));
     assert!(is_external_url("http://example.com"));
     assert!(is_external_url("//cdn.example.com"));

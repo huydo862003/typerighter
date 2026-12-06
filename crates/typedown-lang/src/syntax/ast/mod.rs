@@ -575,6 +575,98 @@ fn extract_props_from_container(container: &RedNode) -> Vec<(String, Option<Stri
 #[derive(Clone, PartialEq, Eq, Hash, AstNode)]
 pub struct MdLink(RedNode);
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MdReferenceLink(RedNode);
+
+impl AstNode for MdReferenceLink {
+  fn cast(syntax: RedNode) -> Option<Self> {
+    (syntax.kind() == SyntaxKind::MdReferenceLink).then_some(Self(syntax))
+  }
+  fn syntax(&self) -> &RedNode {
+    &self.0
+  }
+}
+
+impl MdReferenceLink {
+  /// Normalized (lowercased, trimmed) reference label, falling back to link text for `[label][]`.
+  pub fn label(&self) -> String {
+    let mut label = String::new();
+    let mut link_text = String::new();
+    let mut seen_rbracket = false;
+    for child in self.0.children() {
+      if child.kind() == SyntaxKind::MdLinkLabel {
+        label = child.text().trim().to_lowercase();
+      } else if child.kind() == SyntaxKind::RBracket && !seen_rbracket {
+        seen_rbracket = true;
+      } else if !seen_rbracket && child.kind() != SyntaxKind::LBracket {
+        link_text.push_str(&child.text());
+      }
+    }
+    if label.is_empty() {
+      link_text.trim().to_lowercase()
+    } else {
+      label
+    }
+  }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MdLinkReferenceDefinition(RedNode);
+
+impl AstNode for MdLinkReferenceDefinition {
+  fn cast(syntax: RedNode) -> Option<Self> {
+    (syntax.kind() == SyntaxKind::MdLinkReferenceDefinition).then_some(Self(syntax))
+  }
+  fn syntax(&self) -> &RedNode {
+    &self.0
+  }
+}
+
+impl MdLinkReferenceDefinition {
+  pub fn label_node(&self) -> Option<RedNode> {
+    self
+      .0
+      .children()
+      .find(|child| child.kind() == SyntaxKind::MdLinkLabel)
+  }
+
+  /// Normalized (lowercased, trimmed) reference label.
+  pub fn label(&self) -> Option<String> {
+    let label = self.label_node()?.text().trim().to_lowercase();
+    (!label.is_empty()).then_some(label)
+  }
+
+  /// URL and optional unquoted title.
+  pub fn url_and_title(&self) -> Option<(String, Option<String>)> {
+    let mut text_nodes = self
+      .0
+      .children()
+      .filter(|child| child.kind() == SyntaxKind::MdText)
+      .map(|child| child.text().to_string());
+    let url = text_nodes.next()?.trim().to_string();
+    if url.is_empty() {
+      return None;
+    }
+    let title = text_nodes
+      .next()
+      .map(|raw| raw.trim().to_string())
+      .filter(|trimmed| !trimmed.is_empty())
+      .map(|trimmed| {
+        trimmed
+          .strip_prefix('"')
+          .and_then(|inner| inner.strip_suffix('"'))
+          .or_else(|| {
+            trimmed
+              .strip_prefix('\'')
+              .and_then(|inner| inner.strip_suffix('\''))
+          })
+          .unwrap_or(&trimmed)
+          .to_string()
+      });
+    Some((url, title))
+  }
+}
+
 impl MdLink {
   pub fn alt(&self) -> Option<MdText> {
     self.0.children().find_map(MdText::cast)

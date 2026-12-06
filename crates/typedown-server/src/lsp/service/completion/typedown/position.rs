@@ -32,6 +32,10 @@ pub(super) enum CursorPosition {
   Value,
   /// Key position (or blank line) inside a mapping
   FieldKey,
+  /// Inside `[text][<cursor>]`
+  ReferenceLinkLabel,
+  /// Inside `[label]: <cursor>`
+  ReferenceLinkDefinitionUrl,
 }
 
 /// `None` means there is nothing to complete here
@@ -40,6 +44,12 @@ pub(super) fn classify(ctx: &CursorContext) -> Option<CursorPosition> {
 
   if node.kind() == SyntaxKind::CodeBlock {
     return Some(CursorPosition::CodeBlockFence);
+  }
+  if find_ancestor(node, SyntaxKind::MdReferenceLink).is_some() {
+    return Some(CursorPosition::ReferenceLinkLabel);
+  }
+  if find_ancestor(node, SyntaxKind::MdLinkReferenceDefinition).is_some() {
+    return Some(CursorPosition::ReferenceLinkDefinitionUrl);
   }
   // No completions inside other code or math tokens
   if matches!(

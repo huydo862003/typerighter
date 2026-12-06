@@ -360,6 +360,21 @@ Files with a `.pdf` extension render as a file card with download and open-in-ne
 
 Any other `https://` URL without an image extension is rendered as a generic `<iframe>`, with a fallback link shown if the site blocks framing. URLs with image extensions (`.png`, `.jpg`, `.svg`, `.webp`, etc.) and relative paths are always rendered as images.
 
+## Reference-style links
+
+You can separate link text from its URL using a reference label, and define the target elsewhere in the document:
+
+```markdown
+Read the [syntax guide][syntax] or jump to [frontmatter][].
+
+[syntax]: 02-schemas-and-types "Schemas and Types"
+[frontmatter]: 03-frontmatter
+```
+
+- **Full**: `[text][label]` links `text` to `[label]: url`.
+- **Collapsed**: `[label][]` uses `label` as both the link text and the reference label.
+- Labels are matched case-insensitively, and relative `.td` paths resolve from the vault root just like inline links.
+
 ## String interpolation
 
 Frontmatter values can be referenced directly in the body text using `${...}` expressions, which are evaluated at build time. This keeps your prose in sync with structured data without manual duplication:

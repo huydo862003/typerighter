@@ -8,9 +8,12 @@ use crate::db::derived::name_resolver::builtin_scope::builtin_scope;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::db::derived::name_resolver::scope::parent_scope;
 use crate::db::derived::parse_file::parse_file;
-use crate::db::types::{File, MembersResult, Project, Scope, ScopeKind, Symbol, SymbolKind};
+use crate::db::types::{
+  File, MembersResult, Project, ProjectRedNode, Scope, ScopeKind, Symbol, SymbolKind,
+};
 use crate::db::utils::{is_content_file, is_typ_file};
-use crate::syntax::ast::{AstNode, ClosureExpr, StringLit};
+use crate::syntax::ast::{AstNode, ClosureExpr, MdLinkReferenceDefinition, StringLit};
+use crate::syntax::red::RedNode;
 use typedown_incremental::QueryDatabase;
 use typedown_types::either::Either;
 
@@ -62,6 +65,9 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
         // self resolves to the file's own resource symbol
         members.insert("self".to_string(), symbol);
       }
+
+      let root = parse_file(db, project, file).ast(db).node.clone();
+      members.extend(collect_link_reference_symbols(db, project, file, &root));
 
       // Resolve _imports aliases into the file scope
       resolve_import_members(db, project, file, &mut members);
@@ -138,6 +144,46 @@ pub fn all_visible_members(db: &TypedownDatabase, start: Scope) -> BTreeMap<Stri
   }
 
   result
+}
+
+fn collect_link_reference_symbols(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  node: &RedNode,
+) -> BTreeMap<String, Symbol> {
+  fn visit(
+    db: &TypedownDatabase,
+    project: Project,
+    file: File,
+    node: &RedNode,
+    collected: &mut BTreeMap<String, Symbol>,
+  ) {
+    if let Some(definition) = MdLinkReferenceDefinition::cast(node.clone()) {
+      if let Some(label) = definition.label() {
+        let key = format!("@link_ref:{label}");
+        collected.entry(key).or_insert_with(|| {
+          Symbol::new(
+            db,
+            SymbolKind::DocumentReferenceLink(
+              project,
+              file,
+              ProjectRedNode::new(project, file, node.clone()),
+              label,
+            ),
+          )
+        });
+      }
+      return;
+    }
+    for child in node.children() {
+      visit(db, project, file, &child, collected);
+    }
+  }
+
+  let mut collected = BTreeMap::new();
+  visit(db, project, file, node, &mut collected);
+  collected
 }
 
 // Extract _imports from a file's frontmatter and register each alias as a member

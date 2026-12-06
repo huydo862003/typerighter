@@ -300,7 +300,7 @@ mod tests {
   use std::path::PathBuf;
 
   #[test]
-  fn exports_header_fields() {
+  fn export_header_fields() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let exported = export_page_resource_markdown(&db, project, file).expect("should export");
     assert_eq!(
@@ -327,14 +327,14 @@ mod tests {
   }
 
   #[test]
-  fn returns_none_for_schema() {
+  fn export_returns_none_for_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let result = export_page_resource_markdown(&db, project, file);
     assert!(result.is_none(), "schema should return None");
   }
 
   #[test]
-  fn exports_asset_as_blob_descriptor() {
+  fn export_asset_as_blob_descriptor() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "icon.svg");
     let exported = export_page_resource_markdown(&db, project, file).expect("asset should export");
     assert_eq!(exported.schema, Some("blob".to_string()));
@@ -342,7 +342,7 @@ mod tests {
   }
 
   #[test]
-  fn exports_schemaless_file() {
+  fn export_schemaless_file() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "schemaless.td");
     let exported =
       export_page_resource_markdown(&db, project, file).expect("schemaless file should export");
@@ -358,7 +358,7 @@ mod tests {
   }
 
   #[test]
-  fn exports_schemaless_file_with_label_and_icon() {
+  fn export_schemaless_file_with_label_and_icon() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "schemaless_with_label.td");
     let exported = export_page_resource_markdown(&db, project, file).expect("should export");
     assert_eq!(exported.schema, None);
@@ -372,7 +372,7 @@ mod tests {
 
   // _label: "2026-11-19" is coerced to TdDateObj internally, but should still export as label text
   #[test]
-  fn exports_date_string_label() {
+  fn export_date_string_label() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "label_with_date.td");
     let nav = export_page_resource_nav(&db, project, file).expect("should export nav");
     assert_eq!(
@@ -383,21 +383,21 @@ mod tests {
   }
 
   #[test]
-  fn resolve_schema_label_uses_label_field() {
+  fn export_resolve_schema_label_uses_label_field() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/LabeledSchema.td");
     let label = resolve_schema_label(&db, project, file);
     assert_eq!(label, "Custom Label");
   }
 
   #[test]
-  fn resolve_schema_label_falls_back_to_pascal_split() {
+  fn export_resolve_schema_label_falls_back_to_pascal_split() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let label = resolve_schema_label(&db, project, file);
     assert_eq!(label, "Person");
   }
 
   #[test]
-  fn summary_export_body_only_file() {
+  fn export_summary_body_only_file() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "body_only.td");
     let exported =
       export_page_resource_summary(&db, project, file).expect("body-only file should export");
@@ -406,7 +406,7 @@ mod tests {
   }
 
   #[test]
-  fn nav_export_body_only_file() {
+  fn export_nav_body_only_file() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "body_only.td");
     let exported =
       export_page_resource_nav(&db, project, file).expect("body-only file should export");
@@ -414,7 +414,7 @@ mod tests {
   }
 
   #[test]
-  fn exports_fref_list_in_header() {
+  fn export_fref_list_in_header() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "book_with_frefs.td");
     let exported = export_page_resource_html(&db, project, file).expect("should export");
     let header = &exported.header;
@@ -450,7 +450,7 @@ mod tests {
   }
 
   #[test]
-  fn exports_absolute_fref_in_header() {
+  fn export_absolute_fref_in_header() {
     let (db, project, file) =
       load_vault_fixture("evaluate/my_vault", "book_with_absolute_frefs.td");
     let exported = export_page_resource_html(&db, project, file).expect("should export");
@@ -484,7 +484,7 @@ mod tests {
   }
 
   #[test]
-  fn extracts_seo_metadata() {
+  fn export_extracts_seo_metadata() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "with_meta.td");
     let exported = export_page_resource_html(&db, project, file).expect("should export");
     let seo = exported.seo_metadata.expect("_meta should be extracted");
@@ -494,7 +494,7 @@ mod tests {
   }
 
   #[test]
-  fn no_seo_metadata_when_absent() {
+  fn export_no_seo_metadata_when_absent() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let exported = export_page_resource_html(&db, project, file).expect("should export");
     assert!(
@@ -504,7 +504,7 @@ mod tests {
   }
 
   #[test]
-  fn hidden_from_sidebar_when_ssg_flag_set() {
+  fn export_hidden_from_sidebar_when_ssg_flag_set() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "hidden_from_sidebar.td");
     let flags = export_ssg_flags(&db, project, file);
     assert!(
@@ -514,7 +514,7 @@ mod tests {
   }
 
   #[test]
-  fn ssg_defaults_when_no_ssg_field() {
+  fn export_ssg_defaults_when_no_ssg_field() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let flags = export_ssg_flags(&db, project, file);
     assert!(
@@ -529,7 +529,7 @@ mod tests {
   }
 
   #[test]
-  fn ssg_show_in_search_false() {
+  fn export_ssg_show_in_search_false() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "ssg_no_search.td");
     let flags = export_ssg_flags(&db, project, file);
     assert!(
@@ -541,7 +541,7 @@ mod tests {
   }
 
   #[test]
-  fn ssg_crawlable_false() {
+  fn export_ssg_crawlable_false() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "ssg_not_crawlable.td");
     let flags = export_ssg_flags(&db, project, file);
     assert!(
@@ -553,7 +553,7 @@ mod tests {
   }
 
   #[test]
-  fn meta_lang_exported() {
+  fn export_meta_lang() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "meta_with_lang.td");
     let exported = export_page_resource_html(&db, project, file).expect("should export");
     let seo = exported
@@ -564,7 +564,7 @@ mod tests {
   }
 
   #[test]
-  fn incremental_add_icon_to_schema_no_cycle() {
+  fn export_incremental_add_icon_to_schema_no_cycle() {
     let mut db = TypedownDatabase {
       storage: QueryStorage::default(),
     };

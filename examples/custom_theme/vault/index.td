@@ -85,3 +85,9 @@ useTdContent() // required
   </main>
 </template>
 ```
+
+## Reference-Style Links
+
+See [Guide][guide] for more details.
+
+[guide]: guide/index.td

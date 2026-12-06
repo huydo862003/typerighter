@@ -2,7 +2,7 @@ use super::fixtures::*;
 use lsp_types::CompletionResponse;
 
 #[test]
-fn dot_access_on_icon_suggests_icon_names() {
+fn completion_dot_access_on_icon_suggests_icon_names() {
   let (content, offset) = cursor(
     r#"---
 _icon: icon.|
@@ -36,7 +36,7 @@ _icon: icon.|
 }
 
 #[test]
-fn dot_access_on_icon_with_partial_input() {
+fn completion_dot_access_on_icon_with_partial_input() {
   let (content, offset) = cursor(
     r#"---
 _icon: icon.bo|
@@ -59,7 +59,7 @@ _icon: icon.bo|
 }
 
 #[test]
-fn no_dot_access_before_dot_typd() {
+fn completion_no_dot_access_before_dot_typd() {
   // Typing just "ic" in _icon should NOT trigger icon member completions
   let (content, offset) = cursor(
     r#"---
@@ -83,7 +83,7 @@ _icon: ic|
 }
 
 #[test]
-fn dot_access_on_icon_in_regular_field() {
+fn completion_dot_access_on_icon_in_regular_field() {
   // Dot-access should work in any value position, not just _icon
   let (content, offset) = cursor(
     r#"---
@@ -110,7 +110,7 @@ name: icon.|
 // After ${fref("...").| in markdown body, only schema field names should be suggested,
 // not file paths or scope variables from the interp fallthrough
 #[test]
-fn dot_access_on_fref_in_markdown_body_suggests_fields_not_file_paths() {
+fn completion_dot_access_on_fref_in_markdown_body_suggests_fields_not_file_paths() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -164,7 +164,7 @@ ${fref("./alice.td").|
 }
 
 #[test]
-fn computed_closure_dot_access_suggests_schema_fields() {
+fn completion_computed_closure_dot_access_suggests_schema_fields() {
   let (content, offset) = cursor(
     r#"---
 _type: schema

@@ -2,12 +2,20 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lsp_types::{
-  DocumentChangeOperation, DocumentChanges, OptionalVersionedTextDocumentIdentifier, RenameFile,
-  ResourceOp, TextDocumentEdit, TextEdit, WorkspaceEdit,
+  DocumentChangeOperation, DocumentChanges, OneOf, OptionalVersionedTextDocumentIdentifier, Range,
+  RenameFile, ResourceOp, TextDocumentEdit, TextEdit, Uri, WorkspaceEdit,
 };
+use ropey::Rope;
+use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::resolution_index::{Reference, ReferenceKind};
+use typedown_lang::db::derived::parse_file::parse_file;
+use typedown_lang::db::types::{File, Project};
 use typedown_lang::syntax::ast::{AstNode, CallExpr, MdLink, MdMedia};
+use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+
+use crate::core::utils::ast::{find_ancestor, node_at_offset};
+use crate::core::utils::position::byte_offset_to_lsp_position;
 use typedown_types::path::normalize_path;
 
 use crate::core::analysis::Analysis;
@@ -162,4 +170,92 @@ pub fn build_workspace_edit(
     document_changes: Some(DocumentChanges::Operations(changes)),
     change_annotations: None,
   })
+}
+
+fn find_reference_link_label_at_offset(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  offset: usize,
+) -> Option<(RedNode, String)> {
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let node = node_at_offset(root, offset.saturating_sub(1))?;
+  let label_node = find_ancestor(&node, SyntaxKind::MdLinkLabel)?;
+  let label = label_node.text().trim().to_lowercase();
+  (!label.is_empty()).then_some((label_node, label))
+}
+
+/// Return the LSP range of a reference link label at `offset` if present.
+pub fn reference_link_label_range(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  rope: &Rope,
+  offset: usize,
+) -> Option<Range> {
+  let (label_node, _) = find_reference_link_label_at_offset(db, project, file, offset)?;
+  let (start, end) = label_node.trimmed_range();
+  Some(Range {
+    start: byte_offset_to_lsp_position(rope, start),
+    end: byte_offset_to_lsp_position(rope, end),
+  })
+}
+
+/// Rename a reference link label across all matching usages and its definition in the same file.
+pub fn rename_reference_link_label(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  uri: &Uri,
+  rope: &Rope,
+  offset: usize,
+  new_name: &str,
+) -> Option<WorkspaceEdit> {
+  if new_name.is_empty() {
+    return None;
+  }
+  let (_, target_label) = find_reference_link_label_at_offset(db, project, file, offset)?;
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let mut edits = Vec::new();
+  collect_matching_label_edits(&root, &target_label, rope, new_name, &mut edits);
+  if edits.is_empty() {
+    return None;
+  }
+  let document_edit = TextDocumentEdit {
+    text_document: OptionalVersionedTextDocumentIdentifier {
+      uri: uri.clone(),
+      version: None,
+    },
+    edits: edits.into_iter().map(OneOf::Left).collect(),
+  };
+  Some(WorkspaceEdit {
+    changes: None,
+    document_changes: Some(DocumentChanges::Edits(vec![document_edit])),
+    change_annotations: None,
+  })
+}
+
+fn collect_matching_label_edits(
+  node: &RedNode,
+  target_label: &str,
+  rope: &Rope,
+  new_name: &str,
+  edits: &mut Vec<TextEdit>,
+) {
+  if node.kind() == SyntaxKind::MdLinkLabel {
+    if node.text().trim().to_lowercase() == target_label {
+      let (start, end) = node.trimmed_range();
+      edits.push(TextEdit {
+        range: Range {
+          start: byte_offset_to_lsp_position(rope, start),
+          end: byte_offset_to_lsp_position(rope, end),
+        },
+        new_text: new_name.to_string(),
+      });
+    }
+    return;
+  }
+  for child in node.children() {
+    collect_matching_label_edits(&child, target_label, rope, new_name, edits);
+  }
 }

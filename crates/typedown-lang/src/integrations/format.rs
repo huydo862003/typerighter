@@ -22,20 +22,17 @@ use crate::syntax::syntax_kind::SyntaxKind;
 /// Returns an empty string if the body has no blocks
 /// The caller is responsible for adding any separator between frontmatter and body
 pub fn format_markdown(body: &MdBody) -> String {
-  let blocks: Vec<_> = body.block_elements().collect();
+  let blocks: Vec<_> = body
+    .syntax()
+    .children()
+    .filter(|child| is_block_element(child.kind()))
+    .collect();
   if blocks.is_empty() {
     return String::new();
   }
 
   let mut out = String::new();
-  format_block_sequence(
-    &mut out,
-    &blocks
-      .iter()
-      .map(|block| block.syntax().clone())
-      .collect::<Vec<_>>(),
-    "",
-  );
+  format_block_sequence(&mut out, &blocks, "");
 
   let result = collapse_blank_lines(&out);
   ensure_trailing_newline(result)
@@ -44,7 +41,10 @@ pub fn format_markdown(body: &MdBody) -> String {
 /// Format a sequence of block elements with blank-line separation
 fn format_block_sequence(out: &mut String, blocks: &[RedNode], indent: &str) {
   for (index, block) in blocks.iter().enumerate() {
-    if index > 0 {
+    if index > 0
+      && !(blocks[index - 1].kind() == SyntaxKind::MdLinkReferenceDefinition
+        && block.kind() == SyntaxKind::MdLinkReferenceDefinition)
+    {
       ensure_blank_line(out);
     }
     format_block(out, block, indent);
@@ -188,6 +188,7 @@ fn is_block_element(kind: SyntaxKind) -> bool {
       | SyntaxKind::MathBlock
       | SyntaxKind::MdHorizontalRule
       | SyntaxKind::MdMedia
+      | SyntaxKind::MdLinkReferenceDefinition
       | SyntaxKind::MdBlankLine
   )
 }
@@ -401,7 +402,7 @@ mod tests {
 
   // Heading gets exactly one space after hashes
   #[test]
-  fn heading_spacing() {
+  fn format_heading_spacing() {
     let result = fmt(
       r#"---
 ---
@@ -417,7 +418,7 @@ mod tests {
 
   // Extra spaces after hashes are normalized
   #[test]
-  fn heading_extra_spaces() {
+  fn format_heading_extra_spaces() {
     let result = fmt(
       r#"---
 ---
@@ -433,7 +434,7 @@ mod tests {
 
   // Blank line before heading
   #[test]
-  fn blank_line_before_heading() {
+  fn format_blank_line_before_heading() {
     let result = fmt(
       r#"---
 ---
@@ -452,7 +453,7 @@ Some text.
 
   // Blank line after heading
   #[test]
-  fn blank_line_after_heading() {
+  fn format_blank_line_after_heading() {
     let result = fmt(
       r#"---
 ---
@@ -471,7 +472,7 @@ Some text.
 
   // Trailing whitespace removed
   #[test]
-  fn trailing_whitespace() {
+  fn format_trailing_whitespace() {
     let result = fmt(
       r"---
 ---
@@ -487,7 +488,7 @@ Hello world
 
   // Multiple blank lines collapsed to one
   #[test]
-  fn collapse_blank_lines_test() {
+  fn format_collapse_blank_lines_test() {
     let result = fmt(
       r#"---
 ---
@@ -509,7 +510,7 @@ Second.
 
   // File ends with exactly one newline
   #[test]
-  fn trailing_newline() {
+  fn format_trailing_newline() {
     let result = fmt(
       r#"---
 ---
@@ -523,7 +524,7 @@ Hello
 
   // Formatter is idempotent
   #[test]
-  fn idempotent() {
+  fn format_idempotent() {
     let input = r#"---
 ---
 ##Heading
@@ -548,7 +549,7 @@ Paragraph.
 
   // Simple bullet list
   #[test]
-  fn bullet_list() {
+  fn format_bullet_list() {
     let result = fmt(
       r#"---
 ---
@@ -568,7 +569,7 @@ Paragraph.
 
   // Mixed bullet prefixes are separate lists, each normalized to -
   #[test]
-  fn mixed_bullet_prefixes() {
+  fn format_mixed_bullet_prefixes() {
     let result = fmt(
       r#"---
 ---
@@ -590,7 +591,7 @@ Paragraph.
 
   // List followed by heading
   #[test]
-  fn list_then_heading() {
+  fn format_list_then_heading() {
     let result = fmt(
       r#"---
 ---
@@ -611,7 +612,7 @@ Paragraph.
 
   // Heading followed by list
   #[test]
-  fn heading_then_list() {
+  fn format_heading_then_list() {
     let result = fmt(
       r#"---
 ---
@@ -633,7 +634,7 @@ Paragraph.
 
   // Full document with mixed elements
   #[test]
-  fn full_document() {
+  fn format_full_document() {
     let result = fmt(
       r#"---
 ---
@@ -674,7 +675,7 @@ Alice is a **backend developer**.
 
   // Blank line between list and following paragraph
   #[test]
-  fn list_then_paragraph() {
+  fn format_list_then_paragraph() {
     let result = fmt(
       r#"---
 ---
@@ -695,7 +696,7 @@ Some text.
 
   // Blank line between paragraph and following list
   #[test]
-  fn paragraph_then_list() {
+  fn format_paragraph_then_list() {
     let result = fmt(
       r#"---
 ---
@@ -716,7 +717,7 @@ Some text.
 
   // Blank line between two paragraphs
   #[test]
-  fn paragraph_then_paragraph() {
+  fn format_paragraph_then_paragraph() {
     let result = fmt(
       r#"---
 ---
@@ -736,7 +737,7 @@ Second paragraph.
 
   // Idempotent with lists
   #[test]
-  fn idempotent_with_lists() {
+  fn format_idempotent_with_lists() {
     let input = r#"---
 ---
 ## Section
@@ -758,7 +759,7 @@ Some text.
 
   // Nested bullet list with 1-space indent (atypical, 2-space is standard)
   #[test]
-  fn nested_bullet_list() {
+  fn format_nested_bullet_list() {
     let result = fmt(
       r#"---
 ---
@@ -779,7 +780,7 @@ Some text.
 
   // Ordered list nested inside bullet list is tight
   #[test]
-  fn nested_ordered_in_bullet() {
+  fn format_nested_ordered_in_bullet() {
     let result = fmt(
       r#"---
 ---
@@ -799,7 +800,7 @@ Some text.
 
   // Three levels deep: each nested list is tight
   #[test]
-  fn nested_list_three_levels() {
+  fn format_nested_list_three_levels() {
     let result = fmt(
       r#"---
 ---
@@ -818,7 +819,7 @@ Some text.
   }
 
   #[test]
-  fn math_block_in_list_preserved() {
+  fn format_math_block_in_list_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -842,7 +843,7 @@ Some text.
   }
 
   #[test]
-  fn math_block_preserved() {
+  fn format_math_block_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -866,7 +867,7 @@ More text.
 
   // Media in bullet list item is preserved
   #[test]
-  fn media_in_list_item() {
+  fn format_media_in_list_item() {
     let result = fmt(
       r#"---
 ---
@@ -882,7 +883,7 @@ More text.
 
   // Horizontal rule is preserved
   #[test]
-  fn horizontal_rule_preserved() {
+  fn format_horizontal_rule_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -906,7 +907,7 @@ More text.
 
   // Horizontal rule between paragraphs
   #[test]
-  fn horizontal_rule_between_paragraphs() {
+  fn format_horizontal_rule_between_paragraphs() {
     let result = fmt(
       r#"---
 ---
@@ -930,7 +931,7 @@ Second.
 
   // Code block at top level preserves internal indentation
   #[test]
-  fn code_block_top_level_preserves_indentation() {
+  fn format_code_block_top_level_preserves_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -954,7 +955,7 @@ if (x) {
 
   // Code block inside ordered list preserves internal indentation
   #[test]
-  fn code_block_in_ordered_list_preserves_indentation() {
+  fn format_code_block_in_ordered_list_preserves_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -982,7 +983,7 @@ if (x) {
 
   // Ordered list with two-digit numbers uses wider marker indent (4 spaces for `10. `)
   #[test]
-  fn ordered_list_two_digit_marker_width() {
+  fn format_ordered_list_two_digit_marker_width() {
     let result = fmt(
       r#"---
 ---
@@ -1000,7 +1001,7 @@ if (x) {
 
   // Container extra-indented inside bullet list normalizes to prefix width
   #[test]
-  fn container_extra_indented_in_bullet_list() {
+  fn format_container_extra_indented_in_bullet_list() {
     let result = fmt(
       r#"---
 ---
@@ -1023,7 +1024,7 @@ if (x) {
 
   // Container extra-indented inside ordered list normalizes to prefix width
   #[test]
-  fn container_extra_indented_in_ordered_list() {
+  fn format_container_extra_indented_in_ordered_list() {
     let result = fmt(
       r#"---
 ---
@@ -1046,7 +1047,7 @@ if (x) {
 
   // Code block inside bullet list preserves internal indentation
   #[test]
-  fn code_block_in_bullet_list_preserves_indentation() {
+  fn format_code_block_in_bullet_list_preserves_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -1074,7 +1075,7 @@ if (x) {
 
   // Code block inside nested bullet list preserves internal indentation
   #[test]
-  fn code_block_in_nested_bullet_list_preserves_indentation() {
+  fn format_code_block_in_nested_bullet_list_preserves_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -1105,7 +1106,7 @@ if (x) {
 
   // Closing fence is at same indent as opening fence (not double-indented)
   #[test]
-  fn code_block_in_nested_list_fence_not_double_indented() {
+  fn format_code_block_in_nested_list_fence_not_double_indented() {
     let result = fmt(
       r#"---
 ---
@@ -1130,7 +1131,7 @@ if (x) {
 
   // Blank line between unrelated bullet list groups is preserved
   #[test]
-  fn bullet_list_groups_separated_by_blank_line() {
+  fn format_bullet_list_groups_separated_by_blank_line() {
     let result = fmt(
       r#"---
 ---
@@ -1154,7 +1155,7 @@ if (x) {
 
   // Standalone media block is preserved
   #[test]
-  fn standalone_media() {
+  fn format_standalone_media() {
     let result = fmt(
       r#"---
 ---
@@ -1170,7 +1171,7 @@ if (x) {
 
   // Container block is preserved verbatim
   #[test]
-  fn container_block_preserved() {
+  fn format_container_block_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1190,7 +1191,7 @@ Some content here.
 
   // Container block with props is preserved
   #[test]
-  fn container_block_with_props_preserved() {
+  fn format_container_block_with_props_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1210,7 +1211,7 @@ Card content.
 
   // Container block with slots is preserved
   #[test]
-  fn container_block_with_slots_preserved() {
+  fn format_container_block_with_slots_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1236,7 +1237,7 @@ Second tab content.
 
   // Blockquote is preserved verbatim
   #[test]
-  fn blockquote_preserved() {
+  fn format_blockquote_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1254,7 +1255,7 @@ Second tab content.
 
   // Table is preserved verbatim
   #[test]
-  fn table_preserved() {
+  fn format_table_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1274,7 +1275,7 @@ Second tab content.
 
   // Container inside list is preserved
   #[test]
-  fn container_in_list_preserved() {
+  fn format_container_in_list_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1304,7 +1305,7 @@ Second tab content.
 
   // Container block heading gets normalized inside
   #[test]
-  fn container_heading_normalized() {
+  fn format_container_heading_normalized() {
     let result = fmt(
       r#"---
 ---
@@ -1324,7 +1325,7 @@ Second tab content.
 
   // Container block blank-line rules apply inside slots
   #[test]
-  fn container_blank_line_between_blocks() {
+  fn format_container_blank_line_between_blocks() {
     let result = fmt(
       r#"---
 ---
@@ -1350,7 +1351,7 @@ More text.
 
   // Container with list inside gets list formatting
   #[test]
-  fn container_list_formatted() {
+  fn format_container_list_formatted() {
     let result = fmt(
       r#"---
 ---
@@ -1372,7 +1373,7 @@ More text.
 
   // Empty body produces empty string
   #[test]
-  fn empty_body() {
+  fn format_empty_body() {
     let result = fmt(
       r#"---
 ---
@@ -1383,7 +1384,7 @@ More text.
 
   // Idempotent with containers and blockquotes
   #[test]
-  fn idempotent_with_containers() {
+  fn format_idempotent_with_containers() {
     let input = r#"---
 ---
 Some text.
@@ -1409,7 +1410,7 @@ Important note.
 
   /* Regression: container block nested inside list items caused parser panic/infinite loop */
   #[test]
-  fn container_in_ordered_list() {
+  fn format_container_in_ordered_list() {
     let source = "---
 ---
 
@@ -1433,7 +1434,7 @@ Important note.
   }
 
   #[test]
-  fn container_in_bullet_list() {
+  fn format_container_in_bullet_list() {
     let source = "---
 ---
 
@@ -1454,7 +1455,7 @@ Important note.
   }
 
   #[test]
-  fn container_in_nested_bullet_list() {
+  fn format_container_in_nested_bullet_list() {
     let source = "\
 ---
 ---
@@ -1476,7 +1477,7 @@ Important note.
   }
 
   #[test]
-  fn container_with_slots_in_ordered_list() {
+  fn format_container_with_slots_in_ordered_list() {
     let source = "\
 ---
 ---
@@ -1500,7 +1501,7 @@ Important note.
 
   // 3-level tight nesting preserves indentation
   #[test]
-  fn three_level_nested_bullet_list() {
+  fn format_three_level_nested_bullet_list() {
     let result = fmt(
       r#"---
 ---
@@ -1528,7 +1529,7 @@ Important note.
   }
 
   #[test]
-  fn nested_containers_no_extraneous_closing() {
+  fn format_nested_containers_no_extraneous_closing() {
     let input = r#"---
 ---
 ::: details Outer
@@ -1554,7 +1555,7 @@ Inner content.
   }
 
   #[test]
-  fn deeply_nested_containers() {
+  fn format_deeply_nested_containers() {
     let input = r#"---
 ---
 ::: details Level 1
@@ -1580,7 +1581,7 @@ Deep content.
   }
 
   #[test]
-  fn multiple_sibling_nested_containers() {
+  fn format_multiple_sibling_nested_containers() {
     let input = r#"---
 ---
 ::: details Outer
@@ -1614,7 +1615,7 @@ Content B.
   }
 
   #[test]
-  fn nested_details_with_math_and_text() {
+  fn format_nested_details_with_math_and_text() {
     let input = r#"---
 ---
 ::: details What does this mean?
@@ -1668,7 +1669,7 @@ $$
   }
 
   #[test]
-  fn repro_extraneous_closing_fence() {
+  fn format_repro_extraneous_closing_fence() {
     // Exact reproduction from the user's file
     let input = r#"---
 _type: PltBook
@@ -1788,7 +1789,7 @@ Then, $l_{i+1} = 3 + 3l_i + l_i^3$.
   }
 
   #[test]
-  fn many_top_level_details_then_text() {
+  fn format_many_top_level_details_then_text() {
     // Reproduces the user's file: many :::details at top level followed by content after
     let input = r#"---
 ---
@@ -1835,7 +1836,7 @@ Paragraph after containers.
   }
 
   #[test]
-  fn nested_details_indented_in_list() {
+  fn format_nested_details_indented_in_list() {
     // Reproduces the structure from the user's file: nested :::details inside a list item
     let input = r#"---
 ---
@@ -1878,7 +1879,7 @@ Paragraph after containers.
   }
 
   #[test]
-  fn many_consecutive_details_blocks() {
+  fn format_many_consecutive_details_blocks() {
     let input = r#"---
 ---
 :::details Question one
@@ -1913,7 +1914,7 @@ Answer three.
 
   // Nested bullet in ordered list should not get extra blank line
   #[test]
-  fn bullet_in_ordered_list_no_extra_blanks() {
+  fn format_bullet_in_ordered_list_no_extra_blanks() {
     let result = fmt(
       r#"---
 ---
@@ -1937,7 +1938,7 @@ Answer three.
 
   // Numbering is sequential even after nested bullet list
   #[test]
-  fn ordered_list_numbering_after_nested_bullet() {
+  fn format_ordered_list_numbering_after_nested_bullet() {
     let result = fmt(
       r#"---
 ---
@@ -1963,7 +1964,7 @@ Answer three.
 
   // Bullet list inside ordered list should not add blank line between siblings
   #[test]
-  fn bullet_in_ordered_no_blank_between_siblings() {
+  fn format_bullet_in_ordered_no_blank_between_siblings() {
     let result = fmt(
       r#"---
 ---
@@ -1982,7 +1983,7 @@ Answer three.
 
   // Formatting is idempotent with nested lists
   #[test]
-  fn idempotent_bullet_in_ordered() {
+  fn format_idempotent_bullet_in_ordered() {
     let input = r#"---
 ---
 1. First
@@ -2001,7 +2002,7 @@ Answer three.
 
   // Nested ordered list in bullet item should not get extra blank line
   #[test]
-  fn ordered_in_bullet_no_extra_blanks() {
+  fn format_ordered_in_bullet_no_extra_blanks() {
     let result = fmt(
       r#"---
 ---
@@ -2025,7 +2026,7 @@ Answer three.
 
   // Nested bullet list is a tight continuation of the ordered item
   #[test]
-  fn ordered_list_index_reset_after_nested_bullet() {
+  fn format_ordered_list_index_reset_after_nested_bullet() {
     let result = fmt(
       r#"---
 ---
@@ -2049,7 +2050,7 @@ Answer three.
 
   // Paragraph then nested bullet: paragraph gets blank line, list does not
   #[test]
-  fn ordered_list_with_paragraph_then_nested() {
+  fn format_ordered_list_with_paragraph_then_nested() {
     let result = fmt(
       r#"---
 ---
@@ -2081,7 +2082,7 @@ Answer three.
 
   // Multiple ordered items each with nested bullets
   #[test]
-  fn ordered_list_multiple_nested_bullets() {
+  fn format_ordered_list_multiple_nested_bullets() {
     let result = fmt(
       r#"---
 ---
@@ -2107,7 +2108,7 @@ Answer three.
 
   // Deeply nested: ordered > bullet > ordered
   #[test]
-  fn deeply_nested_ordered_bullet_ordered() {
+  fn format_deeply_nested_ordered_bullet_ordered() {
     let result = fmt(
       r#"---
 ---
@@ -2132,7 +2133,7 @@ Answer three.
   }
 
   #[test]
-  fn nested_container_with_code_block() {
+  fn format_nested_container_with_code_block() {
     let input = r#"---
 ---
 ::: details Outer
@@ -2163,5 +2164,15 @@ Inner text.
 :::
 "#
     );
+  }
+
+  #[test]
+  fn format_adjacent_link_reference_definitions_no_blank_line_inserted() {
+    let input = r#"See [a][a] and [b][b].
+
+[a]: https://example.com
+[b]: https://example.org
+"#;
+    assert_eq!(fmt(input), input);
   }
 }

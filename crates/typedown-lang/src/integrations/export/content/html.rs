@@ -11,13 +11,16 @@ use crate::db::derived::evaluate::evaluate_node::evaluate_node;
 
 use super::media::{MediaKind, ServiceEmbed, classify_media_url};
 use crate::db::derived::get_component_contract::get_component_contract;
+use crate::db::derived::name_resolver::referee::referee;
 use crate::db::derived::name_resolver::scope::get_file_runtime_scope;
-use crate::db::types::{File, Project, ProjectRedNode, ResourceFieldKind, TdRuntimeObj};
+use crate::db::types::{
+  File, Project, ProjectRedNode, ResourceFieldKind, SymbolKind, TdRuntimeObj,
+};
 use crate::integrations::export::utils::is_string_quoted;
 use crate::syntax::ast::{
   AstNode, CodeBlock, InlineCode, InlineMath, InterpFragment, MathBlock, MdBody, MdBold,
-  MdBoldItalic, MdContainerBlock, MdHeading, MdInlineElement, MdItalic, MdLink, MdMedia,
-  MdStrikethrough, MdTable, MdTableCell,
+  MdBoldItalic, MdContainerBlock, MdHeading, MdInlineElement, MdItalic, MdLink,
+  MdLinkReferenceDefinition, MdMedia, MdStrikethrough, MdTable, MdTableCell,
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -118,6 +121,51 @@ impl<'a> HtmlEmitter<'a> {
 
   // Block emission
 
+  // Emit HTML for a reference-style link ([text][label] or [label][]), resolved via referee
+  fn emit_reference_link(&mut self, node: &RedNode) {
+    let mut link_text_nodes = vec![];
+    let mut seen_rbracket = false;
+    for child in node.children() {
+      if child.kind() == SyntaxKind::RBracket && !seen_rbracket {
+        seen_rbracket = true;
+      } else if !seen_rbracket && child.kind() != SyntaxKind::LBracket {
+        link_text_nodes.push(child);
+      }
+    }
+    let project_node = ProjectRedNode::new(self.project, self.file, node.clone());
+    let resolved_definition = referee(self.db, project_node)
+      .value(self.db)
+      .and_then(|symbol| match symbol.kind(self.db) {
+        SymbolKind::DocumentReferenceLink(_, _, definition_node, _) => {
+          MdLinkReferenceDefinition::cast(definition_node.node)
+            .and_then(|definition| definition.url_and_title())
+        }
+        _ => None,
+      });
+    if let Some((url, title)) = resolved_definition {
+      let resolved = self.resolve_url(&url);
+      let is_ext = is_external_url(&url);
+      self.write("<a href=\"");
+      self.write(&html_escape(&resolved));
+      self.write("\"");
+      if let Some(title) = title {
+        self.write(" title=\"");
+        self.write(&html_escape(&title));
+        self.write("\"");
+      }
+      if is_ext {
+        self.write(" target=\"_blank\" rel=\"noopener noreferrer\"");
+      }
+      self.write(">");
+      for text_node in &link_text_nodes {
+        self.emit_inline(text_node);
+      }
+      self.write("</a>");
+    } else {
+      self.write_escaped(&node.text());
+    }
+  }
+
   fn emit_body(&mut self, body: &MdBody) {
     let mut children = body.syntax().children().filter(|child| {
       child.kind() != SyntaxKind::Whitespace && child.kind() != SyntaxKind::Newline
@@ -165,6 +213,7 @@ impl<'a> HtmlEmitter<'a> {
       SyntaxKind::CodeBlock => self.emit_code_block(node),
       SyntaxKind::MathBlock => self.emit_math_block(node),
       SyntaxKind::MdMedia => self.emit_media(node),
+      SyntaxKind::MdLinkReferenceDefinition => {}
       _ => {}
     }
   }
@@ -747,7 +796,9 @@ impl<'a> HtmlEmitter<'a> {
           .map(|element| element.syntax().clone()),
       ),
       SyntaxKind::MdLink => self.emit_link(node),
+      SyntaxKind::MdReferenceLink => self.emit_reference_link(node),
       SyntaxKind::MdMedia => self.emit_media(node),
+      SyntaxKind::MdLinkReferenceDefinition => {}
       SyntaxKind::MdText => self.write_escaped(&node.text()),
       SyntaxKind::MdHtmlEntity => self.write(&node.text()),
       SyntaxKind::InlineCode => self.emit_inline_code(node),
@@ -1272,7 +1323,7 @@ mod tests {
 
   // Colon position in separator cells determines alignment
   #[test]
-  fn table_alignment_parsing() {
+  fn export_table_alignment_parsing() {
     let text = "| :--- | :---: | ---: | --- |";
     let aligns: Vec<Option<&str>> = text
       .split('|')
@@ -1297,7 +1348,7 @@ mod tests {
 
   // Identical headings get -1, -2 suffixes
   #[test]
-  fn slug_dedup() {
+  fn export_slug_dedup() {
     let mut counts = BTreeMap::new();
     let make = |counts: &mut BTreeMap<String, usize>, text: &str| -> String {
       let base = slugify(text);
@@ -1465,7 +1516,7 @@ mod tests {
 
   // Bold followed by dash-space should parse as paragraph, not bullet list
   #[test]
-  fn bold_then_dash_is_paragraph_not_list() {
+  fn export_bold_then_dash_is_paragraph_not_list() {
     let root = parse_body(
       r#"
 **title** - content
@@ -1485,7 +1536,7 @@ mod tests {
   }
 
   #[test]
-  fn media_in_list_item_is_detected_as_block() {
+  fn export_media_in_list_item_is_detected_as_block() {
     let root = parse_body(
       r#"
 - ![](report.pdf)
@@ -1501,7 +1552,7 @@ mod tests {
   }
 
   #[test]
-  fn text_then_media_in_list_item_has_block_children() {
+  fn export_text_then_media_in_list_item_has_block_children() {
     let root = parse_body(
       r#"
 - Download here

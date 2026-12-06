@@ -1,7 +1,7 @@
 use super::fixtures::*;
 use crate::core::analysis::Analysis;
 use crate::core::utils::uri::path_to_uri;
-use lsp_types::{CompletionItemKind, CompletionResponse};
+use lsp_types::{CompletionItemKind, CompletionResponse, CompletionTextEdit};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
@@ -9,7 +9,7 @@ use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
 use typedown_lang::db::{QueryStorage, TypedownDatabase};
 
 #[test]
-fn fref_completion_filters_by_declared_field_typ() {
+fn completion_fref_completion_filters_by_declared_field_typ() {
   // The 'featured' field on Directory expects type Person
   // Only content/alice.td (_type: Person) should be suggested, not content/birthday.td (_type: Event)
   let (content, offset) = cursor(
@@ -45,7 +45,7 @@ featured: fref("|")
 
 // fref completions should use vault-root-relative paths (/alice.td), not project-relative paths (vault/alice.td)
 #[test]
-fn fref_completion_uses_vault_relative_paths() {
+fn completion_fref_completion_uses_vault_relative_paths() {
   let project_root = PathBuf::from(if cfg!(windows) {
     "C:\\project"
   } else {
@@ -163,7 +163,7 @@ vault:
 
 // fref completions include _label as detail and basename in filterText
 #[test]
-fn fref_completion_includes_label_and_filter_text() {
+fn completion_fref_completion_includes_label_and_filter_text() {
   let (content, offset) = cursor(
     r#"---
 _type: Directory
@@ -201,7 +201,7 @@ featured: fref("|")
 
 // fref(|) without quotes wraps the path in quotes: insert "path" not bare path
 #[test]
-fn fref_without_quotes_wraps_path_in_quotes() {
+fn completion_fref_without_quotes_wraps_path_in_quotes() {
   let (content, offset) = cursor(
     r#"---
 _type: Directory
@@ -243,7 +243,7 @@ featured: fref(|)
 
 // Empty value on a schema-typed field suggests fref snippet
 #[test]
-fn schema_typd_empty_value_suggests_fref() {
+fn completion_schema_typd_empty_value_suggests_fref() {
   let (content, offset) = cursor(
     r#"---
 _type: Directory
@@ -275,7 +275,7 @@ featured: |
 
 // Typing in a schema-typed field value auto-suggests fref completions
 #[test]
-fn schema_typd_field_suggests_fref() {
+fn completion_schema_typd_field_suggests_fref() {
   let (content, offset) = cursor(
     r#"---
 _type: Directory
@@ -314,7 +314,7 @@ featured: a|
 
 // Nullable schema field (Person?) also auto-suggests fref on empty value
 #[test]
-fn nullable_schema_field_suggests_fref() {
+fn completion_nullable_schema_field_suggests_fref() {
   let (content, offset) = cursor(
     r#"---
 _type: TaskRef
@@ -346,7 +346,7 @@ assignee: |
 
 // Non-schema field (string) should NOT auto-suggest fref
 #[test]
-fn string_field_does_not_suggest_fref() {
+fn completion_string_field_does_not_suggest_fref() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -380,7 +380,7 @@ name: a|
 
 // fref scope variable should appear in any unquoted expression position (including string-typed fields, e.g. fref("...").name)
 #[test]
-fn fref_snippet_suggested_for_string_field() {
+fn completion_fref_snippet_suggested_for_string_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -405,7 +405,7 @@ name: f|
 
 // fref scope variable should still appear for schema-typed fields (unquoted value)
 #[test]
-fn fref_snippet_suggested_for_schema_field() {
+fn completion_fref_snippet_suggested_for_schema_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Task
@@ -430,7 +430,7 @@ assignee: f|
 
 // fref should not appear when typing a string literal on a schema-typed field
 #[test]
-fn fref_snippet_not_suggested_inside_string_on_schema_field() {
+fn completion_fref_snippet_not_suggested_inside_string_on_schema_field() {
   let (content, offset) = cursor(
     r#"---
 _type: TaskRef
@@ -465,7 +465,7 @@ assignee: "f|"
 
 // fref should not appear inside a function call string argument f("|") on a schema-typed or non-schema-typed field
 #[test]
-fn fref_not_suggested_inside_call_string_arg() {
+fn completion_fref_not_suggested_inside_call_string_arg() {
   for (schema_name, field_line) in [
     ("Directory", r#"featured: f("|")"#),
     ("Person", r#"name: f("|")"#),
@@ -504,7 +504,7 @@ _type: {schema_name}
 
 // f(fref("|")) and f(fref(|)) should suggest fref completions even when the top-level field is not schema-typed
 #[test]
-fn fref_inside_call_arg_suggests_file_paths() {
+fn completion_fref_inside_call_arg_suggests_file_paths() {
   for raw_input in [
     r#"---
 _type: TaskRef
@@ -540,7 +540,7 @@ title: ((person) -> "hello")(fref(|))
 // Resource files should never appear as bare completions (no insert_text wrapping)
 // They should only be suggested via fref() when the field type is a schema
 #[test]
-fn resource_files_not_suggested_as_bare_completions_in_string_field() {
+fn completion_resource_files_not_suggested_as_bare_completions_in_string_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -569,7 +569,7 @@ name: a|
 
 // Resource files should not appear in value completions outside of fref context
 #[test]
-fn resource_files_not_suggested_outside_fref_context() {
+fn completion_resource_files_not_suggested_outside_fref_context() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -596,7 +596,7 @@ name: |
 }
 
 #[test]
-fn resource_files_not_suggested_in_number_field() {
+fn completion_resource_files_not_suggested_in_number_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -621,7 +621,7 @@ age: |
 }
 
 #[test]
-fn resource_files_not_suggested_in_object_typ_field() {
+fn completion_resource_files_not_suggested_in_object_typ_field() {
   let (content, offset) = cursor(
     r#"---
 _type: PersonWithAddress
@@ -646,7 +646,7 @@ address: |
 }
 
 #[test]
-fn resource_files_not_suggested_inside_quoted_string() {
+fn completion_resource_files_not_suggested_inside_quoted_string() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -671,7 +671,7 @@ name: "ali|"
 }
 
 #[test]
-fn resource_files_not_suggested_in_list_of_string_field() {
+fn completion_resource_files_not_suggested_in_list_of_string_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Collection
@@ -688,7 +688,7 @@ tags:
 }
 
 #[test]
-fn resource_files_not_suggested_in_list_of_number_field() {
+fn completion_resource_files_not_suggested_in_list_of_number_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Collection
@@ -705,7 +705,7 @@ scores:
 }
 
 #[test]
-fn resource_files_not_suggested_in_dict_value_field() {
+fn completion_resource_files_not_suggested_in_dict_value_field() {
   let (content, offset) = cursor(
     r#"---
 _type: Collection
@@ -723,7 +723,7 @@ labels:
 
 // list[Person] items in both flow `[|]` and block `- |` sequences should suggest fref-wrapped completions (and not bare resource names)
 #[test]
-fn list_of_schema_field_suggests_fref_not_bare_resource() {
+fn completion_list_of_schema_field_suggests_fref_not_bare_resource() {
   for raw_input in [
     r#"---
 _type: Collection
@@ -805,7 +805,7 @@ authors:
 
 // dict[string, Person] values in both flow `{field: |}` and nested block `:\n  field: |` should suggest fref-wrapped completions
 #[test]
-fn dict_of_schema_field_suggests_fref_not_bare_resource() {
+fn completion_dict_of_schema_field_suggests_fref_not_bare_resource() {
   for raw_input in [
     r#"---
 _type: Collection
@@ -881,7 +881,7 @@ members_by_role:
 // When cursor is inside fref() with unquoted partial path (e.g. fref(some|)),
 // completion should use text_edit to replace the existing unquoted content with a quoted path
 #[test]
-fn fref_unquoted_arg_completion_uses_text_edit_to_replace_and_quote() {
+fn completion_fref_unquoted_arg_completion_uses_text_edit_to_replace_and_quote() {
   let (content, offset) = cursor(
     r#"---
 _type: Directory
@@ -914,8 +914,8 @@ featured: fref(some|)
     .expect("should have text_edit to replace unquoted arg");
 
   let new_text = match text_edit {
-    lsp_types::CompletionTextEdit::Edit(edit) => &edit.new_text,
-    lsp_types::CompletionTextEdit::InsertAndReplace(entry) => &entry.new_text,
+    CompletionTextEdit::Edit(edit) => &edit.new_text,
+    CompletionTextEdit::InsertAndReplace(entry) => &entry.new_text,
   };
   assert!(
     new_text.starts_with('"') && new_text.ends_with('"'),

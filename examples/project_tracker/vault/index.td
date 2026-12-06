@@ -7,6 +7,12 @@ See the [Navigation Guide](navigation) for keyboard shortcuts and tips.
 
 [[knowledge-graph]]
 
+## Reference-Style Links
+
+See [Reference-Style Links][ref-links] for an example of full and collapsed reference links.
+
+[ref-links]: reference-links.td
+
 [[directory-index]]
 
 ## People
@@ -60,3 +66,9 @@ See the [Navigation Guide](navigation) for keyboard shortcuts and tips.
 ## Knowledge Graph
 
 [[knowledge-graph]]
+
+## Reference-Style Links
+
+See [Reference-Style Links][ref-links] for an example of full and collapsed reference links.
+
+[ref-links]: reference-links.td

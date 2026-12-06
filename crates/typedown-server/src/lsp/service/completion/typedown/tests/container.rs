@@ -1,8 +1,8 @@
 use super::fixtures::*;
-use lsp_types::CompletionResponse;
+use lsp_types::{CompletionResponse, Documentation};
 
 #[test]
-fn prop_completion_includes_description_as_documentation() {
+fn completion_prop_completion_includes_description_as_documentation() {
   let contract_json = r#"{
       "TdAlert": {
         "source": "./TdAlert.vue",
@@ -30,22 +30,22 @@ fn prop_completion_includes_description_as_documentation() {
     .iter()
     .find(|item| item.label == "kind")
     .expect("should suggest 'kind' prop");
-  let doc = kind_item
+  let documentation = kind_item
     .documentation
     .as_ref()
     .expect("'kind' should have documentation");
-  let doc_text = match doc {
-    lsp_types::Documentation::MarkupContent(markup) => markup.value.as_str(),
+  let documentation_text = match documentation {
+    Documentation::MarkupContent(markup) => markup.value.as_str(),
     _ => panic!("expected markup content"),
   };
   assert!(
-    doc_text.contains("The alert variant to display"),
-    "documentation should contain the prop description: {doc_text}"
+    documentation_text.contains("The alert variant to display"),
+    "documentation should contain the prop description: {documentation_text}"
   );
 }
 
 #[test]
-fn prop_completion_without_description_has_no_documentation() {
+fn completion_prop_completion_without_description_has_no_documentation() {
   let contract_json = r#"{
       "TdAlert": {
         "source": "./TdAlert.vue",
@@ -80,7 +80,7 @@ fn prop_completion_without_description_has_no_documentation() {
 }
 
 #[test]
-fn container_name_suggests_builtin_and_custom_components() {
+fn completion_container_name_suggests_builtin_and_custom_components() {
   let contract_json = r#"{
       "VideoEmbed": {
         "source": "./VideoEmbed.vue",
@@ -114,7 +114,7 @@ fn container_name_suggests_builtin_and_custom_components() {
 }
 
 #[test]
-fn shorthand_name_suggests_custom_components() {
+fn completion_shorthand_name_suggests_custom_components() {
   let contract_json = r#"{
       "VideoEmbed": {
         "source": "./VideoEmbed.vue",

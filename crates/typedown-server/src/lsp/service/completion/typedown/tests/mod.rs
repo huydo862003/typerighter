@@ -6,5 +6,6 @@ mod imports;
 mod interpolation;
 mod member_access;
 mod no_completion;
+mod reference_link;
 mod typ_name;
 mod value;

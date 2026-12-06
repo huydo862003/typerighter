@@ -3,7 +3,7 @@ use lsp_types::{CompletionItemKind, CompletionResponse};
 
 // _imports value: cursor inside a string value inside _imports mapping suggests file paths
 #[test]
-fn imports_value_completion_suggests_file_paths() {
+fn completion_imports_value_completion_suggests_file_paths() {
   let (content, offset) = cursor(
     r#"---
 _imports:
@@ -33,7 +33,7 @@ _imports:
 
 // _imports value: should suggest alice.td and birthday.td content files
 #[test]
-fn imports_value_completion_includes_content_files() {
+fn completion_imports_value_completion_includes_content_files() {
   let (content, offset) = cursor(
     r#"---
 _imports:
@@ -63,7 +63,7 @@ _imports:
 
 // _imports value: not triggered outside _imports mapping
 #[test]
-fn imports_value_completion_not_triggered_outside_imports() {
+fn completion_imports_value_completion_not_triggered_outside_imports() {
   let (content, offset) = cursor(
     r#"---
 _type: Person

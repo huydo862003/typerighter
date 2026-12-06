@@ -302,6 +302,8 @@
         { "include": "#md-emphasis" },
         { "include": "#md-image" },
         { "include": "#md-link" },
+        { "include": "#md-reference-link" },
+        { "include": "#md-link-reference-definition" },
         { "include": "#interpolation" },
         { "include": "#md-escape" }
       ]
@@ -369,6 +371,21 @@
       "captures": {
         "1": { "name": "string.other.link.title.typedown" },
         "2": { "name": "string.other.link.typedown" }
+      }
+    },
+    "md-reference-link": {
+      "match": "\\[([^\\]]+)\\]\\[([^\\]]*)\\]",
+      "captures": {
+        "1": { "name": "string.other.link.title.typedown" },
+        "2": { "name": "constant.other.reference.link.typedown" }
+      }
+    },
+    "md-link-reference-definition": {
+      "match": "^\\s*\\[([^\\]]+)\\]:\\s*(\\S+)(?:\\s+(\".*\"|'.*'))?",
+      "captures": {
+        "1": { "name": "constant.other.reference.link.typedown" },
+        "2": { "name": "markup.underline.link.typedown" },
+        "3": { "name": "string.quoted.double.typedown" }
       }
     },
     "md-escape": {

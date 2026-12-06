@@ -2,7 +2,7 @@ use super::fixtures::*;
 use lsp_types::{CompletionItem, CompletionItemKind, CompletionResponse};
 
 #[test]
-fn field_completion_based_on_declared_typ() {
+fn completion_field_completion_based_on_declared_typ() {
   // Cursor after typing a partial key, _typ already set
   let (content, offset) = cursor(
     r#"---
@@ -29,7 +29,7 @@ na|:
 }
 
 #[test]
-fn field_completion_when_typ_declared_after_other_fields() {
+fn completion_field_completion_when_typ_declared_after_other_fields() {
   // _typ appears after the cursor position in the mapping
   let (content, offset) = cursor(
     r#"---
@@ -59,7 +59,7 @@ _type: Person
 }
 
 #[test]
-fn no_field_completion_without_typ() {
+fn completion_no_field_completion_without_typ() {
   // No _typ in mapping: no field completions expected
   let (content, offset) = cursor(
     r#"---
@@ -77,7 +77,7 @@ na|:
 }
 
 #[test]
-fn field_completion_on_blank_line_between_fields() {
+fn completion_field_completion_on_blank_line_between_fields() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -102,7 +102,7 @@ age: 30
 }
 
 #[test]
-fn field_completion_on_last_line_of_mapping() {
+fn completion_field_completion_on_last_line_of_mapping() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -126,7 +126,7 @@ name: Alice
 }
 
 #[test]
-fn field_completion_excludes_existing_keys() {
+fn completion_field_completion_excludes_existing_keys() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -163,7 +163,7 @@ age: 30
 }
 
 #[test]
-fn field_completion_on_key_excludes_other_existing_keys() {
+fn completion_field_completion_on_key_excludes_other_existing_keys() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -190,7 +190,7 @@ ver|:
 
 // Cursor on a key inside a nested mapping whose type is inferred from the parent schema field
 #[test]
-fn field_completion_in_nested_mapping_without_typ() {
+fn completion_field_completion_in_nested_mapping_without_typ() {
   let (content, offset) = cursor(
     r#"---
 _type: PersonWithAddress
@@ -221,7 +221,7 @@ address:
 }
 
 #[test]
-fn field_completions_show_required_and_optional() {
+fn completion_field_completions_show_required_and_optional() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -251,7 +251,7 @@ _type: Person
 }
 
 #[test]
-fn required_fields_sorted_before_optional() {
+fn completion_required_fields_sorted_before_optional() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -294,7 +294,7 @@ _type: Person
 }
 
 #[test]
-fn meta_snippet_suggested_in_field_position() {
+fn completion_meta_snippet_suggested_in_field_position() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -324,7 +324,7 @@ name: "Alice"
 }
 
 #[test]
-fn meta_snippet_not_suggested_when_already_present() {
+fn completion_meta_snippet_not_suggested_when_already_present() {
   let (content, offset) = cursor(
     r#"---
 _type: Person
@@ -352,7 +352,7 @@ name: "Alice"
 // Cursor on a blank line inside a nested mapping with no prior entries
 // (the inner mapping has not been started yet, so the parser sees value position)
 #[test]
-fn field_completion_on_blank_line_in_nested_mapping_no_prior_entries() {
+fn completion_field_completion_on_blank_line_in_nested_mapping_no_prior_entries() {
   let (content, offset) = cursor(
     r#"---
 _type: PersonWithAddress
@@ -384,7 +384,7 @@ address:
 
 // Cursor on a partial key without colon inside a nested mapping
 #[test]
-fn field_completion_on_partial_key_without_colon_in_nested_mapping() {
+fn completion_field_completion_on_partial_key_without_colon_in_nested_mapping() {
   let (content, offset) = cursor(
     r#"---
 _type: PersonWithAddress
