@@ -20,7 +20,7 @@
       "import": "./dist/index.js"
     },
     "./vite": {
-      "types": "./dist/node/plugin/index.d.ts",
+      "types": "./dist/node/integrations/plugin/index.d.ts",
       "import": "./dist/vite.js"
     },
     "./client": {

@@ -1,16 +1,18 @@
 export type {
   TypedownPluginCache, TypedownPluginOptions,
-} from './plugin';
+} from './integrations/plugin';
 export {
   typedown,
+} from './integrations/plugin';
+export {
   THEME_ID, PAGES_ID, SITE_DATA_ID, SEARCH_INDEX_ID, PAGE_DATA_EVENT,
-} from './plugin';
+} from './lib/constants';
 export type {
   BuildOptions,
-} from './build';
+} from './ssg';
 export {
   buildSite,
-} from './build';
+} from './ssg';
 export {
   cli,
-} from './cli';
+} from './integrations/cli';

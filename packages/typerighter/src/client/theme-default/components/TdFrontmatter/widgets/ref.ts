@@ -1,5 +1,5 @@
 import {
-  path,
+  contentPath,
 } from '@/shared';
 
 export interface ResolvedRef {
@@ -37,7 +37,7 @@ export function extractRef (value: unknown): ResolvedRef | undefined {
 
     return {
       url,
-      name: path.basename(url),
+      name: contentPath.basename(url),
       isImage: true,
     };
   }
@@ -52,7 +52,7 @@ export function extractRef (value: unknown): ResolvedRef | undefined {
   if (typeof rawRef.url !== 'string') return undefined;
 
   const url = rawRef.url;
-  const name = (rawRef.name ?? path.basename(url)) as string;
+  const name = (rawRef.name ?? contentPath.basename(url)) as string;
   const format = (rawRef.format ?? targetObject.format) as string | undefined;
   const icon = rawRef.icon as {
     name: string;
@@ -80,7 +80,7 @@ export function isImageRef (ref: {
   if (ref.format && IMAGE_EXTENSIONS.has(ref.format.toLowerCase())) {
     return true;
   }
-  const extension = path.extname(ref.name || ref.url).slice(1);
+  const extension = contentPath.extname(ref.name || ref.url).slice(1);
 
   return extension ? IMAGE_EXTENSIONS.has(extension.toLowerCase()) : false;
 }

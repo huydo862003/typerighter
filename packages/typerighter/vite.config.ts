@@ -11,7 +11,7 @@ import {
 } from 'vitest/config';
 import {
   buildBuiltinContract,
-} from './src/node/build/builtin-contract';
+} from './src/node/ssg/builtin-contract';
 
 const package_ = createRequire(import.meta.url)('./package.json');
 
@@ -19,15 +19,11 @@ const package_ = createRequire(import.meta.url)('./package.json');
 function emitBuiltinComponentContract (): Plugin {
   let cached: string | undefined;
 
-  const generate = () => {
-    cached = JSON.stringify(buildBuiltinContract(), null, 2);
-  };
-
   return {
     name: 'emit-builtin-component-contract',
 
     buildStart () {
-      generate();
+      cached = JSON.stringify(buildBuiltinContract(), null, 2);
     },
 
     generateBundle () {
@@ -43,18 +39,35 @@ function emitBuiltinComponentContract (): Plugin {
 
 // Emit extra CSS files as unresolved manifests into dist
 // Consumer builds (Vite) resolve the @imports at their build time
-function emitCssAssets (assets: Record<string, string>): Plugin {
+// Map all files in a directory to { filename: relativePath } entries
+function resolveAssetDirectory (directory: string): Record<string, string> {
+  const fullPath = path.resolve(__dirname, directory);
+  const entries: Record<string, string> = {};
+
+  for (const file of fs.readdirSync(fullPath)) {
+    entries[file] = path.join(directory, file);
+  }
+
+  return entries;
+}
+
+function emitStaticAssets (assets: Record<string, string>): Plugin {
   return {
-    name: 'emit-css-assets',
+    name: 'emit-static-assets',
     generateBundle () {
       for (const [
         fileName,
         sourcePath,
       ] of Object.entries(assets)) {
+        const fullPath = path.resolve(__dirname, sourcePath);
+        const isBinary = /\.(png|jpg|ico|woff2?)$/.test(sourcePath);
+
         this.emitFile({
           type: 'asset',
           fileName,
-          source: fs.readFileSync(path.resolve(__dirname, sourcePath), 'utf-8'),
+          source: isBinary
+            ? fs.readFileSync(fullPath)
+            : fs.readFileSync(fullPath, 'utf-8'),
         });
       }
     },
@@ -69,21 +82,22 @@ export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
-    emitCssAssets({
+    emitStaticAssets({
       'math.css': 'src/client/theme-default/styles/math.css',
       'fonts.css': 'src/client/theme-default/styles/fonts.css',
-      'typedown.schema.json': 'src/node/cli/typedown.schema.json',
+      'typedown.schema.json': 'src/node/assets/typedown.schema.json',
     }),
+    emitStaticAssets(resolveAssetDirectory('src/node/assets')),
     emitBuiltinComponentContract(),
   ],
   build: {
     lib: {
       entry: {
         index: path.resolve(__dirname, 'src/index.ts'),
-        vite: path.resolve(__dirname, 'src/node/plugin/index.ts'),
+        vite: path.resolve(__dirname, 'src/node/integrations/plugin/index.ts'),
         client: path.resolve(__dirname, 'src/client/index.ts'),
-        cli: path.resolve(__dirname, 'src/node/cli/index.ts'),
-        prerenderWorker: path.resolve(__dirname, 'src/node/build/prerenderWorker.ts'),
+        cli: path.resolve(__dirname, 'src/node/integrations/cli/index.ts'),
+        prerenderWorker: path.resolve(__dirname, 'src/node/ssg/prerenderWorker.ts'),
         shared: path.resolve(__dirname, 'src/shared/index.ts'),
         'client/theme-default': path.resolve(__dirname, 'src/client/theme-default/index.ts'),
       },

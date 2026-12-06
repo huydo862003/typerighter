@@ -295,17 +295,19 @@ fn resolve_markdown_link_definition(
 
   let resolved = resolve_md_link_path(&url, &file_dir, &root_dir, &base_path);
 
-  // Try the resolved path first, then with .td extension appended
-  // Links like [text](./index) omit the .td extension
+  // Try the resolved path first, then with .td appended for extensionless links
+  // (e.g. [text](./index) resolves to ./index.td)
   let target_path = if project.files(db).contains_key(&resolved) {
     resolved
-  } else {
+  } else if resolved.extension().is_none() {
     let with_ext = resolved.with_extension("td");
     if project.files(db).contains_key(&with_ext) {
       with_ext
     } else {
       return None;
     }
+  } else {
+    return None;
   };
 
   let scheme = analysis
@@ -1032,6 +1034,28 @@ name: "Test"
       location.uri.as_str().contains("alice.td"),
       "should resolve alice to alice.td, got: {:?}",
       location.uri
+    );
+  }
+
+  // Extension fallback should not double-extend (alice.md should NOT become alice.md.td)
+  #[test]
+  fn definition_on_link_with_wrong_extension_returns_none() {
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: "Test"
+---
+
+[see alice](ali|ce.md)
+"#,
+    );
+    let (analysis, uri) = setup(&content);
+    let params = make_params(uri, &content, offset);
+
+    let response = definition(&analysis, params);
+    assert!(
+      response.is_none(),
+      "alice.md should not resolve (no .md file exists, and .md.td fallback should not happen)"
     );
   }
 

@@ -1,9 +1,9 @@
 export {
-  TypedownContext, isRpcCancelled,
-} from './typedown-context';
+  TypedownVaultContext, isRpcCancelled,
+} from './vault-context';
 export type {
   VueRenderResult,
-} from './render';
+} from './markdown-render';
 export {
   buildPageData, renderToVueSfc,
-} from './render';
+} from './markdown-render';

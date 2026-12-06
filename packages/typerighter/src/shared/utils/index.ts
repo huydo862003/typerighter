@@ -15,7 +15,7 @@ export {
 export {
   escapeHtml, stripHtml, sanitizeInlineHtml, unescapeHtml,
 } from './html';
-export * as path from './path';
+export * as contentPath from './path';
 export {
   escapeRegex,
 } from './regex';

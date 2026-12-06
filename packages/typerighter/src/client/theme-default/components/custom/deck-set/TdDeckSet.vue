@@ -17,7 +17,7 @@ import {
   useRoute,
 } from '@/client/app';
 import {
-  ensureTrailingSlash, getParentUrl, parseNumericPrefix, path, stripLeadingSlash, unslugify,
+  ensureTrailingSlash, getParentUrl, parseNumericPrefix, contentPath, stripLeadingSlash, unslugify,
 } from '@/shared';
 import type {
   Resource,
@@ -73,7 +73,7 @@ function resolveFolder (): string {
   const pageDirectory = stripLeadingSlash(getParentUrl(route.path));
 
   return folder
-    ? path.resolveFrefPath(folder, pageDirectory)
+    ? contentPath.resolveFrefPath(folder, pageDirectory)
     : pageDirectory;
 }
 

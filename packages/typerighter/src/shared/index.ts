@@ -93,7 +93,7 @@ export {
   stripTrailingSlash,
 } from './utils';
 export {
-  path,
+  contentPath,
 } from './utils';
 export {
   defineResource,
