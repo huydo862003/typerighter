@@ -293,12 +293,20 @@ fn resolve_markdown_link_definition(
   let base_path = config.base_path(db);
   let file_dir = file.handle(db).path()?.parent()?.to_path_buf();
 
-  let target_path = resolve_md_link_path(&url, &file_dir, &root_dir, &base_path);
+  let resolved = resolve_md_link_path(&url, &file_dir, &root_dir, &base_path);
 
-  // Only resolve if the target is a known project file
-  if !project.files(db).contains_key(&target_path) {
-    return None;
-  }
+  // Try the resolved path first, then with .td extension appended
+  // Links like [text](./index) omit the .td extension
+  let target_path = if project.files(db).contains_key(&resolved) {
+    resolved
+  } else {
+    let with_ext = resolved.with_extension("td");
+    if project.files(db).contains_key(&with_ext) {
+      with_ext
+    } else {
+      return None;
+    }
+  };
 
   let scheme = analysis
     .scheme_map
@@ -997,6 +1005,32 @@ name: "Test"
     assert!(
       location.uri.as_str().contains("alice.td"),
       "should resolve /alice.td from vault root, got: {:?}",
+      location.uri
+    );
+  }
+
+  // Link without .td extension still resolves (SSG-style paths like ./index)
+  #[test]
+  fn definition_on_link_without_extension_resolves() {
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: "Test"
+---
+
+[see alice](ali|ce)
+"#,
+    );
+    let (analysis, uri) = setup(&content);
+    let params = make_params(uri, &content, offset);
+
+    let response = definition(&analysis, params);
+    let Some(GotoDefinitionResponse::Scalar(location)) = response else {
+      panic!("expected definition for link without .td extension");
+    };
+    assert!(
+      location.uri.as_str().contains("alice.td"),
+      "should resolve alice to alice.td, got: {:?}",
       location.uri
     );
   }
