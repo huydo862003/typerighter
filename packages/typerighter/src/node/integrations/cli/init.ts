@@ -219,13 +219,13 @@ The card starts face-down. Pass \`revealed\` to start with the answer visible, o
 Informative mode (default) shows the \`description\` and \`tags\` from each page's frontmatter:
 
 \`\`\`md
-[[glossary-index]]
+[[[glossary-index]]]
 \`\`\`
 
 Dense mode renders a compact three-column link list suited for large directories:
 
 \`\`\`html
-[[glossary-index {mode="dense"}]]
+[[[glossary-index {mode="dense"}]]]
 \`\`\`
 
 For each entry the component reads the \`description\` and \`tags\` fields from the page's schema, so make sure your schema exposes them.
@@ -383,7 +383,7 @@ title: "Notes"
 description: "All notes in this vault"
 ---
 
-[[glossary-index]]
+[[[glossary-index]]]
 `;
 }
 

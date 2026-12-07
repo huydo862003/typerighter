@@ -4,4 +4,4 @@ _label: "Flashcards"
 
 Review flashcards.
 
-[[deck-set{name="Review"}]]
+[[[deck-set{name="Review"}]]]

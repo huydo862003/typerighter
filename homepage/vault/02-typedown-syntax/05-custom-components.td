@@ -102,7 +102,7 @@ Normal cell
 
 ### Flashcard
 
-The `flashcard` component creates a flip card with a question on the front and an answer on the back. The default slot holds the question text, and the `key` slot holds the answer:
+The `flashcard` component creates a flip card with a question on the front and an answer on the back. Click or press Space to flip. The default slot holds the question, and the `key` slot holds the answer:
 
 ```markdown
 :::flashcard
@@ -124,7 +124,7 @@ Props:
 
 ### Deck set
 
-The `deck-set` component collects all flashcards from the vault and presents them as a reviewable deck with spaced repetition (SM-2 algorithm). Card progress is stored locally in IndexedDB.
+Collects all flashcards in a folder into a reviewable deck with spaced repetition (SM-2). Progress is stored in IndexedDB.
 
 ```markdown
 [[[deck-set {name="Biology"}]]]
@@ -135,21 +135,19 @@ Props:
 | Prop | Type | Description |
 | ---- | ---- | ----------- |
 | `name` | string | Display name shown above the deck (required) |
-| `folder` | string | Folder to scan for flashcards. Same format as fref paths: `/abs`, `./rel`, `../rel`. Defaults to the current directory |
+| `folder` | string | Folder to scan. Same format as fref paths: `/abs`, `./rel`, `../rel`. Defaults to current directory |
 
-The deck set finds flashcards by querying the component resource pipeline. Each flashcard's question and answer text are extracted from its slots at build time, so the deck can display card previews without loading every page.
+See [Setting up flashcards](../01-getting-started/index#flashcards-and-spaced-repetition) for a walkthrough.
 
 ### Knowledge graph
 
-The `knowledge-graph` component renders an interactive force-directed graph of all pages in the vault and the links between them. Nodes are colored by schema type. Click a node to navigate to that page.
+Renders your vault as an interactive graph. Nodes are colored by schema type and clickable.
 
 ```markdown
 [[[knowledge-graph]]]
 ```
 
-The graph supports panning (drag), zooming (scroll wheel), and node dragging. Floating zoom controls appear on hover.
-
-You can also open the knowledge graph as a full-screen overlay from any page with the keyboard shortcut `Ctrl+G` (or `Cmd+G` on macOS). Press `Escape` to close the overlay.
+Pan by dragging, zoom with the scroll wheel, and click any node to navigate. You can also press `Ctrl+G` (`Cmd+G` on macOS) from any page to open the graph as a full-screen overlay.
 
 ## User-defined components
 

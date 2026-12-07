@@ -1,67 +1,55 @@
 ---
-_label: "Getting Started with Typerighter"
+_label: "Getting Started"
 _icon: icon.rocket
-description: "Scaffold a project with npx, write your first typed document, set up LSP in your editor, and deploy a static site in minutes."
+description: "Scaffold a project, write your first typed document, and deploy a static site in minutes."
 ---
 
-This guide walks you through setting up a Typerighter project from scratch: scaffold a project, set up your editor, write your first document, and deploy.
+## 1. Scaffold a project
 
-## Scaffold a project
-
-Run `npx typerighter init` in an empty directory. The CLI prompts for a project name, site title, and description, then writes the full project structure. No global install needed.
+No global install needed. Run this in an empty directory:
 
 ```sh
 mkdir my-site && cd my-site
 npx typerighter init
 ```
 
-The result:
+The CLI prompts for a project name, site title, description, and origin URL. It then offers to install dependencies and set up your editor - say yes to both.
+
+You get a ready-to-run project:
 
 ```
 my-site/
-  typedown.yaml          # site config
+  typedown.yaml     # project config
   vault/
-    _types/
-      Article.td         # article schema (title, description, tags)
-      Note.td            # note schema (title, description, tags, author)
-    notes/
-      index.td           # glossary index of all notes
-      getting-started.td # schemas, body interpolation, frefs
-      core-concepts.td   # schema syntax, fref, vault query reference
-    index.td             # home page with file structure and commands
-    components.td        # built-in component demos
-  public/
-    favicon.svg
-    robots.txt
+    _types/         # schema definitions
+      Article.td
+      Note.td
+    notes/          # a sample section
+      index.td
+      getting-started.td
+      core-concepts.td
+    index.td        # home page
+    components.td   # component demos
   package.json
 ```
 
-## Set up your editor
-
-Before writing content, set up your editor so you get autocompletion, type checking, and diagnostics as you type. The `setup-editor` command detects installed editors and configures them for you:
+## 2. Start the dev server
 
 ```sh
-npx typerighter setup-editor
-```
-
-This installs the LSP server and registers the `.td` file type for your editor. Neovim, VS Code, and Zed are supported. See [Editor setup](01-editor-setup) for manual instructions and editor-specific details.
-
-## Start the dev server
-
-Install dependencies and start the dev server:
-
-```sh
-npm install
 npm run dev
 ```
 
-Open `http://localhost:8686`. The site is live with a sidebar, search, and syntax highlighting.
+Open `http://localhost:8686`. Your site is live with sidebar navigation, search, and syntax highlighting.
 
 ![Scaffold home page with sidebar, file structure, and commands table](assets/initial-page.png)
 
-## Write your first document
+## 3. Write your first document
 
-Open `vault/notes/getting-started.td` in your editor. Every `.td` file has two parts: a YAML frontmatter block between `---` markers that holds structured data, and a markdown body after it. The `_type` field connects the file to a schema - a template that declares which fields are allowed and what types they have. With the editor set up, you should see autocompletion and type checking as you edit.
+Open `vault/notes/getting-started.td`. Each `.td` file has two parts:
+- **Frontmatter** (between `---` markers) holds structured, type-checked data
+- **Body** (after the closing `---`) holds markdown prose
+
+The `_type` field connects the file to a schema that declares which fields are valid:
 
 ```yaml{title=vault/notes/getting-started.td}
 ---
@@ -74,50 +62,74 @@ author: "You"
 ---
 
 This file uses `_type: Note`, defined in `_types/Note.td`.
-The `title`, `description`, `tags`, and `author` fields above are all type-checked.
+Try changing `author` to a number - the editor will flag it.
 ```
 
-Open the page at `http://localhost:8686/notes/getting-started` to see the result:
+Save and see the result at `http://localhost:8686/notes/getting-started`:
 
-![Getting started page showing typed frontmatter, schema validation, and body interpolation](assets/hello-page.png)
+![Getting started page showing typed frontmatter and body](assets/hello-page.png)
 
-## Edit and see changes live
+Edits appear instantly in the browser without a full reload.
 
-Try editing `vault/notes/getting-started.td` by adding a new section to the markdown body and saving:
+## 4. Set up your editor
 
-```markdown{title=vault/notes/getting-started.td}
-## Why Typedown?
+If you skipped editor setup during `init`:
 
-- **Typed content**: every field is validated against a schema
-- **File references**: link documents together with `fref`
-- **Live reload**: edits appear instantly in the browser
+```sh
+npx typerighter setup-editor
 ```
 
-The browser will update instantly without a full reload.
+This detects installed editors and configures the LSP, tree-sitter, and `.td` file type. Neovim, VS Code, and Zed are supported. See [Editor setup](01-editor-setup) for manual instructions.
 
-## Deploy
+With the LSP running, you get:
+- Autocompletion for field names, types, and file paths
+- Inline type errors as you type
+- Go-to-definition, find references, and rename across the vault
 
-When you are ready to publish, build the site:
+## 5. Explore the site
+
+The generated site ships with features you can use right away:
+
+- Press `/` to search across all pages
+- Press `Ctrl+G` (`Cmd+G` on macOS) to open the knowledge graph overlay
+- Headings appear in a table of contents in the right sidebar
+- All pages are listed in the left sidebar, organized by directory
+
+## 6. Deploy
 
 ```sh
 npm run build
 ```
 
-The output goes to `dist/`. It is a self-contained static site that needs no server. See [Deploying](03-deploying) for platform-specific instructions for GitHub Pages, Netlify, Vercel, and Cloudflare Pages.
+The output goes to `dist/` - a self-contained static site. Deploy it to GitHub Pages, Netlify, Vercel, Cloudflare Pages, or any file host.
+
+## 7. Add flashcards
+
+Typedown has built-in flashcards for active recall. Add a `flashcard` container anywhere in a page:
+
+```markdown{title=vault/biology/cell-structure.td}
+## Cell membrane
+
+The cell membrane controls what enters and leaves the cell.
+
+:::flashcard
+What is the main function of the cell membrane?
+
+=== key
+To control the movement of substances in and out of the cell
+:::
+```
+
+Collect all flashcards in a folder into a reviewable deck:
+
+```markdown{title=vault/biology/index.td}
+[[[deck-set {name="Biology"}]]]
+```
+
+The deck uses spaced repetition (SM-2) to schedule reviews. Cards you get right appear less often. Progress saves across sessions.
 
 ## What comes next
 
-As your vault grows, Typedown's type system keeps it consistent. Schemas validate fields, file references (`fref`) link documents into a traversable graph, and vault queries let you compute relationships automatically - for example, finding all tasks assigned to a person without maintaining that list by hand:
-
-```yaml{title=vault/people/alice.td}
----
-_type: Person
-name: "Alice"
-assigned_tasks: vault.from_nodes(Task).filter((task) -> task.assignee == self)
----
-```
-
-Explore these features in the guides:
-
-- [Learn Typedown Syntax](../02-typedown-syntax/index) to understand vaults, schemas, expressions, and vault queries
-- [CLI reference](02-cli) for all commands and options
+- [Typedown syntax](../02-typedown-syntax/index) - schemas, frontmatter, markdown, and expressions
+- [Custom components](../02-typedown-syntax/05-custom-components) - flashcards, decks, grids, and the knowledge graph
+- [CLI reference](02-cli) - all commands and options
