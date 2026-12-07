@@ -1,6 +1,51 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.73.0] - 2026-12-07
+
+### Added
+
+- crates/typedown-lang
+  - Wiki links (`[[Note]]`, `[[Note|Display]]`, `[[Note#Heading]]`, `[[Note#^blockid]]`) with go-to-definition, find-references, and rename support
+  - Document headings and block IDs tracked as symbols; wiki links resolve to them
+  - `==highlight==` syntax renders as `<mark>` with CSS styling
+  - `%%comment%%` syntax stripped from all output (HTML, markdown, plain text)
+  - Footnotes `[^label]` with inline refs, block definitions, and rendered `<section class="td-footnotes">` with backrefs
+  - Footnote go-to-definition, find-references, rename, broken ref and unused definition diagnostics
+  - Obsidian-style callouts `> [!note]` and `> [!warning] Title` parsed natively as `MdContainerBlock`
+  - Vault file index (`VaultFileIndex`) for O(log n) wiki link resolution with Obsidian-style heuristics
+- crates/typedown-server
+  - Single-pass body linting for broken wiki links, broken footnote refs, and unused footnote definitions
+  - Footnotes integrated into name resolution system (symbols, referee, resolution index)
+- editors/vscode
+  - `Ctrl+G` forwarded to preview webview for knowledge graph toggle
+  - Paste asset handler uses `workspace.fs` for proper file watcher notifications
+  - `detectPackageManager` and `findProjectRoot` utilities
+  - Preview resolves project root from active file, not workspace folder
+  - TextMate highlighting for `==highlight==`, `%%comment%%`, `[^footnote]`, and `[^label]: definition`
+- editors/zed
+  - Highlight and comment tree-sitter highlighting
+- packages/typerighter
+  - Side panel infrastructure (`TdSidePanel` + `useSidePanel`) with side-by-side and overlay modes
+  - PDF viewer using native browser iframe (zero bundle size)
+  - Knowledge graph opens in side panel on large screens, overlay on smaller
+  - Shared breakpoints composable (`useBreakpoint`, `useCanSidePanel`)
+  - CSS for `<mark>` highlights, `.td-footnotes` section, `.td-wiki-link-broken` styling
+  - Knowledge graph: centered on init, `requestIdleCallback` deferred loading, NaN zoom guard
+
+### Changed
+
+- crates/typedown-lang
+  - **Breaking**: Container shorthand syntax changed from `[[name {props}]]` to `[[[name {props}]]]` (triple brackets) to disambiguate from wiki links
+  - `file_document_symbols` unified into single AST walk (was 3 separate queries), moved to `name_resolver/`
+  - `slugify` moved to `typedown-types` crate, re-exported from `db::utils`
+  - `db::utils` split into `format.rs`, `path.rs`, `vault.rs`
+  - `find_file_by_resource_name` renamed from `find_file_by_note_name`
+- crates/typedown-server
+  - Internal files (`_types`, `_partials`) excluded from knowledge graph
+- packages/typerighter
+  - Knowledge graph: `autoPauseRedraw(false)` for immediate scroll/pan interactivity
+
 ## [0.72.6] - 2026-12-06
 
 ### Added
