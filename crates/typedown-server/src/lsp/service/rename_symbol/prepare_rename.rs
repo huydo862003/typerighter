@@ -2,7 +2,9 @@ use lsp_types::{PrepareRenameResponse, TextDocumentPositionParams};
 
 use crate::core::analysis::Analysis;
 use crate::core::utils::{position::lsp_position_to_byte_offset, uri::uri_to_path};
-use crate::lsp::service::rename_symbol::utils::reference_link_label_range;
+use crate::lsp::service::rename_symbol::utils::{
+  block_id_at_offset, heading_at_offset, reference_link_label_range,
+};
 use crate::lsp::service::utils::symbol::find_symbol_at_cursor;
 
 pub fn prepare_rename(
@@ -22,6 +24,14 @@ pub fn prepare_rename(
 
   // Find the symbol that is requested a rename + qualifying information
   if let Some(range) = reference_link_label_range(&analysis.db, project, file, &rope, offset) {
+    return Some(PrepareRenameResponse::Range(range));
+  }
+
+  if let Some((_symbol, range)) = heading_at_offset(&analysis.db, project, file, &rope, offset) {
+    return Some(PrepareRenameResponse::Range(range));
+  }
+
+  if let Some((_symbol, range)) = block_id_at_offset(&analysis.db, project, file, &rope, offset) {
     return Some(PrepareRenameResponse::Range(range));
   }
 
@@ -220,6 +230,59 @@ name: fref("|${name}.td")
       result.is_none(),
       "interpolated fref should not be renameable"
     );
+  }
+
+  // Cursor on heading text returns heading text range
+  #[test]
+  fn prepare_rename_heading_returns_text_range() {
+    let (raw, offset) = cursor(
+      r#"---
+_type: Person
+name: Alice
+---
+
+## My |Heading
+
+Some text.
+"#,
+    );
+    let (analysis, uri) = setup(&raw);
+    let result = prepare_rename(&analysis, make_params(uri, &raw, offset));
+    let Some(PrepareRenameResponse::Range(range)) = result else {
+      panic!("expected a range response for heading");
+    };
+    let rope = Rope::from(raw.as_str());
+    let start_offset =
+      rope.line_to_char(range.start.line as usize) + range.start.character as usize;
+    let end_offset = rope.line_to_char(range.end.line as usize) + range.end.character as usize;
+    let selected: String = rope.slice(start_offset..end_offset).into();
+    assert_eq!(selected, "My Heading");
+  }
+
+  // Cursor on a block ID returns the ID range (without `^`)
+  #[test]
+  fn prepare_rename_block_id_returns_id_range() {
+    let (raw, offset) = cursor(
+      r#"---
+_type: Person
+name: Alice
+---
+
+Some paragraph. ^my-|block
+
+"#,
+    );
+    let (analysis, uri) = setup(&raw);
+    let result = prepare_rename(&analysis, make_params(uri, &raw, offset));
+    let Some(PrepareRenameResponse::Range(range)) = result else {
+      panic!("expected a range response for block ID");
+    };
+    let rope = Rope::from(raw.as_str());
+    let start_offset =
+      rope.line_to_char(range.start.line as usize) + range.start.character as usize;
+    let end_offset = rope.line_to_char(range.end.line as usize) + range.end.character as usize;
+    let selected: String = rope.slice(start_offset..end_offset).into();
+    assert_eq!(selected, "my-block");
   }
 
   // Cursor outside any symbol returns None

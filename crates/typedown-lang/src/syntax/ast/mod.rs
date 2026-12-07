@@ -206,6 +206,7 @@ pub enum MdBlockElement {}
 
 #[wrapper_ast_node(SyntaxKind = [
   MdLink, MdMedia,
+  MdWikiLink, MdBlockId,
   MdBold, MdItalic, MdBoldItalic, MdStrikethrough,
   MdText, MdHtmlEntity,
   InlineCode, InlineMath,
@@ -498,7 +499,7 @@ impl MdContainerBlock {
 }
 
 /// Self-closing container shorthand
-/// Represented by: [[label {props}]]
+/// Represented by: [[[label {props}]]]
 #[derive(Clone, PartialEq, Eq, Hash, AstNode)]
 pub struct MdContainerShorthand(RedNode);
 
@@ -732,6 +733,168 @@ impl MdMedia {
   /// The title is the third MdText child (after alt and url)
   pub fn title(&self) -> Option<MdText> {
     self.0.children().filter_map(MdText::cast).nth(2)
+  }
+}
+
+/// A wiki link: [[Note]], [[Note|Display]], [[Note#Heading]], [[Note#^blockid]], [[#Heading]]
+#[derive(Clone, PartialEq, Eq, Hash, AstNode)]
+pub struct MdWikiLink(RedNode);
+
+impl MdWikiLink {
+  /// The note name part (before `#`), or empty string for same-file links like `[[#Heading]]`.
+  pub fn resource_name(&self) -> String {
+    let mut result = String::new();
+    for child in self.0.children() {
+      if child.kind() == SyntaxKind::MdWikiLinkTarget {
+        // Target is everything before the first `#`
+        for token in child.children() {
+          if token
+            .as_token()
+            .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
+          {
+            break;
+          }
+          result.push_str(&token.text());
+        }
+        break;
+      }
+    }
+    result.trim().to_string()
+  }
+
+  /// The fragment part (after `#`, before `|`), without the leading `#`.
+  /// Returns `None` if there is no `#` in the target.
+  pub fn fragment(&self) -> Option<String> {
+    let target = self
+      .0
+      .children()
+      .find(|child| child.kind() == SyntaxKind::MdWikiLinkTarget)?;
+    let mut past_hash = false;
+    let mut result = String::new();
+    for token in target.children() {
+      if !past_hash {
+        if token
+          .as_token()
+          .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
+        {
+          past_hash = true;
+        }
+      } else {
+        result.push_str(&token.text());
+      }
+    }
+    past_hash.then(|| result.trim().to_string())
+  }
+
+  /// The parsed fragment, distinguishing headings from block IDs
+  /// Returns `None` if there is no `#` or if the fragment is empty (e.g. `[[Note#]]`)
+  pub fn parsed_fragment(&self) -> Option<WikiLinkFragment> {
+    let raw = self.fragment()?;
+    if raw.is_empty() {
+      return None;
+    }
+    if raw.starts_with('^') {
+      Some(WikiLinkFragment::BlockId(
+        raw.trim_start_matches('^').to_string(),
+      ))
+    } else {
+      Some(WikiLinkFragment::Heading(raw))
+    }
+  }
+
+  /// The display text (after `|`). Falls back to default display if no `|` given.
+  pub fn display_text(&self) -> Option<String> {
+    let display = self
+      .0
+      .children()
+      .find(|child| child.kind() == SyntaxKind::MdWikiLinkDisplay)?;
+    Some(display.text().trim().to_string())
+  }
+
+  /// The `MdWikiLinkTarget` child node (contains note name and optional fragment).
+  pub fn target_node(&self) -> Option<RedNode> {
+    self
+      .0
+      .children()
+      .find(|child| child.kind() == SyntaxKind::MdWikiLinkTarget)
+  }
+
+  /// The range (start_offset, end_offset) of just the note name portion of the target.
+  /// Returns `None` for same-file links like `[[#Heading]]`.
+  pub fn resource_name_range(&self) -> Option<(usize, usize)> {
+    let target = self.target_node()?;
+    let mut end = None;
+    for token in target.children() {
+      if token
+        .as_token()
+        .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
+      {
+        end = Some(token.start_offset());
+        break;
+      }
+    }
+    let resource_name = self.resource_name();
+    if resource_name.is_empty() {
+      return None;
+    }
+    let start = target.start_offset();
+    let end = end.unwrap_or_else(|| target.start_offset() + target.text().len());
+    Some((start, end))
+  }
+
+  /// The range (start_offset, end_offset) of just the fragment portion (after `#`, excluding `#`).
+  pub fn fragment_range(&self) -> Option<(usize, usize)> {
+    let target = self.target_node()?;
+    let mut hash_end = None;
+    for token in target.children() {
+      if token
+        .as_token()
+        .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
+      {
+        hash_end = Some(token.start_offset() + 1);
+        break;
+      }
+    }
+    let hash_end = hash_end?;
+    let target_end = target.start_offset() + target.text().len();
+    if hash_end >= target_end {
+      return None;
+    }
+    Some((hash_end, target_end))
+  }
+}
+
+/// The typed fragment of a wiki link target, after the `#` separator
+#[derive(Clone, Debug, PartialEq)]
+pub enum WikiLinkFragment {
+  /// A heading reference: `[[Note#My Heading]]`
+  Heading(String),
+  /// A block ID reference: `[[Note#^blockid]]` - stores the ID without the `^`
+  BlockId(String),
+}
+
+/// A block ID definition: `^blockid` at the end of a block's last line
+#[derive(Clone, PartialEq, Eq, Hash, AstNode)]
+pub struct MdBlockId(RedNode);
+
+impl MdBlockId {
+  /// The block ID string without the leading `^`
+  pub fn id(&self) -> String {
+    let raw = self.0.text();
+    raw.trim().trim_start_matches('^').to_string()
+  }
+
+  /// The byte range (start, end) of just the ID part, excluding the leading `^`
+  pub fn id_range(&self) -> (usize, usize) {
+    let start = self.0.start_offset();
+    let end = start + self.0.text_len();
+    // skip leading whitespace and `^`
+    let raw = self.0.text();
+    let prefix_len = raw.len()
+      - raw
+        .trim_start_matches(|ch: char| ch.is_whitespace() || ch == '^')
+        .len();
+    (start + prefix_len, end)
   }
 }
 

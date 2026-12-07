@@ -7,22 +7,8 @@ use crate::syntax::red::RedNode;
 
 pub use crate::db::utils::is_callout;
 
-pub fn slugify(text: &str) -> String {
-  let mut slug = String::new();
-  let mut previous_hyphen = false;
-
-  for char in text.chars() {
-    if char.is_alphanumeric() {
-      slug.push(char.to_ascii_lowercase());
-      previous_hyphen = false;
-    } else if !slug.is_empty() && !previous_hyphen {
-      slug.push('-');
-      previous_hyphen = true;
-    }
-  }
-
-  slug.trim_end_matches('-').to_string()
-}
+pub use crate::db::utils::slugify;
+pub use crate::db::utils::unslugify;
 
 pub fn is_string_quoted(string: &str) -> bool {
   (string.starts_with('"') && string.ends_with('"'))

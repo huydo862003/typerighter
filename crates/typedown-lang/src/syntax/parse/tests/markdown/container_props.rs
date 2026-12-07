@@ -395,7 +395,7 @@ more
 #[test]
 fn parse_container_shorthand_with_props() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[[grid {cols=2}]]
+    r#"[[[grid {cols=2}]]]
 "#,
   );
   expect![[r#"
@@ -411,6 +411,7 @@ fn parse_container_shorthand_with_props() {
           (MdContainerShorthand
             "["
             "["
+            "["
             "grid"
             (MdContainerPropBlock
               " "
@@ -421,6 +422,7 @@ fn parse_container_shorthand_with_props() {
                 (NumberLit
                   "2"))
               "}")
+            "]"
             "]"
             "]")
           "\n"))"#]]
@@ -445,11 +447,11 @@ fn parse_container_block_no_space_with_props() {
   );
 }
 
-// Quoted string prop values in [[]] shorthand
+// Quoted string prop values in [[[]]] shorthand
 #[test]
 fn parse_container_shorthand_quoted_string_props() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[[icon-row {td="document" lucide="file-text"}]]
+    r#"[[[icon-row {td="document" lucide="file-text"}]]]
 "#,
   );
   expect![[r#"
@@ -463,6 +465,7 @@ fn parse_container_shorthand_quoted_string_props() {
           "\n")
         (MdBody
           (MdContainerShorthand
+            "["
             "["
             "["
             "icon"
@@ -488,6 +491,7 @@ fn parse_container_shorthand_quoted_string_props() {
                   "\""))
               "}")
             "]"
+            "]"
             "]")
           "\n"))"#]]
   .assert_eq(&tree);
@@ -497,11 +501,11 @@ fn parse_container_shorthand_quoted_string_props() {
   );
 }
 
-// Spaced form with quoted string props: [[ label {key="value"} ]]
+// Spaced form with quoted string props: [[[ label {key="value"} ]]]
 #[test]
 fn parse_container_shorthand_with_spaced_props() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[[ icon-row {td="document" lucide="file-text"} ]]
+    r#"[[[ icon-row {td="document" lucide="file-text"} ]]]
 "#,
   );
   expect![[r#"
@@ -515,6 +519,7 @@ fn parse_container_shorthand_with_spaced_props() {
           "\n")
         (MdBody
           (MdContainerShorthand
+            "["
             "["
             "["
             " "
@@ -541,6 +546,7 @@ fn parse_container_shorthand_with_spaced_props() {
                   "\""))
               "}")
             " "
+            "]"
             "]"
             "]")
           "\n"))"#]]

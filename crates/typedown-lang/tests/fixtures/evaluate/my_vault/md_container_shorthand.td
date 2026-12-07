@@ -5,12 +5,12 @@ age: 25
 ---
 # Page
 
-[[toc]]
+[[[toc]]]
 
-[[grid {cols=2}]]
+[[[grid {cols=2}]]]
 
-[[directory-index]]
+[[[directory-index]]]
 
-[[ toc ]]
+[[[ toc ]]]
 
-[[ icon-row {td="document" lucide="file-text"} ]]
+[[[ icon-row {td="document" lucide="file-text"} ]]]

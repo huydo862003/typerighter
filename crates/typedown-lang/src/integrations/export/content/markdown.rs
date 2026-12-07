@@ -283,7 +283,14 @@ impl<'a> MarkdownExporter<'a> {
       match child.kind() {
         SyntaxKind::Ident => label.push_str(&child.text()),
         SyntaxKind::MdSymbol if child.text() == "-" => label.push('-'),
-        SyntaxKind::MdContainerPropBlock => props = child.text().trim().to_string(),
+        SyntaxKind::MdContainerPropBlock => {
+          let raw = child.text();
+          let trimmed = raw.trim();
+          // Strip empty props block ({})
+          if trimmed != "{}" {
+            props = trimmed.to_string();
+          }
+        }
         _ => {}
       }
     }

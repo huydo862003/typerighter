@@ -164,7 +164,7 @@ This task is assigned to ${self.assignee.name}.
 
 The expression is evaluated at build time and replaced with the result.
 
-**Container shorthands** like `[[toc]]` and `[[directory-index]]` insert built-in components.
+**Container shorthands** like `[[[toc]]]` and `[[[directory-index]]]` insert built-in components.
 
 See the [Markdown reference](04-markdown-body) for the full syntax.
 

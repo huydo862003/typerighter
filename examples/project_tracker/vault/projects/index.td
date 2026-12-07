@@ -1,3 +1,3 @@
 Active projects tracked by the team.
 
-[[directory-index]]
+[[[directory-index]]]

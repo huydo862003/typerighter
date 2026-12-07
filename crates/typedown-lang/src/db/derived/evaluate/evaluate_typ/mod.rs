@@ -71,9 +71,9 @@ pub(crate) fn evaluate_typ_unvalidated<'db>(
     | SymbolKind::BuiltinMacro(_)
     | SymbolKind::BuiltinGlobal(_) => TypResult::new(db, None, vec![]),
     SymbolKind::FuncParam(_, _, _, _) => TypResult::new(db, None, vec![]),
-    SymbolKind::DocumentHeading(_, _, _, _) | SymbolKind::DocumentReferenceLink(_, _, _, _) => {
-      TypResult::new(db, None, vec![])
-    }
+    SymbolKind::DocumentHeading(_, _, _, _, _)
+    | SymbolKind::DocumentReferenceLink(_, _, _, _)
+    | SymbolKind::DocumentBlockId(_, _, _, _) => TypResult::new(db, None, vec![]),
   }
 }
 

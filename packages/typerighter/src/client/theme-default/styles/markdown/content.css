@@ -108,6 +108,27 @@
   text-decoration: underline;
 }
 
+/* Wiki links */
+
+.td-content .td-wiki-link {
+  font-weight: 500;
+}
+
+.td-content .td-wiki-link-broken {
+  color: var(--color-td-danger);
+  text-decoration: underline wavy;
+  text-decoration-color: var(--color-td-danger);
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+.td-content .td-wiki-link-broken:hover {
+  color: var(--color-td-danger);
+  opacity: 1;
+}
+
 /* External link icon (svg emitted before the <a> as a sibling) */
 .td-content .td-external-link-icon {
   color: var(--color-td-link);

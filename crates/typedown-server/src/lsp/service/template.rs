@@ -9,6 +9,7 @@ use typedown_lang::db::types::{
   LazyTyp, LitValue, Project, PropertyDescriptor, Scope, ScopeKind, SymbolKind, TdObjEnum,
   TdTypEnum,
 };
+pub use typedown_lang::db::utils::slugify;
 
 // Collect all user-defined schemas with their field templates (for init actions)
 pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, String)> {
@@ -186,51 +187,5 @@ pub fn format_default_value(db: &TypedownDatabase, lazy: &LazyTyp) -> String {
         .unwrap_or_else(|| r#""""#.to_string())
     }
     _ => r#""""#.to_string(),
-  }
-}
-
-// Convert text to a filename-safe slug
-pub fn slugify(text: &str) -> String {
-  text
-    .to_lowercase()
-    .chars()
-    .map(|ch| if ch.is_alphanumeric() { ch } else { '-' })
-    .collect::<String>()
-    .split('-')
-    .filter(|segment| !segment.is_empty())
-    .collect::<Vec<_>>()
-    .join("-")
-}
-
-#[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn slugify_basic() {
-    assert_eq!(slugify("Hello World"), "hello-world");
-  }
-
-  #[test]
-  fn slugify_special_chars() {
-    assert_eq!(
-      slugify("Dependency Injection (DI)"),
-      "dependency-injection-di"
-    );
-  }
-
-  #[test]
-  fn slugify_already_slug() {
-    assert_eq!(slugify("my-file"), "my-file");
-  }
-
-  #[test]
-  fn slugify_leading_trailing() {
-    assert_eq!(slugify("  hello  "), "hello");
-  }
-
-  #[test]
-  fn slugify_unicode() {
-    assert_eq!(slugify("cafe au lait"), "cafe-au-lait");
   }
 }

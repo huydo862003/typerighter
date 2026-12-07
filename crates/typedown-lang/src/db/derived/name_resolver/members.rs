@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use typedown_macros::query_derived;
 
 use crate::db::TypedownDatabase;
+use crate::db::derived::file_document_symbols::{file_block_ids, file_headings};
 use crate::db::derived::get_vault_config::get_vault_config;
 use crate::db::derived::name_resolver::builtin_scope::builtin_scope;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
@@ -11,7 +12,7 @@ use crate::db::derived::parse_file::parse_file;
 use crate::db::types::{
   File, MembersResult, Project, ProjectRedNode, Scope, ScopeKind, Symbol, SymbolKind,
 };
-use crate::db::utils::{is_content_file, is_typ_file};
+use crate::db::utils::{is_content_file, is_typ_file, slugify};
 use crate::syntax::ast::{AstNode, ClosureExpr, MdLinkReferenceDefinition, StringLit};
 use crate::syntax::red::RedNode;
 use typedown_incremental::QueryDatabase;
@@ -68,6 +69,8 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
 
       let root = parse_file(db, project, file).ast(db).node.clone();
       members.extend(collect_link_reference_symbols(db, project, file, &root));
+      members.extend(collect_heading_symbols(db, project, file));
+      members.extend(collect_block_id_symbols(db, project, file));
 
       // Resolve _imports aliases into the file scope
       resolve_import_members(db, project, file, &mut members);
@@ -144,6 +147,42 @@ pub fn all_visible_members(db: &TypedownDatabase, start: Scope) -> BTreeMap<Stri
   }
 
   result
+}
+
+fn collect_heading_symbols(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+) -> BTreeMap<String, Symbol> {
+  file_headings(db, project, file)
+    .symbols(db)
+    .iter()
+    .filter_map(|symbol| {
+      if let SymbolKind::DocumentHeading(_, _, _, ref name, _) = symbol.kind(db) {
+        Some((format!("@heading:{}", slugify(name)), *symbol))
+      } else {
+        None
+      }
+    })
+    .collect()
+}
+
+fn collect_block_id_symbols(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+) -> BTreeMap<String, Symbol> {
+  file_block_ids(db, project, file)
+    .symbols(db)
+    .iter()
+    .filter_map(|symbol| {
+      if let SymbolKind::DocumentBlockId(_, _, _, ref id) = symbol.kind(db) {
+        Some((format!("@block_id:{id}"), *symbol))
+      } else {
+        None
+      }
+    })
+    .collect()
 }
 
 fn collect_link_reference_symbols(

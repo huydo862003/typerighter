@@ -9,8 +9,10 @@ use ropey::Rope;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::resolution_index::{Reference, ReferenceKind};
 use typedown_lang::db::derived::parse_file::parse_file;
-use typedown_lang::db::types::{File, Project};
-use typedown_lang::syntax::ast::{AstNode, CallExpr, MdLink, MdMedia};
+use typedown_lang::db::types::{File, Project, Symbol};
+use typedown_lang::syntax::ast::{
+  AstNode, CallExpr, MdBlockId, MdHeading, MdLink, MdMedia, MdWikiLink,
+};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
 
@@ -21,7 +23,9 @@ use typedown_types::path::normalize_path;
 use crate::core::analysis::Analysis;
 use crate::core::utils::position::get_node_trimmed_range;
 use crate::core::utils::uri::path_to_uri;
-use crate::lsp::service::utils::symbol::get_string_content_node;
+use crate::lsp::service::utils::symbol::{
+  find_block_id_symbol_at_offset, find_heading_symbol_at_offset, get_string_content_node,
+};
 
 /// Build text edits for all references to a symbol
 pub fn collect_reference_edits(
@@ -82,6 +86,24 @@ pub fn collect_reference_edits(
         TextEdit {
           range: get_node_trimmed_range(&ref_rope, &content),
           new_text,
+        }
+      }
+      // Wiki link: replace note name part with the new file stem
+      ReferenceKind::WikiLink => {
+        let Some(wiki_link) = MdWikiLink::cast(reference.node.node.clone()) else {
+          continue;
+        };
+        let Some((start, end)) = wiki_link.resource_name_range() else {
+          continue;
+        };
+        let start_pos = byte_offset_to_lsp_position(&ref_rope, start);
+        let end_pos = byte_offset_to_lsp_position(&ref_rope, end);
+        TextEdit {
+          range: Range {
+            start: start_pos,
+            end: end_pos,
+          },
+          new_text: new_stem.to_string(),
         }
       }
       // Markdown link/media URL references get the URL text replaced
@@ -258,4 +280,107 @@ fn collect_matching_label_edits(
   for child in node.children() {
     collect_matching_label_edits(&child, target_label, rope, new_name, edits);
   }
+}
+
+/// If the cursor is inside an `MdHeading` node, return the heading symbol and
+/// the LSP range of its inline text content (excluding `#` markers).
+pub fn heading_at_offset(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  rope: &Rope,
+  offset: usize,
+) -> Option<(Symbol, Range)> {
+  let symbol = find_heading_symbol_at_offset(db, project, file, offset)?;
+
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let node = node_at_offset(root, offset.saturating_sub(1))?;
+  let heading_node = find_ancestor(&node, SyntaxKind::MdHeading)?;
+  let heading = MdHeading::cast(heading_node)?;
+
+  let mut inline_start: Option<usize> = None;
+  let mut inline_end: Option<usize> = None;
+  for inline in heading.inline_elements() {
+    let start = inline.syntax().start_offset();
+    let end = start + inline.syntax().text_len();
+    if inline_start.is_none() || start < inline_start.unwrap() {
+      inline_start = Some(start);
+    }
+    if inline_end.is_none() || end > inline_end.unwrap() {
+      inline_end = Some(end);
+    }
+  }
+  let (inline_start, inline_end) = (inline_start?, inline_end?);
+
+  let range = Range {
+    start: byte_offset_to_lsp_position(rope, inline_start),
+    end: byte_offset_to_lsp_position(rope, inline_end),
+  };
+  Some((symbol, range))
+}
+
+/// If the cursor is on an `MdBlockId` node, return the block ID symbol and
+/// the LSP range of the ID part (excluding the leading `^`).
+pub fn block_id_at_offset(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  rope: &Rope,
+  offset: usize,
+) -> Option<(Symbol, Range)> {
+  let symbol = find_block_id_symbol_at_offset(db, project, file, offset)?;
+
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let node = node_at_offset(root, offset.saturating_sub(1))?;
+  let block_id_node = if node.kind() == SyntaxKind::MdBlockId {
+    node
+  } else {
+    find_ancestor(&node, SyntaxKind::MdBlockId)?
+  };
+  let block_id = MdBlockId::cast(block_id_node)?;
+
+  let (start, end) = block_id.id_range();
+  let range = Range {
+    start: byte_offset_to_lsp_position(rope, start),
+    end: byte_offset_to_lsp_position(rope, end),
+  };
+  Some((symbol, range))
+}
+
+/// Collect wiki link fragment text edits for all references to a heading or block ID symbol.
+/// `fragment_new_text` is the new fragment text (e.g. "New Heading" or "^new-id").
+pub fn collect_wiki_fragment_edits(
+  analysis: &Analysis,
+  references: &[Reference],
+  fragment_new_text: &str,
+) -> BTreeMap<PathBuf, Vec<TextEdit>> {
+  let db = &analysis.db;
+  let mut edits: BTreeMap<PathBuf, Vec<TextEdit>> = BTreeMap::new();
+
+  for reference in references {
+    if reference.kind != ReferenceKind::WikiLink {
+      continue;
+    }
+    let Some(ref_path) = reference.node.file.handle(db).path().cloned() else {
+      continue;
+    };
+    let Some(ref_rope) = analysis.file_rope(&ref_path) else {
+      continue;
+    };
+    let Some(wiki_link) = MdWikiLink::cast(reference.node.node.clone()) else {
+      continue;
+    };
+    let Some((frag_start, frag_end)) = wiki_link.fragment_range() else {
+      continue;
+    };
+    edits.entry(ref_path).or_default().push(TextEdit {
+      range: Range {
+        start: byte_offset_to_lsp_position(&ref_rope, frag_start),
+        end: byte_offset_to_lsp_position(&ref_rope, frag_end),
+      },
+      new_text: fragment_new_text.to_string(),
+    });
+  }
+
+  edits
 }

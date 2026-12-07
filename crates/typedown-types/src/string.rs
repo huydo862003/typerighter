@@ -1,3 +1,15 @@
+pub fn slugify(text: &str) -> String {
+  text
+    .to_lowercase()
+    .chars()
+    .map(|char| if char.is_alphanumeric() { char } else { '-' })
+    .collect::<String>()
+    .split('-')
+    .filter(|segment| !segment.is_empty())
+    .collect::<Vec<_>>()
+    .join("-")
+}
+
 /// Split PascalCase into space-separated words
 /// e.g. "PltConcept" -> "Plt Concept"
 pub fn split_pascal_case(name: &str) -> String {
@@ -14,6 +26,34 @@ pub fn split_pascal_case(name: &str) -> String {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn slugify_basic() {
+    assert_eq!(slugify("Hello World"), "hello-world");
+  }
+
+  #[test]
+  fn slugify_special_chars() {
+    assert_eq!(
+      slugify("Dependency Injection (DI)"),
+      "dependency-injection-di"
+    );
+  }
+
+  #[test]
+  fn slugify_already_slug() {
+    assert_eq!(slugify("my-file"), "my-file");
+  }
+
+  #[test]
+  fn slugify_leading_trailing() {
+    assert_eq!(slugify("  hello  "), "hello");
+  }
+
+  #[test]
+  fn slugify_unicode() {
+    assert_eq!(slugify("cafe au lait"), "cafe-au-lait");
+  }
 
   #[test]
   fn split_pascal_case_simple() {

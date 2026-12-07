@@ -1,7 +1,9 @@
 use typedown_macros::query_derived;
 use typedown_types::either::Either;
 
-use crate::syntax::ast::{AstNode, CallExpr, IdentLit, MdReferenceLink, StringLit};
+use crate::syntax::ast::{
+  AstNode, CallExpr, IdentLit, MdReferenceLink, MdWikiLink, StringLit, WikiLinkFragment,
+};
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
 
@@ -10,8 +12,8 @@ use crate::db::derived::get_vault_config::get_vault_config;
 use crate::db::derived::name_resolver::file_symbol::{MaybeSymbol, file_symbol};
 use crate::db::derived::name_resolver::members::members;
 use crate::db::derived::name_resolver::scope::{parent_scope, scope};
-use crate::db::types::ProjectRedNode;
-use crate::db::utils::resolve_fref_path;
+use crate::db::types::{File, Project, ProjectRedNode, Scope, ScopeKind};
+use crate::db::utils::{find_file_by_resource_name, resolve_fref_path, slugify};
 use typedown_incremental::QueryDatabase;
 
 #[query_derived]
@@ -27,11 +29,14 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
   if CallExpr::cast(node.clone()).is_some() {
     return resolve_call(db, project_node);
   }
-  if let Some(ref_link) = MdReferenceLink::cast(node) {
+  if let Some(ref_link) = MdReferenceLink::cast(node.clone()) {
     let label = ref_link.label();
     if !label.is_empty() {
       return resolve_ident(db, project_node, format!("@link_ref:{label}"));
     }
+  }
+  if let Some(wiki_link) = MdWikiLink::cast(node) {
+    return resolve_wiki_link(db, project_node.project, project_node.file, &wiki_link);
   }
   MaybeSymbol::new(db, None)
 }
@@ -98,6 +103,45 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
   match target_path.and_then(|path| project.files(db).get(&path).copied()) {
     Some(target_file) => file_symbol(db, project, target_file),
     None => MaybeSymbol::new(db, None),
+  }
+}
+
+fn resolve_wiki_link(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  wiki_link: &MdWikiLink,
+) -> MaybeSymbol {
+  let resource_name = wiki_link.resource_name();
+  let fragment = wiki_link.parsed_fragment();
+
+  let target_file = if resource_name.is_empty() {
+    file
+  } else {
+    let Some(target_file) = find_file_by_resource_name(db, project, &resource_name) else {
+      return MaybeSymbol::new(db, None);
+    };
+    target_file
+  };
+
+  match fragment {
+    None => file_symbol(db, project, target_file),
+    Some(WikiLinkFragment::Heading(heading)) => {
+      let key = format!("@heading:{}", slugify(&heading));
+      let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
+      match members(db, target_scope).members(db).get(&key).copied() {
+        Some(symbol) => MaybeSymbol::new(db, Some(symbol)),
+        None => MaybeSymbol::new(db, None),
+      }
+    }
+    Some(WikiLinkFragment::BlockId(block_id)) => {
+      let key = format!("@block_id:{block_id}");
+      let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
+      match members(db, target_scope).members(db).get(&key).copied() {
+        Some(symbol) => MaybeSymbol::new(db, Some(symbol)),
+        None => MaybeSymbol::new(db, None),
+      }
+    }
   }
 }
 

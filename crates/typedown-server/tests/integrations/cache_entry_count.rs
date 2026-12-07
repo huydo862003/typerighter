@@ -59,7 +59,7 @@ fn cache_entry_counts_are_reasonable() {
     stats.derived_fields
   );
   assert!(
-    stats.interned > 0 && stats.interned < 300,
+    stats.interned > 0 && stats.interned < 400,
     "interned={}",
     stats.interned
   );

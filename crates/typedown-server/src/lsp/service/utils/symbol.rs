@@ -7,11 +7,14 @@ use ropey::Rope;
 use typedown_incremental::QueryDatabase;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
+use typedown_lang::db::derived::file_document_symbols::{file_block_ids, file_headings};
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::types::{File, Project, Symbol, SymbolKind, TdRuntimeObj};
 use typedown_lang::db::utils::{is_external_url, resolve_md_link_path};
-use typedown_lang::syntax::ast::{AstNode, CallExpr, IdentLit, MdLink, MdMedia};
+use typedown_lang::syntax::ast::{
+  AstNode, CallExpr, IdentLit, MdBlockId, MdHeading, MdLink, MdMedia,
+};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
 
@@ -131,6 +134,52 @@ fn find_md_link_url_symbol(
     url_node,
     target_file,
   })
+}
+
+/// Find the `DocumentHeading` symbol at `offset` if the cursor is inside a heading.
+pub fn find_heading_symbol_at_offset(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  offset: usize,
+) -> Option<Symbol> {
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let node = node_at_offset(root, offset.saturating_sub(1))?;
+  let heading_node = find_ancestor(&node, SyntaxKind::MdHeading)?;
+  MdHeading::cast(heading_node.clone())?;
+  let heading_start = heading_node.start_offset();
+  file_headings(db, project, file)
+    .symbols(db)
+    .iter()
+    .find(|symbol| {
+      matches!(symbol.kind(db), SymbolKind::DocumentHeading(_, _, ref node, _, _) if node.node.start_offset() == heading_start)
+    })
+    .copied()
+}
+
+/// Find the `DocumentBlockId` symbol at `offset` if the cursor is on a block ID.
+pub fn find_block_id_symbol_at_offset(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  offset: usize,
+) -> Option<Symbol> {
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let node = node_at_offset(root, offset.saturating_sub(1))?;
+  let block_id_node = if node.kind() == SyntaxKind::MdBlockId {
+    node
+  } else {
+    find_ancestor(&node, SyntaxKind::MdBlockId)?
+  };
+  MdBlockId::cast(block_id_node.clone())?;
+  let block_id_start = block_id_node.start_offset();
+  file_block_ids(db, project, file)
+    .symbols(db)
+    .iter()
+    .find(|symbol| {
+      matches!(symbol.kind(db), SymbolKind::DocumentBlockId(_, _, ref node, _) if node.node.start_offset() == block_id_start)
+    })
+    .copied()
 }
 
 /// Get the file path backing a user-defined symbol

@@ -3,7 +3,7 @@ _label: "rust-analyzer"
 _icon: icon.folder
 ---
 
-[[directory-index]]
+[[[directory-index]]]
 
 This section contains resources and notes about the `rust-analyzer` project.
 

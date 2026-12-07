@@ -15,9 +15,11 @@ Content goes here.
 And a shorthand syntax for self-closing components:
 
 ```markdown
-[[component-name]]
-[[component-name {prop="value"}]]
+[[[component-name]]]
+[[[component-name {prop="value"}]]]
 ```
+
+The triple-bracket `[[[...]]]` shorthand is distinct from the double-bracket `[[...]]` wiki link syntax. Use `[[[name]]]` to insert a component; use `[[Note]]` to link to a page.
 
 ## Built-in components
 
@@ -25,9 +27,9 @@ These components are available without any configuration:
 
 | Component | Description | Syntax |
 | --------- | ----------- | ------ |
-| `toc` | Table of contents for the current page | `[[toc]]` |
-| `directory-index` | Index listing of the current directory's children | `[[directory-index]]` |
-| `glossary-index` | Alphabetical glossary of all pages | `[[glossary-index]]` |
+| `toc` | Table of contents for the current page | `[[[toc]]]` |
+| `directory-index` | Index listing of the current directory's children | `[[[directory-index]]]` |
+| `glossary-index` | Alphabetical glossary of all pages | `[[[glossary-index]]]` |
 | `note` | Note callout | `::: note ... :::` |
 | `tip` | Tip callout | `::: tip ... :::` |
 | `warning` | Warning callout | `::: warning ... :::` |
@@ -37,8 +39,8 @@ These components are available without any configuration:
 | `grid` | Grid layout container | `::: grid{columns=3} ... :::` |
 | `grid-cell` | Cell within a grid | `::: grid-cell ... :::` |
 | `flashcard` | Flip card with question and answer sides | `::: flashcard ... :::` |
-| `deck-set` | Aggregates flashcards for spaced repetition review | `[[deck-set {name="My Deck"}]]` |
-| `knowledge-graph` | Interactive graph of vault pages and their links | `[[knowledge-graph]]` |
+| `deck-set` | Aggregates flashcards for spaced repetition review | `[[[deck-set {name="My Deck"}]]]` |
+| `knowledge-graph` | Interactive graph of vault pages and their links | `[[[knowledge-graph]]]` |
 
 ### Grid layout
 
@@ -125,7 +127,7 @@ Props:
 The `deck-set` component collects all flashcards from the vault and presents them as a reviewable deck with spaced repetition (SM-2 algorithm). Card progress is stored locally in IndexedDB.
 
 ```markdown
-[[deck-set {name="Biology"}]]
+[[[deck-set {name="Biology"}]]]
 ```
 
 Props:
@@ -142,7 +144,7 @@ The deck set finds flashcards by querying the component resource pipeline. Each 
 The `knowledge-graph` component renders an interactive force-directed graph of all pages in the vault and the links between them. Nodes are colored by schema type. Click a node to navigate to that page.
 
 ```markdown
-[[knowledge-graph]]
+[[[knowledge-graph]]]
 ```
 
 The graph supports panning (drag), zooming (scroll wheel), and node dragging. Floating zoom controls appear on hover.

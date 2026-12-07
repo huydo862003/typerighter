@@ -34,7 +34,7 @@ pub enum SyntaxKind {
   MdOrderedList,
   MdOrderedListItem,
   MdContainerBlock,     // ::: label ... :::
-  MdContainerShorthand, // [[label {props}]]
+  MdContainerShorthand, // [[[label {props}]]]
   MdContainerPropBlock, // {key=value}
   MdContainerPropItem,  // key=value or key
   MdContainerSlot,
@@ -44,6 +44,10 @@ pub enum SyntaxKind {
   MdLinkReferenceDefinition, // [label]: url "title"
   MdLinkLabel,               // label in [text][label] or [label]: url
   MdMedia,                   // ![alt](src)
+  MdWikiLink,                // [[Note]], [[Note|Display]], [[Note#Heading]], [[Note#^blockid]]
+  MdWikiLinkTarget,          // the "Note#Heading" or "#^blockid" target inside a wiki link
+  MdWikiLinkDisplay,         // the display text after | in [[Note|Display]]
+  MdBlockId,                 // ^blockid trailing anchor at end of a block's last line
   MdBold,                    // **text**
   MdItalic,                  // *text* or _text_
   MdBoldItalic,              // ***text***
@@ -163,6 +167,8 @@ impl SyntaxKind {
         | SyntaxKind::MdStrikethrough
         | SyntaxKind::MdLink
         | SyntaxKind::MdReferenceLink
+        | SyntaxKind::MdWikiLink
+        | SyntaxKind::MdBlockId
         | SyntaxKind::MdText
         | SyntaxKind::MdHtmlEntity
         | SyntaxKind::InlineCode

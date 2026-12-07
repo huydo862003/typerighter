@@ -1,8 +1,10 @@
 use crate::core::analysis::Analysis;
+use crate::core::utils::ast::{find_ancestor, node_at_offset};
 use crate::core::utils::position::{get_node_trimmed_range, lsp_position_to_byte_offset};
 use crate::core::utils::uri::{path_to_uri, uri_to_path};
 use crate::lsp::service::utils::symbol::{
-  CursorSymbol, find_symbol_at_cursor, get_string_content_node, symbol_file_path,
+  CursorSymbol, find_block_id_symbol_at_offset, find_heading_symbol_at_offset,
+  find_symbol_at_cursor, get_string_content_node, symbol_file_path,
 };
 use lsp_types::{Location, Range, ReferenceParams};
 use ropey::Rope;
@@ -10,8 +12,9 @@ use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::name_resolver::referee::referee;
 use typedown_lang::db::derived::name_resolver::resolution_index::{ReferenceKind, references};
+use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::types::{File, Project, ProjectRedNode, Symbol, SymbolKind};
-use typedown_lang::syntax::ast::{AstNode, CallExpr, MdLink, MdMedia};
+use typedown_lang::syntax::ast::{AstNode, CallExpr, MdLink, MdMedia, MdWikiLink};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
 
@@ -27,7 +30,7 @@ pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<V
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position.position)?;
   let file = *project.files(db).get(&path)?;
 
-  // resolve the symbol the cursor is pointing at, either fref or ident
+  // resolve the symbol the cursor is pointing at
   let symbol = resolve_symbol(db, project, file, offset).filter(|symbol| {
     // builtin symbols (schema, fref macro) have no user references, treat as unresolved
     !matches!(
@@ -50,6 +53,7 @@ pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<V
           .unwrap_or_else(|| get_node_trimmed_range(&reference_rope, &reference.node.node)),
         ReferenceKind::MdLink => md_link_url_range(&reference_rope, &reference.node.node)
           .unwrap_or_else(|| get_node_trimmed_range(&reference_rope, &reference.node.node)),
+        ReferenceKind::WikiLink => get_node_trimmed_range(&reference_rope, &reference.node.node),
       };
       let scheme = analysis
         .scheme_map
@@ -96,13 +100,26 @@ pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<V
   Some(locations)
 }
 
-/// Resolve the symbol at the given offset, handling fref and ident reference sites
+/// Resolve the symbol at the given offset, handling fref, ident, wiki link, heading, and block ID
 fn resolve_symbol(
   db: &TypedownDatabase,
   project: Project,
   file: File,
   offset: usize,
 ) -> Option<Symbol> {
+  // Wiki link: [[Note]], [[Note#Heading]], [[Note#^blockid]], [[#Heading]]
+  if let Some(symbol) = resolve_wiki_link_symbol(db, project, file, offset) {
+    return Some(symbol);
+  }
+
+  // Cursor on a heading or block ID definition
+  if let Some(symbol) = find_heading_symbol_at_offset(db, project, file, offset) {
+    return Some(symbol);
+  }
+  if let Some(symbol) = find_block_id_symbol_at_offset(db, project, file, offset) {
+    return Some(symbol);
+  }
+
   let rename_symbol = find_symbol_at_cursor(db, project, file, offset)?;
   match &rename_symbol {
     CursorSymbol::MdLinkUrl { target_file, .. } => file_symbol(db, project, *target_file).value(db),
@@ -115,6 +132,20 @@ fn resolve_symbol(
       referee(db, ProjectRedNode::new(project, file, syntax)).value(db)
     }
   }
+}
+
+/// Resolve the wiki link symbol at a cursor offset (note file symbol, heading, or block ID)
+fn resolve_wiki_link_symbol(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  offset: usize,
+) -> Option<Symbol> {
+  let root = parse_file(db, project, file).ast(db).node.clone();
+  let node = node_at_offset(root, offset.saturating_sub(1))?;
+  let wiki_link_node = find_ancestor(&node, SyntaxKind::MdWikiLink)?;
+  MdWikiLink::cast(wiki_link_node.clone())?;
+  referee(db, ProjectRedNode::new(project, file, wiki_link_node)).value(db)
 }
 
 /// Build the declaration Location for a symbol, pointing to the top of its backing file

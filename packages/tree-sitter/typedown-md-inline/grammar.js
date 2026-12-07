@@ -62,6 +62,8 @@ export default grammar({
         $.inline_link,
         $.reference_link,
         $.image,
+        $.wiki_link,
+        $.block_id,
         $.footnote_reference,
         $.citation,
         $.interpolation,
@@ -200,6 +202,25 @@ export default grammar({
 
     citation_key: () =>
       /[a-zA-Z_]\w*/,
+
+    // [[Note]], [[Note|Display]], [[Note#Heading]], [[Note#^blockid]], [[#Heading]]
+    wiki_link: ($) =>
+      seq(
+        '[[',
+        field('target', $.wiki_link_target),
+        optional(seq('|', field('display', $.wiki_link_display))),
+        ']]',
+      ),
+
+    wiki_link_target: () =>
+      /[^\]|]+/,
+
+    wiki_link_display: () =>
+      /[^\]]+/,
+
+    // ^blockid trailing anchor at end of a block
+    block_id: () =>
+      /\^[a-zA-Z0-9][a-zA-Z0-9-]*/,
 
     interpolation: ($) =>
       seq(

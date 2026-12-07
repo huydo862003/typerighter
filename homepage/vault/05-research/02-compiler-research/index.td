@@ -3,7 +3,7 @@ _label: "Compiler Research"
 _icon: icon.folder
 ---
 
-[[directory-index]]
+[[[directory-index]]]
 
 Research docs covering compiler architecture patterns used by typedown: rust-analyzer architecture, red-green trees, incremental compilation with salsa, and rustc internals.
 

@@ -375,6 +375,26 @@ Read the [syntax guide][syntax] or jump to [frontmatter][].
 - **Collapsed**: `[label][]` uses `label` as both the link text and the reference label.
 - Labels are matched case-insensitively, and relative `.td` paths resolve from the vault root just like inline links.
 
+## Wiki links
+
+Wiki links connect pages using their note name instead of a file path:
+
+```markdown
+[[Note Title]]
+[[Note Title|Display Text]]
+[[Note Title#Heading]]
+[[Note Title#^blockid]]
+[[#Heading]]
+```
+
+- `[[Note]]` links to the page whose file name or `_label` matches `Note`.
+- `[[Note|Display]]` shows `Display` as the link text.
+- `[[Note#Heading]]` links to a specific heading anchor within `Note`.
+- `[[Note#^blockid]]` links to a specific block ID within `Note`.
+- `[[#Heading]]` links to a heading on the current page.
+
+Go-to-definition, rename, and find-references all work on wiki links in the editor.
+
 ## String interpolation
 
 Frontmatter values can be referenced directly in the body text using `${...}` expressions, which are evaluated at build time. This keeps your prose in sync with structured data without manual duplication:
@@ -428,4 +448,4 @@ Hidden content.
 
 ## Custom components
 
-When built-in markdown features are not enough, you can embed Vue components directly inside your content using `:::` containers and `[[shorthand]]` syntax. See [Custom components](05-custom-components) for the full reference on built-in components, grid layouts, registering your own components, and the component contract file.
+When built-in markdown features are not enough, you can embed Vue components directly inside your content using `:::` containers and `[[[shorthand]]]` syntax. See [Custom components](05-custom-components) for the full reference on built-in components, grid layouts, registering your own components, and the component contract file.

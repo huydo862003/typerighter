@@ -9,3 +9,4 @@ mod no_completion;
 mod reference_link;
 mod typ_name;
 mod value;
+mod wiki_link;

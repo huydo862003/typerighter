@@ -1,5 +1,5 @@
-[[directory-index]]
+[[[directory-index]]]
 
 ## Glossary view
 
-[[glossary-index {mode="dense"}]]
+[[[glossary-index {mode="dense"}]]]

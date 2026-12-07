@@ -155,7 +155,7 @@ Here is what Typedown gives you across the language, editor, and build pipeline.
 
 The knowledge graph visualizes every page in your vault and the links between them. Nodes are colored by schema type. Click any node to navigate to that page.
 
-[[knowledge-graph]]
+[[[knowledge-graph]]]
 
 ## How it compares
 

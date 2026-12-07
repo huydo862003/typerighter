@@ -51,7 +51,7 @@ fn export_container_shorthand() {
 :::
 "
     ),
-    "should expand [[toc]] to empty container: {content}",
+    "should expand [[[toc]]] to empty container: {content}",
   );
   assert!(
     content.contains(
@@ -59,7 +59,7 @@ fn export_container_shorthand() {
 :::
 "
     ),
-    "should expand [[grid {{cols=2}}]] to container with props: {content}",
+    "should expand [[[grid {{cols=2}}]]] to container with props: {content}",
   );
   assert!(
     content.contains(
@@ -67,7 +67,7 @@ fn export_container_shorthand() {
 :::
 "
     ),
-    "should expand [[directory-index]] with kebab-case: {content}",
+    "should expand [[[directory-index]]] with kebab-case: {content}",
   );
 }
 

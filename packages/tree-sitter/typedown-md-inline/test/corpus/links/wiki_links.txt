@@ -1,0 +1,69 @@
+================
+Wiki link simple
+================
+[[Note]]
+---
+
+(inline
+  (wiki_link
+    target: (wiki_link_target)))
+
+================
+Wiki link with display text
+================
+[[Note|Display text]]
+---
+
+(inline
+  (wiki_link
+    target: (wiki_link_target)
+    display: (wiki_link_display)))
+
+================
+Wiki link with heading fragment
+================
+[[Note#Heading]]
+---
+
+(inline
+  (wiki_link
+    target: (wiki_link_target)))
+
+================
+Wiki link with block ID fragment
+================
+[[Note#^blockid]]
+---
+
+(inline
+  (wiki_link
+    target: (wiki_link_target)))
+
+================
+Wiki link same-file heading
+================
+[[#Introduction]]
+---
+
+(inline
+  (wiki_link
+    target: (wiki_link_target)))
+
+================
+Wiki link inline in text
+================
+See [[Note]] for details
+---
+
+(inline
+  (wiki_link
+    target: (wiki_link_target)))
+
+================
+Block ID anchor
+================
+Some paragraph ^my-block
+---
+
+(inline
+  (block_id))

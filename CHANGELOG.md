@@ -1,3 +1,16 @@
+## [Unreleased]
+
+### Added
+
+- crates/typedown-lang
+  - Wiki links (`[[Note]]`, `[[Note|Display]]`, `[[Note#Heading]]`, `[[Note#^blockid]]`) with go-to-definition, find-references, and rename support
+  - Document headings and block IDs tracked as symbols; wiki links resolve to them
+
+### Changed
+
+- crates/typedown-lang
+  - **Breaking**: Container shorthand syntax changed from `[[name {props}]]` to `[[[name {props}]]]` (triple brackets) to disambiguate from wiki links
+
 ## [0.72.6] - 2026-12-06
 
 ### Added

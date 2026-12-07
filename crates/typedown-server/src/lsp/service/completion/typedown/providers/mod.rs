@@ -9,6 +9,7 @@ mod interpolation;
 mod member_access;
 mod type_name;
 mod value;
+mod wiki_link;
 
 use lsp_types::{CompletionItem, CompletionItemKind};
 use typedown_lang::db::derived::name_resolver::members::members;
@@ -40,6 +41,7 @@ pub(super) fn complete(
     CursorPosition::FieldKey => field_key::complete(ctx),
     CursorPosition::ReferenceLinkLabel => complete_reference_link_label(ctx),
     CursorPosition::ReferenceLinkDefinitionUrl => Some(imports::complete(ctx)),
+    CursorPosition::WikiLinkTarget => wiki_link::complete_target(ctx),
   }
 }
 

@@ -5,15 +5,7 @@ document with schema validation, file references, and computed fields.
 
 See the [Navigation Guide](navigation) for keyboard shortcuts and tips.
 
-[[knowledge-graph]]
-
-## Reference-Style Links
-
-See [Reference-Style Links][ref-links] for an example of full and collapsed reference links.
-
-[ref-links]: reference-links.td
-
-[[directory-index]]
+[[[directory-index]]]
 
 ## People
 
@@ -63,9 +55,22 @@ See [Reference-Style Links][ref-links] for an example of full and collapsed refe
 
 ### node.js vs Deno
 
+## Wiki Links
+
+Wiki links connect pages by name instead of path:
+
+- [[alice]] is a backend developer
+- [[bob]] works on the frontend
+- [[website-redesign]] is the main project
+- [[design-mockups]] is a high-priority task
+
+You can also link to specific headings: [[alice#Skills]] or use display text: [[carol|Carol Park]].
+
+A link to a non-existent page like [[missing-page]] renders as broken.
+
 ## Knowledge Graph
 
-[[knowledge-graph]]
+[[[knowledge-graph]]]
 
 ## Reference-Style Links
 

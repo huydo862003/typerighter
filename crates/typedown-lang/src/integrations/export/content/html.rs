@@ -18,9 +18,10 @@ use crate::db::types::{
 };
 use crate::integrations::export::utils::is_string_quoted;
 use crate::syntax::ast::{
-  AstNode, CodeBlock, InlineCode, InlineMath, InterpFragment, MathBlock, MdBody, MdBold,
+  AstNode, CodeBlock, InlineCode, InlineMath, InterpFragment, MathBlock, MdBlockId, MdBody, MdBold,
   MdBoldItalic, MdContainerBlock, MdHeading, MdInlineElement, MdItalic, MdLink,
-  MdLinkReferenceDefinition, MdMedia, MdStrikethrough, MdTable, MdTableCell,
+  MdLinkReferenceDefinition, MdMedia, MdStrikethrough, MdTable, MdTableCell, MdWikiLink,
+  WikiLinkFragment,
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -29,7 +30,7 @@ use crate::db::utils::{is_external_url, kebab_to_pascal};
 use crate::integrations::bindings::file_ref::resolve_fref_target;
 use crate::integrations::export::types::ExportedComponentResource;
 use crate::integrations::export::utils::{
-  extract_plain_text, html_escape, is_callout, resolve_vault_url, slugify, strip_quotes,
+  extract_plain_text, html_escape, is_callout, resolve_vault_url, slugify, strip_quotes, unslugify,
 };
 use crate::syntax::ast::MdContainerShorthand;
 
@@ -798,6 +799,8 @@ impl<'a> HtmlEmitter<'a> {
       SyntaxKind::MdLink => self.emit_link(node),
       SyntaxKind::MdReferenceLink => self.emit_reference_link(node),
       SyntaxKind::MdMedia => self.emit_media(node),
+      SyntaxKind::MdWikiLink => self.emit_wiki_link(node),
+      SyntaxKind::MdBlockId => self.emit_block_id(node),
       SyntaxKind::MdLinkReferenceDefinition => {}
       SyntaxKind::MdText => self.write_escaped(&node.text()),
       SyntaxKind::MdHtmlEntity => self.write(&node.text()),
@@ -886,6 +889,99 @@ impl<'a> HtmlEmitter<'a> {
       }
     }
     self.write("</a>");
+  }
+
+  fn emit_wiki_link(&mut self, node: &RedNode) {
+    let Some(wiki_link) = MdWikiLink::cast(node.clone()) else {
+      return;
+    };
+    let resource_name = wiki_link.resource_name();
+    let fragment = wiki_link.parsed_fragment();
+
+    let display = html_escape(
+      &wiki_link.display_text().unwrap_or_else(|| match &fragment {
+        Some(WikiLinkFragment::Heading(heading)) => heading.clone(),
+        _ => unslugify(&resource_name),
+      }),
+    );
+
+    let project_node = ProjectRedNode::new(self.project, self.file, node.clone());
+    let target_file = referee(self.db, project_node)
+      .value(self.db)
+      .and_then(|symbol| match symbol.kind(self.db) {
+        SymbolKind::UserDefinedResource(_, file)
+        | SymbolKind::UserDefinedSchema(_, file)
+        | SymbolKind::Asset(_, _, file)
+        | SymbolKind::DocumentHeading(_, file, ..)
+        | SymbolKind::DocumentBlockId(_, file, ..) => Some(file),
+        _ => None,
+      });
+
+    let fragment_part = match &fragment {
+      Some(WikiLinkFragment::BlockId(block_id)) => format!("#{}", html_escape(block_id)),
+      Some(WikiLinkFragment::Heading(heading)) => format!("#{}", html_escape(&slugify(heading))),
+      None => String::new(),
+    };
+
+    let target_file_url = target_file.and_then(|f| self.resolve_file_url(f));
+
+    match target_file_url {
+      Some(url) => {
+        self.write(&format!(
+          "<a href=\"{}{}\" class=\"td-wiki-link\">{display}</a>",
+          html_escape(&url),
+          fragment_part
+        ));
+      }
+      None if resource_name.is_empty() => {
+        // Same-file fragment link: [[#Heading]] or [[#^blockid]]
+        self.write(&format!(
+          "<a href=\"{}\" class=\"td-wiki-link\">{display}</a>",
+          fragment_part
+        ));
+      }
+      None => {
+        // Unresolved wiki link
+        self.write(&format!(
+          "<a class=\"td-wiki-link td-wiki-link-broken\" data-target=\"{}\">{display}</a>",
+          html_escape(&resource_name)
+        ));
+      }
+    }
+  }
+
+  fn emit_block_id(&mut self, node: &RedNode) {
+    let Some(block_id) = MdBlockId::cast(node.clone()) else {
+      return;
+    };
+    let id = block_id.id();
+    self.write(&format!(
+      "<span id=\"{}\" class=\"td-block-id\"></span>",
+      html_escape(&id)
+    ));
+  }
+
+  fn resolve_file_url(&self, target_file: File) -> Option<String> {
+    let config = get_vault_config::get_vault_config(self.db, self.project);
+    let root_dir = config.root_dir(self.db);
+    let target_handle = target_file.handle(self.db);
+    let path = target_handle.path()?;
+    let relative = path.strip_prefix(&*root_dir).ok()?;
+    let url_path = relative
+      .with_extension("")
+      .to_string_lossy()
+      .replace('\\', "/");
+    let current_handle = self.file.handle(self.db);
+    let file_dir = current_handle
+      .path()
+      .and_then(|path| path.parent())
+      .and_then(|parent| parent.strip_prefix(&*root_dir).ok())
+      .unwrap_or(std::path::Path::new(""));
+    Some(resolve_vault_url(
+      &url_path,
+      &config.base_path(self.db),
+      file_dir,
+    ))
   }
 
   fn emit_media(&mut self, node: &RedNode) {

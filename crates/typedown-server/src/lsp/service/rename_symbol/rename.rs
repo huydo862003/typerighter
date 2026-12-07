@@ -13,7 +13,8 @@ use crate::core::analysis::Analysis;
 use crate::core::utils::position::lsp_position_to_byte_offset;
 use crate::core::utils::uri::uri_to_path;
 use crate::lsp::service::rename_symbol::utils::{
-  build_workspace_edit, collect_reference_edits, rename_reference_link_label,
+  block_id_at_offset, build_workspace_edit, collect_reference_edits, collect_wiki_fragment_edits,
+  heading_at_offset, rename_reference_link_label,
 };
 use crate::lsp::service::utils::symbol::{CursorSymbol, find_symbol_at_cursor, symbol_file_path};
 
@@ -38,6 +39,17 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
     new_name,
   ) {
     return Some(edit);
+  }
+
+  // Rename a heading: update the heading text and all wiki link fragments
+  if let Some((symbol, heading_range)) = heading_at_offset(db, project, file, &rope, offset) {
+    return rename_heading_or_block_id(analysis, &path, heading_range, symbol, new_name, new_name);
+  }
+
+  // Rename a block ID: update the `^id` definition and all wiki link fragments
+  if let Some((symbol, id_range)) = block_id_at_offset(db, project, file, &rope, offset) {
+    let fragment_text = format!("^{}", new_name);
+    return rename_heading_or_block_id(analysis, &path, id_range, symbol, new_name, &fragment_text);
   }
 
   // Find the renameable symbol at the cursor (fref or ident)
@@ -82,6 +94,42 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
   let edits = collect_reference_edits(analysis, &references, &new_stem, &new_path, &root_dir);
 
   build_workspace_edit(analysis, edits, vec![(old_path, new_path)])
+}
+
+/// Build a WorkspaceEdit that renames a heading or block ID in its definition file and
+/// updates the fragment text in all wiki links that reference the symbol.
+///
+/// `def_range` is the LSP range of the definition text to replace.
+/// `def_new_text` is what to put in the definition (the new name without `^`).
+/// `fragment_new_text` is what goes into wiki link fragment slots (e.g. "^new-id" for block IDs).
+fn rename_heading_or_block_id(
+  analysis: &Analysis,
+  def_path: &Path,
+  def_range: lsp_types::Range,
+  symbol: typedown_lang::db::types::Symbol,
+  def_new_text: &str,
+  fragment_new_text: &str,
+) -> Option<WorkspaceEdit> {
+  let db = &analysis.db;
+  let project = analysis.project;
+
+  // Edit for the definition itself
+  let definition_edit = lsp_types::TextEdit {
+    range: def_range,
+    new_text: def_new_text.to_string(),
+  };
+
+  // Edits for all wiki link fragment references
+  let all_references = references(db, project, symbol);
+  let mut edits_by_path = collect_wiki_fragment_edits(analysis, &all_references, fragment_new_text);
+
+  // Merge definition edit into the edits map
+  edits_by_path
+    .entry(def_path.to_path_buf())
+    .or_default()
+    .push(definition_edit);
+
+  build_workspace_edit(analysis, edits_by_path, vec![])
 }
 
 fn compute_fref_target(new_name: &str, root_dir: &Path) -> (PathBuf, String) {
@@ -726,6 +774,347 @@ friend: fref("./alice.td")
     assert!(
       snapshot.contains("RENAME"),
       "should rename file:\n{}",
+      snapshot
+    );
+  }
+
+  // Renaming a heading updates the heading text in the definition file
+  #[test]
+  fn rename_heading_updates_definition() {
+    let target_content = r#"---
+_type: Person
+name: Alice
+---
+
+## My |Heading
+
+Some text.
+"#;
+    let (raw, offset) = cursor(target_content);
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let target_path = root.join("target.td");
+    let uri = path_to_uri(&target_path, "file");
+
+    let db = TypedownDatabase {
+      storage: QueryStorage::default(),
+    };
+    let files = HashMap::from([
+      (
+        root.join("typedown.yaml"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("typedown.yaml"),
+            VAULT_CONFIG.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        root.join("_types/Person.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("_types/Person.td"),
+            SCHEMA_PERSON.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        target_path.clone(),
+        File::new(
+          &db,
+          FileHandle::Content(target_path, raw.clone(), FileMetadata::default()),
+        ),
+      ),
+    ]);
+    let project = Project::new(&db, root, files, None);
+    let analysis = Analysis::new(
+      db,
+      project,
+      Arc::new(HashMap::new()),
+      Arc::new(HashMap::new()),
+      Arc::new((Mutex::new(1), Condvar::new())),
+    );
+
+    let edit = rename(&analysis, make_params(uri, &raw, offset, "New Heading"))
+      .expect("should produce edits");
+    let snapshot = get_snapshot(&edit);
+    assert!(
+      snapshot.contains(r#""New Heading""#),
+      "should rename heading text:\n{}",
+      snapshot
+    );
+  }
+
+  // Renaming a heading also updates all wiki link fragments referencing that heading
+  #[test]
+  fn rename_heading_updates_wiki_link_fragments() {
+    let source_content = r#"---
+_type: Person
+name: Alice
+---
+
+See [[target#My Heading]] for details.
+"#;
+    // Rename the heading in target.td
+    let target_path = PathBuf::from(if cfg!(windows) {
+      "C:\\vault\\target.td"
+    } else {
+      "/vault/target.td"
+    });
+    let target_uri = path_to_uri(&target_path, "file");
+    let target_content = r#"---
+_type: Person
+name: Alice
+---
+
+## My |Heading
+
+Some paragraph. ^my-block
+
+"#;
+    let (raw, offset) = cursor(target_content);
+
+    // Build analysis with this content for target
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let db = TypedownDatabase {
+      storage: QueryStorage::default(),
+    };
+    let files = HashMap::from([
+      (
+        root.join("typedown.yaml"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("typedown.yaml"),
+            VAULT_CONFIG.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        root.join("_types/Person.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("_types/Person.td"),
+            SCHEMA_PERSON.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        target_path.clone(),
+        File::new(
+          &db,
+          FileHandle::Content(target_path, raw.clone(), FileMetadata::default()),
+        ),
+      ),
+      (
+        root.join("source.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("source.td"),
+            source_content.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+    ]);
+    let project = Project::new(&db, root, files, None);
+    let analysis = Analysis::new(
+      db,
+      project,
+      Arc::new(HashMap::new()),
+      Arc::new(HashMap::new()),
+      Arc::new((Mutex::new(1), Condvar::new())),
+    );
+
+    let edit = rename(
+      &analysis,
+      make_params(target_uri, &raw, offset, "New Heading"),
+    )
+    .expect("should produce edits");
+    let snapshot = get_snapshot(&edit);
+    assert!(
+      snapshot.contains(r#""New Heading""#),
+      "should contain new heading text in edits:\n{}",
+      snapshot
+    );
+    assert_eq!(
+      snapshot.matches(r#""New Heading""#).count(),
+      2,
+      "should update both definition and wiki link fragment:\n{}",
+      snapshot
+    );
+  }
+
+  // Renaming a block ID updates the `^id` definition
+  #[test]
+  fn rename_block_id_updates_definition() {
+    let target_content = r#"---
+_type: Person
+name: Alice
+---
+
+Some paragraph. ^my-|block
+
+"#;
+    let (raw, offset) = cursor(target_content);
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let target_path = root.join("target.td");
+    let uri = path_to_uri(&target_path, "file");
+
+    let db = TypedownDatabase {
+      storage: QueryStorage::default(),
+    };
+    let files = HashMap::from([
+      (
+        root.join("typedown.yaml"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("typedown.yaml"),
+            VAULT_CONFIG.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        root.join("_types/Person.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("_types/Person.td"),
+            SCHEMA_PERSON.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        target_path.clone(),
+        File::new(
+          &db,
+          FileHandle::Content(target_path, raw.clone(), FileMetadata::default()),
+        ),
+      ),
+    ]);
+    let project = Project::new(&db, root, files, None);
+    let analysis = Analysis::new(
+      db,
+      project,
+      Arc::new(HashMap::new()),
+      Arc::new(HashMap::new()),
+      Arc::new((Mutex::new(1), Condvar::new())),
+    );
+
+    let edit =
+      rename(&analysis, make_params(uri, &raw, offset, "new-block")).expect("should produce edits");
+    let snapshot = get_snapshot(&edit);
+    assert!(
+      snapshot.contains(r#""new-block""#),
+      "should rename block ID:\n{}",
+      snapshot
+    );
+  }
+
+  // Renaming a block ID also updates wiki link fragments referencing it
+  #[test]
+  fn rename_block_id_updates_wiki_link_fragments() {
+    let source_content = r#"---
+_type: Person
+name: Alice
+---
+
+See [[target#^my-block]] for details.
+"#;
+
+    let target_content = r#"---
+_type: Person
+name: Alice
+---
+
+## My Heading
+
+Some paragraph. ^my-|block
+
+"#;
+    let (raw, offset) = cursor(target_content);
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let target_path = root.join("target.td");
+    let target_uri = path_to_uri(&target_path, "file");
+
+    let db = TypedownDatabase {
+      storage: QueryStorage::default(),
+    };
+    let files = HashMap::from([
+      (
+        root.join("typedown.yaml"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("typedown.yaml"),
+            VAULT_CONFIG.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        root.join("_types/Person.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("_types/Person.td"),
+            SCHEMA_PERSON.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        target_path.clone(),
+        File::new(
+          &db,
+          FileHandle::Content(target_path, raw.clone(), FileMetadata::default()),
+        ),
+      ),
+      (
+        root.join("source.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("source.td"),
+            source_content.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+    ]);
+    let project = Project::new(&db, root, files, None);
+    let analysis = Analysis::new(
+      db,
+      project,
+      Arc::new(HashMap::new()),
+      Arc::new(HashMap::new()),
+      Arc::new((Mutex::new(1), Condvar::new())),
+    );
+
+    let edit = rename(
+      &analysis,
+      make_params(target_uri, &raw, offset, "new-block"),
+    )
+    .expect("should produce edits");
+    let snapshot = get_snapshot(&edit);
+    assert!(
+      snapshot.contains(r#""new-block""#),
+      "should rename block ID definition:\n{}",
+      snapshot
+    );
+    assert!(
+      snapshot.contains(r#""^new-block""#),
+      "should update wiki link fragment with ^ prefix:\n{}",
       snapshot
     );
   }

@@ -207,16 +207,34 @@
       }
     },
     "md-container-shorthand": {
-      // Self-closing container shorthand: `[[identifier {props}]]`
-      "match": "(\\[\\[)([a-zA-Z_][\\w-]*)(\\s*(\\{[^}]*\\}))?(\\]\\])",
+      // Self-closing container shorthand: `[[[identifier]]]` or `[[[identifier {props}]]]`
+      "match": "(\\[\\[\\[)([a-zA-Z_][\\w-]*)(\\s*\\{[^}]*\\})?(\\]\\]\\])",
       "captures": {
         "1": { "name": "keyword.control.container.begin.typedown" },
         "2": { "name": "entity.name.tag.typedown" },
-        "4": {
+        "3": {
           "name": "meta.attribute.container.typedown",
           "patterns": [{ "include": "#md-container-props" }]
         },
-        "5": { "name": "keyword.control.container.end.typedown" }
+        "4": { "name": "keyword.control.container.end.typedown" }
+      }
+    },
+    "md-wiki-link": {
+      // Wiki links: [[Note]], [[Note|Display]], [[Note#Heading]], [[#^blockid]]
+      "match": "(\\[\\[)([^\\]|{\\n]+?)(\\|([^\\]\\n]+))?(\\]\\])",
+      "captures": {
+        "1": { "name": "punctuation.definition.link.begin.typedown" },
+        "2": { "name": "markup.underline.link.typedown" },
+        "3": { "name": "string.other.link.title.typedown" },
+        "4": { "name": "string.other.link.title.typedown" },
+        "5": { "name": "punctuation.definition.link.end.typedown" }
+      }
+    },
+    "md-block-id": {
+      // Block ID anchor: ^blockid at end of a line
+      "match": "(\\^[a-zA-Z0-9][a-zA-Z0-9-]*)$",
+      "captures": {
+        "1": { "name": "entity.name.label.typedown" }
       }
     },
     "md-toggle-list": {
@@ -301,9 +319,11 @@
         { "include": "#md-strikethrough" },
         { "include": "#md-emphasis" },
         { "include": "#md-image" },
+        { "include": "#md-wiki-link" },
         { "include": "#md-link" },
         { "include": "#md-reference-link" },
         { "include": "#md-link-reference-definition" },
+        { "include": "#md-block-id" },
         { "include": "#interpolation" },
         { "include": "#md-escape" }
       ]

@@ -1,6 +1,7 @@
 //! Cursor classification: the single place that decides where the cursor is
 //!
-//! `classify` returns exactly one `CursorPosition`; precedence is the order of the checks in it
+//! `classify` returns exactly one `CursorPosition`
+//! Precedence is the order of the checks in it
 
 use typedown_lang::syntax::ast::{AstNode, BinaryExpr, YamlOpKind};
 use typedown_lang::syntax::red::RedNode;
@@ -36,6 +37,8 @@ pub(super) enum CursorPosition {
   ReferenceLinkLabel,
   /// Inside `[label]: <cursor>`
   ReferenceLinkDefinitionUrl,
+  /// Inside the target part of `[[<cursor>]]` or `[[<cursor>|display]]`
+  WikiLinkTarget,
 }
 
 /// `None` means there is nothing to complete here
@@ -57,6 +60,10 @@ pub(super) fn classify(ctx: &CursorContext) -> Option<CursorPosition> {
     SyntaxKind::InlineCode | SyntaxKind::InlineMath | SyntaxKind::MathBlock
   ) {
     return None;
+  }
+
+  if find_ancestor(node, SyntaxKind::MdWikiLink).is_some() {
+    return Some(CursorPosition::WikiLinkTarget);
   }
 
   if let Some(position) = container_label(node)

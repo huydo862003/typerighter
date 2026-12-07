@@ -9,15 +9,18 @@ use typedown_lang::db::derived::check_schemas::check_schemas;
 use typedown_lang::db::derived::evaluate::evaluate_config::evaluate_config;
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
+use typedown_lang::db::derived::file_document_symbols::file_block_ids;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::derived::typechecker::typecheck::typecheck;
 use typedown_lang::db::types::{File, Project, ProjectRedNode};
-use typedown_lang::db::utils::is_content_file;
+use typedown_lang::db::utils::{find_file_by_resource_name, is_content_file};
 use typedown_lang::integrations::lint::lint_markdown;
-use typedown_lang::syntax::ast::{AstNode, SourceFile};
-use typedown_lang::syntax::diagnostic::{TdDiagnostic, TdDiagnosticKind};
+use typedown_lang::syntax::ast::{AstNode, MdWikiLink, SourceFile};
+use typedown_lang::syntax::diagnostic::{Severity, TdDiagnostic, TdDiagnosticKind};
+use typedown_lang::syntax::red::RedNode;
+use typedown_lang::syntax::syntax_kind::SyntaxKind;
 
 use crate::core::analysis::Analysis;
 use crate::core::utils::position::byte_offset_to_lsp_position;
@@ -182,6 +185,13 @@ fn get_diagnostics_for_file(
     for diagnostic in lint_markdown(&body) {
       lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
     }
+    for diagnostic in lint_broken_wiki_links(db, project, body.syntax()) {
+      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+    }
+  }
+
+  for diagnostic in lint_duplicate_block_ids(db, project, file) {
+    lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
   }
 
   let scheme = analysis
@@ -197,6 +207,74 @@ fn get_diagnostics_for_file(
   };
 
   Notification::new(PublishDiagnostics::METHOD.to_string(), params)
+}
+
+/// Warn for `[[NoteName]]` links that don't resolve to any vault file
+fn lint_broken_wiki_links(
+  db: &TypedownDatabase,
+  project: Project,
+  node: &RedNode,
+) -> Vec<TdDiagnostic> {
+  let mut diagnostics = Vec::new();
+  lint_wiki_links_in_node(db, project, node, &mut diagnostics);
+  diagnostics
+}
+
+fn lint_wiki_links_in_node(
+  db: &TypedownDatabase,
+  project: Project,
+  node: &RedNode,
+  diagnostics: &mut Vec<TdDiagnostic>,
+) {
+  for child in node.children() {
+    if child.kind() == SyntaxKind::MdWikiLink {
+      if let Some(wiki_link) = MdWikiLink::cast(child.clone()) {
+        let resource_name = wiki_link.resource_name();
+        if !resource_name.is_empty()
+          && find_file_by_resource_name(db, project, &resource_name).is_none()
+        {
+          let (start, end) = child.trimmed_range();
+          diagnostics.push(TdDiagnostic {
+            kind: TdDiagnosticKind::BrokenWikiLink { resource_name },
+            severity: Severity::Warning,
+            start_offset: start,
+            end_offset: end,
+          });
+        }
+      }
+    } else {
+      lint_wiki_links_in_node(db, project, &child, diagnostics);
+    }
+  }
+}
+
+/// Warn for duplicate block IDs (same `^id` appearing more than once in a file)
+fn lint_duplicate_block_ids(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+) -> Vec<TdDiagnostic> {
+  use std::collections::BTreeMap;
+  let symbols = file_block_ids(db, project, file).symbols(db);
+  let mut seen: BTreeMap<String, bool> = BTreeMap::new();
+  let mut diagnostics = Vec::new();
+  for symbol in symbols {
+    use typedown_lang::db::types::SymbolKind;
+    if let SymbolKind::DocumentBlockId(_, _, ref project_node, ref block_id) = symbol.kind(db)
+      && seen.insert(block_id.clone(), true).is_some()
+    {
+      let (start, end) = project_node.node.trimmed_range();
+      diagnostics.push(TdDiagnostic {
+        kind: TdDiagnosticKind::DuplicateBlockId {
+          block_id: block_id.clone(),
+        },
+        severity: Severity::Warning,
+        start_offset: start,
+        end_offset: end,
+      });
+    }
+  }
+  diagnostics
 }
 
 fn lint_diag_to_lsp(lint: &TdDiagnostic, rope: &Rope) -> Diagnostic {

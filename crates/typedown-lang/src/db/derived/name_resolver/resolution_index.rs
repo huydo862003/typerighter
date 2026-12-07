@@ -18,8 +18,8 @@ use crate::db::types::{File, Project, ProjectRedNode, Symbol, SymbolKind};
 use crate::db::utils::{is_content_file, is_external_url, resolve_md_link_path};
 use crate::syntax::ast::{
   AstNode, BinaryExpr, CallExpr, ClosureExpr, Expr, IdentLit, IndexExpr, MdBlockElement, MdBody,
-  MdInlineElement, MdLink, MdMedia, MdNode, PostfixExpr, PrefixExpr, SourceFile, StringLit,
-  YamlFrontmatter, YamlMapping,
+  MdInlineElement, MdLink, MdMedia, MdNode, MdWikiLink, PostfixExpr, PrefixExpr, SourceFile,
+  StringLit, YamlFrontmatter, YamlMapping,
 };
 use crate::syntax::red::RedNode;
 use typedown_types::either::Either;
@@ -34,6 +34,8 @@ pub enum ReferenceKind {
   Fref = 1,
   /// A markdown link/media URL that resolves to the symbol (e.g. `[text](path.td)`)
   MdLink = 2,
+  /// A wiki link that resolves to the symbol (e.g. `[[Note#Heading]]`)
+  WikiLink = 3,
 }
 
 impl Encodable for ReferenceKind {
@@ -344,7 +346,11 @@ fn collect_references_in_md_inline(
     MdInlineElement::MdMedia(media) => {
       collect_references_in_md_link_url(db, project, file, media.syntax(), map);
     }
-    MdInlineElement::MdText(_)
+    MdInlineElement::MdWikiLink(wiki_link) => {
+      collect_references_in_md_wiki_link(db, &wiki_link, project, file, map);
+    }
+    MdInlineElement::MdBlockId(_)
+    | MdInlineElement::MdText(_)
     | MdInlineElement::MdHtmlEntity(_)
     | MdInlineElement::InlineCode(_)
     | MdInlineElement::InlineMath(_)
@@ -406,6 +412,27 @@ fn collect_references_in_md_link_url(
     .push(Reference {
       node: project_node,
       kind: ReferenceKind::MdLink,
+    });
+}
+
+/// Collect references for a wiki link: delegates to referee for target resolution
+fn collect_references_in_md_wiki_link(
+  db: &TypedownDatabase,
+  wiki_link: &MdWikiLink,
+  project: Project,
+  file: File,
+  map: &mut BTreeMap<String, Vec<Reference>>,
+) {
+  let project_node = ProjectRedNode::new(project, file, wiki_link.syntax().clone());
+  let Some(target_symbol) = referee(db, project_node.clone()).value(db) else {
+    return;
+  };
+  map
+    .entry(target_symbol.definition_id(db).to_string())
+    .or_default()
+    .push(Reference {
+      node: project_node,
+      kind: ReferenceKind::WikiLink,
     });
 }
 

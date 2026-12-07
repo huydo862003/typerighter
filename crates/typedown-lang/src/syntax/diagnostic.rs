@@ -225,6 +225,10 @@ pub enum TdDiagnosticKind {
   ConsecutiveBlankLines,
   #[message("missing blank line after frontmatter")]
   BlankLineAfterFrontmatter,
+  #[message("wiki link '[[{resource_name}]]' does not resolve to any file in the vault")]
+  BrokenWikiLink { resource_name: String },
+  #[message("duplicate block ID '^{block_id}' in this file")]
+  DuplicateBlockId { block_id: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Encodable, Decodable, StableHash, StableCompare)]

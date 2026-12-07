@@ -2,10 +2,9 @@ use expect_test::expect;
 
 use super::super::helpers::*;
 
-// Container shorthand in a schemaless file (no frontmatter)
 #[test]
 fn parse_typedown_container_shorthand_no_frontmatter() {
-  let input = r"[[toc]]
+  let input = r"[[[toc]]]
 ";
   let (ast, diagnostics) = parse(input);
   let tree = render_tree(&ast);
@@ -16,7 +15,9 @@ fn parse_typedown_container_shorthand_no_frontmatter() {
           (MdContainerShorthand
             "["
             "["
+            "["
             "toc"
+            "]"
             "]"
             "]")
           "\n"))"#]]
@@ -27,20 +28,36 @@ fn parse_typedown_container_shorthand_no_frontmatter() {
   );
 }
 
+// [[name]] is now always a wiki link
+#[test]
+fn parse_wiki_link_double_bracket_is_not_shorthand() {
+  let input = "[[toc]]\n";
+  let (ast, _diagnostics) = parse(input);
+  let tree = render_tree(&ast);
+  assert!(
+    tree.contains("MdWikiLink"),
+    "[[toc]] double brackets should parse as MdWikiLink: {tree}"
+  );
+  assert!(
+    !tree.contains("MdContainerShorthand"),
+    "[[toc]] double brackets should not be MdContainerShorthand: {tree}"
+  );
+}
+
 #[test]
 fn parse_empty_shorthand() {
-  let input = "[[]]\n";
+  let input = "[[[{}]]]\n";
   let (ast, _diagnostics) = parse(input);
   let tree = render_tree(&ast);
   assert!(
     tree.contains("MdContainerShorthand"),
-    "empty [[]] should still parse as MdContainerShorthand: {tree}"
+    "[[[{{}}]]] should still parse as MdContainerShorthand: {tree}"
   );
 }
 
 #[test]
 fn parse_partial_shorthand() {
-  let input = "[[vid]]\n";
+  let input = "[[[vid]]]\n";
   let (ast, diagnostics) = parse(input);
   let tree = render_tree(&ast);
   assert!(tree.contains("MdContainerShorthand"), "{tree}");

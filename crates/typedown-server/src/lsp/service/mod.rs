@@ -2,6 +2,7 @@ pub mod code_action;
 pub mod commands;
 pub mod completion;
 pub mod definition;
+pub mod document_symbol;
 pub mod formatting;
 pub mod hover;
 pub mod inlay_hint;
@@ -13,9 +14,9 @@ pub mod utils;
 
 use lsp_server::{ErrorCode, Request, Response};
 use lsp_types::request::{
-  CodeActionRequest, Completion, Formatting, GotoDefinition, HoverRequest, InlayHintRequest,
-  PrepareRenameRequest, References, Rename, Request as _, SemanticTokensFullRequest,
-  WillRenameFiles,
+  CodeActionRequest, Completion, DocumentSymbolRequest, Formatting, GotoDefinition, HoverRequest,
+  InlayHintRequest, PrepareRenameRequest, References, Rename, Request as _,
+  SemanticTokensFullRequest, WillRenameFiles,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -51,6 +52,9 @@ pub fn dispatch(analysis: &Analysis, request: Request) -> Response {
     }),
     InlayHintRequest::METHOD => try_handle(&request, |params| {
       inlay_hint::resolve_inlay_hints(analysis, params)
+    }),
+    DocumentSymbolRequest::METHOD => try_handle(&request, |params| {
+      document_symbol::resolve_document_symbols(analysis, params)
     }),
     WillRenameFiles::METHOD => try_handle(&request, |params| {
       rename_symbol::will_rename_files(analysis, params)

@@ -913,27 +913,32 @@ bool tree_sitter_typedown_md_external_scanner_scan(void *payload,
     }
   }
 
-  // [[
+  // [[[ (container shorthand open)
   if (lexer->lookahead == '[' && valid_symbols[CONTAINER_SHORTHAND_OPEN]) {
-    lexer->mark_end(lexer);
     lexer->advance(lexer, false);
     if (lexer->lookahead == '[') {
       lexer->advance(lexer, false);
-      lexer->mark_end(lexer);
-      lexer->result_symbol = CONTAINER_SHORTHAND_OPEN;
-      return true;
+      if (lexer->lookahead == '[') {
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+        lexer->result_symbol = CONTAINER_SHORTHAND_OPEN;
+        return true;
+      }
     }
   }
 
-  // ]]
+  // ]]]
   if (lexer->lookahead == ']' && valid_symbols[CONTAINER_SHORTHAND_CLOSE]) {
     lexer->mark_end(lexer);
     lexer->advance(lexer, false);
     if (lexer->lookahead == ']') {
       lexer->advance(lexer, false);
-      lexer->mark_end(lexer);
-      lexer->result_symbol = CONTAINER_SHORTHAND_CLOSE;
-      return true;
+      if (lexer->lookahead == ']') {
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+        lexer->result_symbol = CONTAINER_SHORTHAND_CLOSE;
+        return true;
+      }
     }
   }
 

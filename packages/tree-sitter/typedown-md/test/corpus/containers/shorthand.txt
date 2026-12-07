@@ -2,7 +2,7 @@
 Container shorthand simple
 ================
 
-[[toc]]
+[[[toc]]]
 
 ---
 
@@ -17,7 +17,7 @@ Container shorthand simple
 Container shorthand with props
 ================
 
-[[grid {cols=2}]]
+[[[grid {cols=2}]]]
 
 ---
 
@@ -37,7 +37,7 @@ Container shorthand with props
 Container shorthand with multiple props
 ================
 
-[[card {title="Hello" cols=2 flag}]]
+[[[card {title="Hello" cols=2 flag}]]]
 
 ---
 
@@ -63,7 +63,7 @@ Container shorthand with multiple props
 Kebab-case container shorthand
 ================
 
-[[directory-index]]
+[[[directory-index]]]
 
 ---
 
@@ -78,7 +78,7 @@ Kebab-case container shorthand
 Container shorthand followed by paragraph
 ================
 
-[[toc]]
+[[[toc]]]
 Hello world
 
 ---

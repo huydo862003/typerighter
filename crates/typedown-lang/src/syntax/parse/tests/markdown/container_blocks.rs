@@ -316,7 +316,7 @@ fn parse_container_block_empty() {
 #[test]
 fn parse_container_shorthand_simple() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[[toc]]
+    r#"[[[toc]]]
 "#,
   );
   expect![[r#"
@@ -332,7 +332,9 @@ fn parse_container_shorthand_simple() {
           (MdContainerShorthand
             "["
             "["
+            "["
             "toc"
+            "]"
             "]"
             "]")
           "\n"))"#]]
@@ -406,7 +408,7 @@ fn parse_container_block_kebab_case_no_space() {
 #[test]
 fn parse_container_shorthand_kebab_case() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[[directory-index]]
+    r#"[[[directory-index]]]
 "#,
   );
   expect![[r#"
@@ -422,9 +424,11 @@ fn parse_container_shorthand_kebab_case() {
           (MdContainerShorthand
             "["
             "["
+            "["
             "directory"
             "-"
             "index"
+            "]"
             "]"
             "]")
           "\n"))"#]]
@@ -435,11 +439,11 @@ fn parse_container_shorthand_kebab_case() {
   );
 }
 
-// Spaced form [[ label ]] with whitespace inside brackets
+// Spaced form [[[ label ]]] with whitespace inside brackets
 #[test]
 fn parse_container_shorthand_with_spaces() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[[ toc ]]
+    r#"[[[ toc ]]]
 "#,
   );
   expect![[r#"
@@ -455,9 +459,11 @@ fn parse_container_shorthand_with_spaces() {
           (MdContainerShorthand
             "["
             "["
+            "["
             " "
             "toc"
             " "
+            "]"
             "]"
             "]")
           "\n"))"#]]

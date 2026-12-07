@@ -3,6 +3,6 @@ _label: "Salsa"
 _icon: icon.folder
 ---
 
-[[directory-index]]
+[[[directory-index]]]
 
 - [Overview](01-overview)

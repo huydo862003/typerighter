@@ -105,6 +105,7 @@ pub fn main() -> anyhow::Result<()> {
       ..Default::default()
     }),
     definition_provider: Some(OneOf::Left(true)),
+    document_symbol_provider: Some(OneOf::Left(true)),
     references_provider: Some(OneOf::Left(true)),
     code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
     document_formatting_provider: Some(OneOf::Left(true)),

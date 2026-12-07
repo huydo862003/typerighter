@@ -13,6 +13,7 @@ mod lists;
 mod loose_lists;
 mod reference_links;
 mod tables;
+mod wiki_links;
 
 pub(super) fn parse_body(input: &str) -> String {
   let full_input = format!(

@@ -31,6 +31,17 @@
 (image ")" @punctuation.delimiter)
 (image_alt) @link_text
 
+; Wiki links
+(wiki_link) @link_uri
+(wiki_link "[[" @punctuation.delimiter)
+(wiki_link "]]" @punctuation.delimiter)
+(wiki_link "|" @punctuation.delimiter)
+(wiki_link_target) @link_destination
+(wiki_link_display) @link_text
+
+; Block IDs
+(block_id) @label
+
 ; Footnotes
 (footnote_reference) @link_uri
 (footnote_reference "[" @punctuation.delimiter)

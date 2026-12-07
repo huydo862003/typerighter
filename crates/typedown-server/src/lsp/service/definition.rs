@@ -135,6 +135,11 @@ pub fn resolve_definition(
     return Some(response);
   }
 
+  // Wiki link: [[Note]], [[Note#Heading]], [[Note#^blockid]], [[#Heading]]
+  if let Some(response) = resolve_wiki_link_definition(analysis, db, project, file, &node) {
+    return Some(response);
+  }
+
   // Markdown link or image: resolve the URL to a file path
   if let Some(response) = resolve_markdown_link_definition(analysis, db, project, file, &node) {
     return Some(response);
@@ -325,6 +330,51 @@ fn resolve_component_definition(
     .map(String::as_str)
     .unwrap_or("file");
   let target_uri = path_to_uri(&target_path, scheme);
+
+  Some(GotoDefinitionResponse::Scalar(Location {
+    uri: target_uri,
+    range: Range::default(),
+  }))
+}
+
+// Go to definition for wiki links: [[Note]], [[Note#Heading]], [[Note#^blockid]], [[#Heading]]
+fn resolve_wiki_link_definition(
+  analysis: &Analysis,
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  node: &RedNode,
+) -> Option<GotoDefinitionResponse> {
+  let wiki_link_node = find_ancestor(node, SyntaxKind::MdWikiLink)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, wiki_link_node)).value(db)?;
+
+  let (target_file, definition_node) = match symbol.kind(db) {
+    SymbolKind::UserDefinedResource(_, file)
+    | SymbolKind::UserDefinedSchema(_, file)
+    | SymbolKind::Asset(_, _, file) => (file, None),
+    SymbolKind::DocumentHeading(_, file, ref node, _, _) => (file, Some(node.node.clone())),
+    SymbolKind::DocumentBlockId(_, file, ref node, _) => (file, Some(node.node.clone())),
+    _ => return None,
+  };
+
+  let target_path = target_file.handle(db).path()?.clone();
+  let scheme = analysis
+    .scheme_map
+    .get(&target_path)
+    .map(String::as_str)
+    .unwrap_or("file");
+  let target_uri = path_to_uri(&target_path, scheme);
+
+  if let Some(definition_node) = definition_node {
+    let rope = analysis.file_rope(&target_path)?;
+    let (start_offset, end_offset) = definition_node.trimmed_range();
+    let start = byte_offset_to_lsp_position(&rope, start_offset);
+    let end = byte_offset_to_lsp_position(&rope, end_offset);
+    return Some(GotoDefinitionResponse::Scalar(Location {
+      uri: target_uri,
+      range: Range { start, end },
+    }));
+  }
 
   Some(GotoDefinitionResponse::Scalar(Location {
     uri: target_uri,
@@ -1282,6 +1332,230 @@ properties:
     assert!(
       target.contains("Person.td"),
       "_extends should jump to Person.td, got: {target}"
+    );
+  }
+
+  // Helper: creates a project with extra files in addition to the standard ones
+  fn setup_with_extra_files(
+    extra_files: Vec<(PathBuf, String)>,
+    editing_path: PathBuf,
+    editing_content: String,
+  ) -> (Analysis, Uri) {
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let typ_root = root.join("_types");
+    let uri = path_to_uri(&editing_path, "file");
+
+    let db = TypedownDatabase {
+      storage: QueryStorage::default(),
+    };
+
+    let mut files = HashMap::from([
+      (
+        root.join("typedown.yaml"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            root.join("typedown.yaml"),
+            VAULT_CONFIG.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        typ_root.join("Person.td"),
+        File::new(
+          &db,
+          FileHandle::Content(
+            typ_root.join("Person.td"),
+            SCHEMA_PERSON.to_string(),
+            FileMetadata::default(),
+          ),
+        ),
+      ),
+      (
+        editing_path.clone(),
+        File::new(
+          &db,
+          FileHandle::Content(editing_path, editing_content, FileMetadata::default()),
+        ),
+      ),
+    ]);
+
+    for (path, content) in extra_files {
+      files.insert(
+        path.clone(),
+        File::new(
+          &db,
+          FileHandle::Content(path, content, FileMetadata::default()),
+        ),
+      );
+    }
+
+    let project = Project::new(&db, root, files, None);
+    let analysis = Analysis::new(
+      db,
+      project,
+      Arc::new(HashMap::new()),
+      Arc::new(HashMap::new()),
+      Arc::new((Mutex::new(1), Condvar::new())),
+    );
+
+    (analysis, uri)
+  }
+
+  #[test]
+  fn definition_on_wiki_link_jumps_to_target_file() {
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let source_path = root.join("source.td");
+
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: Alice
+---
+
+See [[ali|ce]] for details.
+"#,
+    );
+
+    let alice_content = r#"---
+_type: Person
+name: Alice
+---
+"#;
+
+    let (analysis, uri) = setup_with_extra_files(
+      vec![(root.join("alice.td"), alice_content.to_string())],
+      source_path,
+      content.clone(),
+    );
+
+    let params = make_params(uri, &content, offset);
+    let response = definition(&analysis, params);
+    let Some(GotoDefinitionResponse::Scalar(location)) = response else {
+      panic!("expected wiki link to resolve to target file");
+    };
+    assert!(
+      location.uri.as_str().contains("alice"),
+      "[[alice]] should jump to alice.td, got: {:?}",
+      location.uri
+    );
+  }
+
+  #[test]
+  fn definition_on_wiki_link_with_heading_fragment_jumps_to_heading() {
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let source_path = root.join("source.td");
+
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: Alice
+---
+
+See [[target#My |Heading]] for details.
+"#,
+    );
+
+    let target_content = r#"---
+_type: Person
+name: Bob
+---
+
+## My Heading
+
+Some text.
+"#;
+
+    let (analysis, uri) = setup_with_extra_files(
+      vec![(root.join("target.td"), target_content.to_string())],
+      source_path,
+      content.clone(),
+    );
+
+    let params = make_params(uri, &content, offset);
+    let response = definition(&analysis, params);
+    let Some(GotoDefinitionResponse::Scalar(location)) = response else {
+      panic!("expected wiki link with heading fragment to resolve");
+    };
+    assert!(
+      location.uri.as_str().contains("target"),
+      "should point to target.td, got: {:?}",
+      location.uri
+    );
+    assert!(
+      location.range.start.line > 0,
+      "should jump to the heading line, not file start"
+    );
+  }
+
+  #[test]
+  fn definition_on_wiki_link_with_block_id_fragment_jumps_to_block_id() {
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let source_path = root.join("source.td");
+
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: Alice
+---
+
+See [[target#^my-|block]] for details.
+"#,
+    );
+
+    let target_content = r#"---
+_type: Person
+name: Bob
+---
+
+Some paragraph. ^my-block
+"#;
+
+    let (analysis, uri) = setup_with_extra_files(
+      vec![(root.join("target.td"), target_content.to_string())],
+      source_path,
+      content.clone(),
+    );
+
+    let params = make_params(uri, &content, offset);
+    let response = definition(&analysis, params);
+    let Some(GotoDefinitionResponse::Scalar(location)) = response else {
+      panic!("expected wiki link with block ID fragment to resolve");
+    };
+    assert!(
+      location.uri.as_str().contains("target"),
+      "should point to target.td, got: {:?}",
+      location.uri
+    );
+    assert!(
+      location.range.start.line > 0,
+      "should jump to the block ID line, not file start"
+    );
+  }
+
+  #[test]
+  fn definition_on_unresolved_wiki_link_returns_none() {
+    let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
+    let source_path = root.join("source.td");
+
+    let (content, offset) = cursor(
+      r#"---
+_type: Person
+name: Alice
+---
+
+See [[does-not-ex|ist]] for details.
+"#,
+    );
+
+    let (analysis, uri) = setup_with_extra_files(vec![], source_path, content.clone());
+
+    let params = make_params(uri, &content, offset);
+    let response = definition(&analysis, params);
+    assert!(
+      response.is_none(),
+      "unresolved wiki link should return None, got: {response:?}"
     );
   }
 }

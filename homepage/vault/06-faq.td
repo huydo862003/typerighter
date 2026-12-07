@@ -14,7 +14,7 @@ Yes. A `.td` file with no `_type` field is treated as an untyped document. You c
 
 Rename `.md` files to `.td` and they work immediately as body-only documents - no frontmatter needed. Standard markdown syntax is supported. When you want to add structured data, insert a YAML frontmatter block between `---` markers at the top of the file.
 
-Typedown extends standard markdown with string interpolation (`${...}`), callout blocks (`:::`), math (`$` and `$$`), and container shorthands (`[[toc]]`). These are additive and do not break existing markdown.
+Typedown extends standard markdown with string interpolation (`${...}`), callout blocks (`:::`), math (`$` and `$$`), wiki links (`[[Note]]`), and container shorthands (`[[[toc]]]`). These are additive and do not break existing markdown.
 
 ## How is this different from Obsidian?
 
@@ -65,12 +65,11 @@ Run `typerighter build` to produce a static site in `dist/`. Deploy it to any st
 
 Typedown supports most of CommonMark and several extensions, but some features from other tools are not available:
 
-- **`[[wiki links]]`**: Use `fref("/path/to/file.td")` in frontmatter and `[text](path)` in the body instead. Typedown uses explicit typed references rather than implicit wiki-style links.
-- **Raw HTML tags**: Inline HTML (`<div>`, `<span>`, etc.) is not rendered. Use callout blocks (`:::`) and container shorthands (`[[component]]`) for custom layout.
+- **Raw HTML tags**: Inline HTML (`<div>`, `<span>`, etc.) is not rendered. Use callout blocks (`:::`) and container shorthands (`[[[component]]]`) for custom layout.
 - **Indentation-based code blocks**: Only fenced code blocks (triple backticks) are supported. Indenting text by 4 spaces does not create a code block.
 - **Footnotes**: Not currently supported.
 - **Embeds / transclusion**: Obsidian's `![[file]]` embed syntax is not supported. Use `fref` to link and traverse data across files instead.
-- **Dataview queries**: Typedown does not have an inline query language yet. Computed collections are on the roadmap.
+
 - **YAML arrays in tags**: Tags must be written as a YAML list (`- "tag"`), not as inline comma-separated values.
 - **Front matter aliases**: Obsidian's `aliases` field has no equivalent. Use `_label` for the display name.
 

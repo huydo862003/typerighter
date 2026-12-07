@@ -11,7 +11,7 @@ use crate::db::utils::prepend_base_path;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::db::derived::name_resolver::referee::referee;
 use crate::db::types::{File, Project, ProjectRedNode, Symbol, SymbolKind, TdRuntimeObj};
-use crate::db::utils::strip_content_extension;
+use crate::db::utils::{strip_content_extension, unslugify};
 use crate::syntax::red::RedNode;
 
 /// Resolved reference: display name and URL
@@ -196,9 +196,9 @@ fn resolve_display_name(db: &TypedownDatabase, project: Project, symbol: &Symbol
           .and_then(|path| path.parent())
           .and_then(|parent| parent.file_name())
           .and_then(|name| name.to_str())
-          .unwrap_or("index")
-          .to_string(),
-        Some(name) => name.to_string(),
+          .map(unslugify)
+          .unwrap_or_else(|| "index".to_string()),
+        Some(name) => unslugify(name),
         None => "unknown".to_string(),
       }
     }

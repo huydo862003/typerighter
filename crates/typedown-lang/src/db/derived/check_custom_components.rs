@@ -231,7 +231,7 @@ mod tests {
   fn shorthand_name_kebab() {
     let root = parse_body(
       r#"
-[[directory-index]]
+[[[directory-index]]]
 "#,
     );
     assert_eq!(
