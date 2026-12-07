@@ -19,7 +19,7 @@ export function useResizableTable (): void {
   function handlePointerMove (event: PointerEvent): void {
     if (dragging) return;
 
-    const target = event.target as Element | undefined;
+    const target = event.target instanceof Element ? event.target : undefined;
 
     if (!target?.closest('.td-content')) {
       if (lastHoveredTh) {
@@ -49,7 +49,8 @@ export function useResizableTable (): void {
   }
 
   function handlePointerDown (event: PointerEvent): void {
-    const th = (event.target as Element)?.closest('.td-content th') as HTMLTableCellElement | undefined;
+    const target = event.target instanceof Element ? event.target : undefined;
+    const th = target?.closest('.td-content th') as HTMLTableCellElement | undefined;
 
     if (!th || !th.nextElementSibling) return;
     if (!isNearRightEdge(th, event.clientX)) return;

@@ -1,6 +1,11 @@
 import {
-  computed, onMounted, onUnmounted, ref, watch,
-  type Ref, type ShallowRef,
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+  type Ref,
+  type ShallowRef,
 } from 'vue';
 import type {
   TdLinkGraph,
@@ -31,12 +36,33 @@ interface ForceGraphInstance {
     links: GraphLink[];
   };
   nodeLabel: (callback: (node: GraphNode) => string) => ForceGraphInstance;
-  nodeCanvasObject: (callback: (node: GraphNode, context: CanvasRenderingContext2D, globalScale: number) => void) => ForceGraphInstance;
-  nodePointerAreaPaint: (callback: (node: GraphNode, color: string, context: CanvasRenderingContext2D, globalScale: number) => void) => ForceGraphInstance;
-  linkColor: (callback: ((link: GraphLink) => string) | string) => ForceGraphInstance;
-  linkWidth: (callback: ((link: GraphLink) => number) | number) => ForceGraphInstance;
-  linkLineDash: (callback: (link: GraphLink) => number[] | null) => ForceGraphInstance;
-  onNodeHover: (callback: (node: GraphNode | null) => void) => ForceGraphInstance;
+  nodeCanvasObject: (
+    callback: (
+      node: GraphNode,
+      context: CanvasRenderingContext2D,
+      globalScale: number,
+    ) => void,
+  ) => ForceGraphInstance;
+  nodePointerAreaPaint: (
+    callback: (
+      node: GraphNode,
+      color: string,
+      context: CanvasRenderingContext2D,
+      globalScale: number,
+    ) => void,
+  ) => ForceGraphInstance;
+  linkColor: (
+    callback: ((link: GraphLink) => string) | string,
+  ) => ForceGraphInstance;
+  linkWidth: (
+    callback: ((link: GraphLink) => number) | number,
+  ) => ForceGraphInstance;
+  linkLineDash: (
+    callback: (link: GraphLink) => number[] | null,
+  ) => ForceGraphInstance;
+  onNodeHover: (
+    callback: (node: GraphNode | null) => void,
+  ) => ForceGraphInstance;
   onNodeClick: (callback: (node: GraphNode) => void) => ForceGraphInstance;
   onEngineStop: (callback: () => void) => ForceGraphInstance;
   onZoom: (callback: (transform: {
@@ -85,9 +111,11 @@ interface GraphNode {
 }
 
 // Cache the CDN module, not the factory (each instance needs its own factory)
-let modulePromise: Promise<{
-  default: () => ForceGraphFactory;
-}> | undefined;
+let modulePromise:
+  | Promise<{
+    default: () => ForceGraphFactory;
+  }>
+  | undefined;
 
 export function useGraphRenderer (
   canvasRef: Readonly<ShallowRef<HTMLDivElement | null>>,
@@ -104,7 +132,11 @@ export function useGraphRenderer (
   let isLargeGraph = false;
   const currentZoom = ref(1);
   const hoveredNode = ref<string | undefined>();
-  const zoomPercent = computed(() => `${Math.round(currentZoom.value * 100)}%`);
+  const zoomPercent = computed(() => {
+    const zoom = currentZoom.value;
+
+    return `${Math.round(Number.isFinite(zoom) ? zoom * 100 : 100)}%`;
+  });
 
   async function initialize () {
     if (!canvasRef.value) return;
@@ -119,10 +151,10 @@ export function useGraphRenderer (
 
     graph = createGraph(canvasRef.value)
       .backgroundColor('transparent')
-      .warmupTicks(isLargeGraph ? 30 : 15)
-      .cooldownTime(isLargeGraph ? 8000 : 15000)
-      .d3AlphaDecay(isLargeGraph ? 0.05 : 0.03)
-      .d3VelocityDecay(isLargeGraph ? 0.6 : 0.5)
+      .warmupTicks(isLargeGraph ? 80 : 150)
+      .cooldownTicks(isLargeGraph ? 400 : 200)
+      .d3AlphaDecay(isLargeGraph ? 0.04 : 0.028)
+      .d3VelocityDecay(isLargeGraph ? 0.5 : 0.4)
       .autoPauseRedraw(true)
       .minZoom(0.1)
       .maxZoom(10)
@@ -133,19 +165,21 @@ export function useGraphRenderer (
       .linkWidth(1)
       .linkLineDash(dashLink)
       .onNodeHover(handleNodeHover)
-      .onNodeClick((node: GraphNode) => router.go(withBase(getTdContentUrl(node.id))))
+      .onNodeClick((node: GraphNode) =>
+        router.go(withBase(getTdContentUrl(node.id))))
       .onEngineStop(() => {
-        const data = graph?.graphData();
-
-        if (data && 0 < data.nodes.length) {
-          graph?.zoomToFit(400, 40);
-        }
+        graph?.zoomToFit(0, 40);
       })
       .onZoom((transform) => {
-        currentZoom.value = transform.k;
+        if (Number.isFinite(transform.k)) {
+          currentZoom.value = transform.k;
+        }
       });
 
     handleResize();
+    // Center the viewport on the data origin so the node cluster
+    // (which d3-force centers around 0,0) appears mid-canvas
+    graph.zoom(1).centerAt(0, 0);
     updateData();
   }
 
@@ -191,19 +225,29 @@ export function useGraphRenderer (
       links,
     });
 
-    // Data may arrive after initial mount via HMR, fit the view
+    // Defer fit to after the first render frame so the renderer
+    // knows actual node positions on canvas
     if (0 < nodes.length) {
-      graph.zoomToFit(400, 40);
+      requestAnimationFrame(() => graph?.zoomToFit(0, 40));
     }
   }
 
-  function paintNode (node: GraphNode, context: CanvasRenderingContext2D, globalScale: number) {
+  function paintNode (
+    node: GraphNode,
+    context: CanvasRenderingContext2D,
+    globalScale: number,
+  ) {
+    // Skip painting while force simulation hasn't placed nodes yet
+    if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+
     const currentPath = route.path;
     const query = searchQuery.value.toLowerCase();
     const isCurrent = getTdContentUrl(node.id) === currentPath;
     const isMatch = query && node.label.toLowerCase().includes(query);
-    const isHoverNeighbor = hoveredNode.value
-      && (hoveredNode.value === node.id || node.__neighbors?.has(hoveredNode.value));
+    const isHoverNeighbor =
+      hoveredNode.value
+      && (hoveredNode.value === node.id
+        || node.__neighbors?.has(hoveredNode.value));
 
     let radius = node.__radius ?? 4;
     let color = node.__color ?? '#6B655C';
@@ -236,7 +280,11 @@ export function useGraphRenderer (
     }
   }
 
-  function paintNodeHitArea (node: GraphNode, color: string, context: CanvasRenderingContext2D) {
+  function paintNodeHitArea (
+    node: GraphNode,
+    color: string,
+    context: CanvasRenderingContext2D,
+  ) {
     const radius = (node.__radius ?? 4) + 2;
 
     context.beginPath();
@@ -316,7 +364,11 @@ export function useGraphRenderer (
   watch(filteredData, updateData);
 
   onMounted(() => {
-    initialize();
+    // Defer init so the page paints first, then the graph loads in the background
+    const schedule =
+      window.requestIdleCallback ?? ((callback: () => void) => setTimeout(callback, 50));
+
+    schedule(() => initialize());
     window.addEventListener('resize', handleResize);
   });
 
