@@ -8,7 +8,7 @@ use serde::Serialize;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::types::{File, Project};
-use typedown_lang::db::utils::{is_content_file, unslugify};
+use typedown_lang::db::utils::{is_content_file, is_internal_file, unslugify};
 use typedown_lang::integrations::export::{export_page_resource_nav, export_ssg_flags};
 use typedown_types::path::normalize_path;
 
@@ -71,7 +71,7 @@ fn collect_visible_files(
   let mut result = HashMap::new();
 
   for (path, file) in files.iter() {
-    if !path.starts_with(root_dir) || !is_content_file(path) {
+    if !path.starts_with(root_dir) || !is_content_file(path) || is_internal_file(path) {
       continue;
     }
     if !export_ssg_flags(db, project, *file).show_in_sidebar {
