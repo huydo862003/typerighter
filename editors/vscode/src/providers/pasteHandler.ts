@@ -4,10 +4,6 @@ import {
   join,
   relative,
 } from 'node:path';
-import {
-  mkdir,
-  writeFile,
-} from 'node:fs/promises';
 import type {
   CancellationToken,
   DataTransfer,
@@ -21,6 +17,8 @@ import {
   DocumentDropOrPasteEditKind,
   DocumentPasteEdit,
   SnippetString,
+  Uri,
+  workspace,
 } from 'vscode';
 // Keep in sync with AssetKind::from_extension in typedown-lang
 export const MIME_TO_EXTENSION: ReadonlyMap<string, string> = new Map([
@@ -73,15 +71,16 @@ export class PasteEditProvider implements DocumentPasteEditProvider {
     const documentDirectory = dirname(document.uri.fsPath);
     const assetsDirectory = join(documentDirectory, '_assets');
 
-    await mkdir(assetsDirectory, {
-      recursive: true,
-    });
+    const assetsUri = Uri.file(assetsDirectory);
+
+    await workspace.fs.createDirectory(assetsUri);
 
     const stem = basename(document.uri.fsPath).replace(/\.[^.]+$/, '') || 'untitled';
     const filename = `${stem}-${Date.now()}${extension}`;
     const filePath = join(assetsDirectory, filename);
+    const fileUri = Uri.file(filePath);
 
-    await writeFile(filePath, binaryData);
+    await workspace.fs.writeFile(fileUri, binaryData);
 
     const relativePath = relative(documentDirectory, filePath);
     const snippet = new SnippetString();

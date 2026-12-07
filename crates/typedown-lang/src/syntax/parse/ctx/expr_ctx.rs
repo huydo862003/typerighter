@@ -87,6 +87,10 @@ pub(in crate::syntax::parse) enum ExprCtx {
   MdBoldItalic,
   /// Inside `~~text~~`, closed by `~~`
   MdStrikethrough,
+  /// Inside `==text==`, closed by `==`
+  MdHighlight,
+  /// Inside `%%text%%`, closed by `%%`
+  MdComment,
 }
 
 struct ExprStackEntry {
@@ -257,6 +261,8 @@ impl ExprCtx {
           | (ExprCtx::MdBoldItalic, "***")
           | (ExprCtx::MdBoldItalic, "___")
           | (ExprCtx::MdStrikethrough, "~~")
+          | (ExprCtx::MdHighlight, "==")
+          | (ExprCtx::MdComment, "%%")
           | (ExprCtx::MdContainerBlock { .. }, ":::")
           | (ExprCtx::MdTableCell, "|")
       );
@@ -313,6 +319,10 @@ impl ExprCtx {
         | (ExprCtx::MdBoldItalic, SyntaxKind::Eof)
         | (ExprCtx::MdStrikethrough, SyntaxKind::Newline)
         | (ExprCtx::MdStrikethrough, SyntaxKind::Eof)
+        | (ExprCtx::MdHighlight, SyntaxKind::Newline)
+        | (ExprCtx::MdHighlight, SyntaxKind::Eof)
+        | (ExprCtx::MdComment, SyntaxKind::Newline)
+        | (ExprCtx::MdComment, SyntaxKind::Eof)
         | (ExprCtx::MdContainerBlock { .. }, SyntaxKind::Eof)
         | (ExprCtx::MdContainerPropBlock, SyntaxKind::RBrace)
     )

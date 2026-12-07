@@ -26,6 +26,7 @@ pub enum SymbolKind {
   DocumentHeading(Project, File, ProjectRedNode, String, u8),
   DocumentReferenceLink(Project, File, ProjectRedNode, String),
   DocumentBlockId(Project, File, ProjectRedNode, String),
+  DocumentFootnoteDefinition(Project, File, ProjectRedNode, String),
 }
 
 #[derive(FromRepr)]
@@ -41,6 +42,7 @@ enum SymbolKindTag {
   DocumentHeading = 7,
   DocumentReferenceLink = 8,
   DocumentBlockId = 9,
+  DocumentFootnoteDefinition = 10,
 }
 
 impl SymbolKind {
@@ -69,6 +71,7 @@ impl SymbolKind {
         | SymbolKind::DocumentHeading(_, _, _, _, _)
         | SymbolKind::DocumentReferenceLink(_, _, _, _)
         | SymbolKind::DocumentBlockId(_, _, _, _)
+        | SymbolKind::DocumentFootnoteDefinition(_, _, _, _)
     )
   }
 
@@ -100,7 +103,8 @@ impl StableHash for SymbolKind {
         level.stable_hash(db, hasher);
       }
       SymbolKind::DocumentReferenceLink(project, file, definition_node, name)
-      | SymbolKind::DocumentBlockId(project, file, definition_node, name) => {
+      | SymbolKind::DocumentBlockId(project, file, definition_node, name)
+      | SymbolKind::DocumentFootnoteDefinition(project, file, definition_node, name) => {
         project.stable_hash(db, hasher);
         file.stable_hash(db, hasher);
         definition_node.stable_hash(db, hasher);
@@ -165,9 +169,13 @@ impl Encodable for SymbolKind {
         encoder.emit_u8(buffer, *level);
       }
       SymbolKind::DocumentReferenceLink(project, file, definition_node, name)
-      | SymbolKind::DocumentBlockId(project, file, definition_node, name) => {
+      | SymbolKind::DocumentBlockId(project, file, definition_node, name)
+      | SymbolKind::DocumentFootnoteDefinition(project, file, definition_node, name) => {
         let tag = match self {
           SymbolKind::DocumentBlockId(_, _, _, _) => SymbolKindTag::DocumentBlockId,
+          SymbolKind::DocumentFootnoteDefinition(_, _, _, _) => {
+            SymbolKindTag::DocumentFootnoteDefinition
+          }
           _ => SymbolKindTag::DocumentReferenceLink,
         };
         encoder.emit_u8(buffer, tag as u8);
@@ -226,6 +234,12 @@ impl Decodable for SymbolKind {
         String::decode(data, decoder),
       ),
       SymbolKindTag::DocumentBlockId => SymbolKind::DocumentBlockId(
+        Project::field_decode(data, decoder),
+        File::field_decode(data, decoder),
+        ProjectRedNode::field_decode(data, decoder),
+        String::decode(data, decoder),
+      ),
+      SymbolKindTag::DocumentFootnoteDefinition => SymbolKind::DocumentFootnoteDefinition(
         Project::field_decode(data, decoder),
         File::field_decode(data, decoder),
         ProjectRedNode::field_decode(data, decoder),
@@ -668,6 +682,7 @@ impl Symbol {
       SymbolKind::FuncParam(_, _, _, name) => name,
       SymbolKind::DocumentHeading(_, _, _, name, _) => format!("#{name}"),
       SymbolKind::DocumentBlockId(_, _, _, name) => format!("^{name}"),
+      SymbolKind::DocumentFootnoteDefinition(_, _, _, name) => format!("[^{name}]"),
       SymbolKind::DocumentReferenceLink(_, _, definition_node, name) => {
         crate::syntax::ast::MdLinkReferenceDefinition::cast(definition_node.node)
           .and_then(|def| def.url_and_title())
@@ -705,6 +720,9 @@ impl Symbol {
       }
       SymbolKind::DocumentBlockId(project, file, definition_node, name) => {
         doc_node_id(db, project, file, &definition_node, "block_id", &name)
+      }
+      SymbolKind::DocumentFootnoteDefinition(project, file, definition_node, name) => {
+        doc_node_id(db, project, file, &definition_node, "footnote", &name)
       }
     }
   }

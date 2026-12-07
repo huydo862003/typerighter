@@ -486,6 +486,7 @@
 
 .td-content .td-pdf-card:hover {
   border-color: var(--color-td-ink-4);
+  cursor: pointer;
 }
 
 .td-content .td-pdf-card-icon {
@@ -626,6 +627,51 @@
 
 .td-content em {
   font-style: italic;
+}
+
+/* Highlight (==text==) */
+
+.td-content mark {
+  background: rgba(255, 213, 79, 0.4);
+  padding: 1px 3px;
+  border-radius: 2px;
+}
+
+/* Footnotes */
+
+.td-content .td-footnote-ref a {
+  color: var(--color-td-link);
+  text-decoration: none;
+  font-size: 0.75em;
+}
+
+.td-content .td-footnotes {
+  margin-top: 32px;
+  font-size: var(--font-size-td-sm);
+  color: var(--color-td-ink-3);
+}
+
+.td-content .td-footnotes hr {
+  margin-bottom: 16px;
+}
+
+.td-content .td-footnotes ol {
+  padding-left: 24px;
+}
+
+.td-content .td-footnotes li {
+  margin-bottom: 4px;
+}
+
+.td-content .td-footnotes p {
+  margin: 0;
+  display: inline;
+}
+
+.td-content .td-footnote-backref {
+  color: var(--color-td-link);
+  text-decoration: none;
+  margin-left: 4px;
 }
 
 /* Math (KaTeX) */

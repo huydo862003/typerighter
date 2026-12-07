@@ -47,11 +47,15 @@ pub enum SyntaxKind {
   MdWikiLink,                // [[Note]], [[Note|Display]], [[Note#Heading]], [[Note#^blockid]]
   MdWikiLinkTarget,          // the "Note#Heading" or "#^blockid" target inside a wiki link
   MdWikiLinkDisplay,         // the display text after | in [[Note|Display]]
+  MdFootnoteRef,             // [^label] inline reference
+  MdFootnoteDefinition,      // [^label]: definition text
   MdBlockId,                 // ^blockid trailing anchor at end of a block's last line
   MdBold,                    // **text**
   MdItalic,                  // *text* or _text_
   MdBoldItalic,              // ***text***
   MdStrikethrough,           // ~~text~~
+  MdHighlight,               // ==text==
+  MdComment,                 // %%text%%
   MdText,                    // plain text run
   MdBlankLine,               // blank line separator (a consumed newline between blocks)
   MdPrefix, // prefix tokens on continuation lines (e.g. `>` in blockquotes, indent in lists)
@@ -155,6 +159,7 @@ impl SyntaxKind {
         | SyntaxKind::MathBlock
         | SyntaxKind::MdHorizontalRule
         | SyntaxKind::MdMedia
+        | SyntaxKind::MdFootnoteDefinition
     )
   }
 
@@ -165,9 +170,12 @@ impl SyntaxKind {
         | SyntaxKind::MdItalic
         | SyntaxKind::MdBoldItalic
         | SyntaxKind::MdStrikethrough
+        | SyntaxKind::MdHighlight
+        | SyntaxKind::MdComment
         | SyntaxKind::MdLink
         | SyntaxKind::MdReferenceLink
         | SyntaxKind::MdWikiLink
+        | SyntaxKind::MdFootnoteRef
         | SyntaxKind::MdBlockId
         | SyntaxKind::MdText
         | SyntaxKind::MdHtmlEntity

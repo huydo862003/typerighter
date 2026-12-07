@@ -2,6 +2,10 @@
 (emphasis) @markup.italic
 (strong_emphasis) @markup.strong
 (strikethrough) @markup.strikethrough
+(highlight) @markup
+(highlight "==" @punctuation.delimiter)
+(comment) @comment
+(comment "%%" @punctuation.delimiter)
 
 ; Code and math spans
 (code_span) @markup.raw
@@ -28,6 +32,14 @@
 (image "(" @punctuation.delimiter)
 (image ")" @punctuation.delimiter)
 (image_alt) @markup.link.label
+
+; Wiki links
+(wiki_link) @markup.link
+(wiki_link "[[" @punctuation.delimiter)
+(wiki_link "]]" @punctuation.delimiter)
+(wiki_link "|" @punctuation.delimiter)
+(wiki_link_target) @markup.link.url
+(wiki_link_display) @markup.link.label
 
 ; Footnotes
 (footnote_reference) @markup.link

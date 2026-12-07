@@ -7,8 +7,8 @@ use ropey::Rope;
 use typedown_incremental::QueryDatabase;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
-use typedown_lang::db::derived::file_document_symbols::{file_block_ids, file_headings};
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
+use typedown_lang::db::derived::name_resolver::file_document_symbols::file_document_symbols;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::types::{File, Project, Symbol, SymbolKind, TdRuntimeObj};
 use typedown_lang::db::utils::{is_external_url, resolve_md_link_path};
@@ -148,8 +148,7 @@ pub fn find_heading_symbol_at_offset(
   let heading_node = find_ancestor(&node, SyntaxKind::MdHeading)?;
   MdHeading::cast(heading_node.clone())?;
   let heading_start = heading_node.start_offset();
-  file_headings(db, project, file)
-    .symbols(db)
+  file_document_symbols(db, project, file)
     .iter()
     .find(|symbol| {
       matches!(symbol.kind(db), SymbolKind::DocumentHeading(_, _, ref node, _, _) if node.node.start_offset() == heading_start)
@@ -173,8 +172,7 @@ pub fn find_block_id_symbol_at_offset(
   };
   MdBlockId::cast(block_id_node.clone())?;
   let block_id_start = block_id_node.start_offset();
-  file_block_ids(db, project, file)
-    .symbols(db)
+  file_document_symbols(db, project, file)
     .iter()
     .find(|symbol| {
       matches!(symbol.kind(db), SymbolKind::DocumentBlockId(_, _, ref node, _) if node.node.start_offset() == block_id_start)

@@ -98,6 +98,11 @@
         "title": "Open Preview",
         "category": "Typedown",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "typedown.previewToggleGraph",
+        "title": "Toggle Knowledge Graph in Preview",
+        "category": "Typedown"
       }
     ],
     "keybindings": [
@@ -105,6 +110,12 @@
         "command": "typedown.onEnterKey",
         "key": "enter",
         "when": "editorTextFocus && !editorReadonly && editorLangId == typedown && !suggestWidgetVisible && !renameInputVisible && !inSnippetMode && !quickFixWidgetVisible && !inlineSuggestVisible"
+      },
+      {
+        "command": "typedown.previewToggleGraph",
+        "key": "ctrl+g",
+        "mac": "cmd+g",
+        "when": "typedownPreviewFocus"
       }
     ],
     "menus": {

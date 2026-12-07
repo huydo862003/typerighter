@@ -15,6 +15,10 @@ import {
   ViewColumn, commands, window, workspace,
 } from 'vscode';
 import {
+  detectPackageManager,
+  findProjectRoot,
+} from '../utils';
+import {
   getTdContentUrl,
 } from './preview-utils';
 
@@ -114,8 +118,21 @@ export class PreviewManager implements Disposable {
     );
 
     this.panel.webview.html = PreviewManager.buildHtml(url);
+    this.panel.onDidChangeViewState((event) => {
+      void commands.executeCommand('setContext', 'typedownPreviewFocus', event.webviewPanel.active);
+    });
     this.panel.onDidDispose(() => {
       this.panel = undefined;
+      void commands.executeCommand('setContext', 'typedownPreviewFocus', false);
+    });
+  }
+
+  // Forward a keyboard shortcut to the preview iframe
+  sendShortcut (key: string, ctrlKey: boolean): void {
+    this.panel?.webview.postMessage({
+      type: 'shortcut',
+      key,
+      ctrlKey,
     });
   }
 
@@ -127,28 +144,49 @@ export class PreviewManager implements Disposable {
     return `<!DOCTYPE html>
 <html>
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src http://localhost:* http://127.0.0.1:*; style-src 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src http://localhost:* http://127.0.0.1:*; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
   <style>
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
     iframe { width: 100%; height: 100%; border: none; }
   </style>
 </head>
 <body>
-  <iframe src="${escapedUrl}"></iframe>
+  <iframe id="preview" src="${escapedUrl}"></iframe>
+  <script>
+    window.addEventListener('message', function(event) {
+      var data = event.data;
+      if (data && data.type === 'shortcut') {
+        var iframe = document.getElementById('preview');
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.dispatchEvent(new KeyboardEvent('keydown', {
+            key: data.key,
+            ctrlKey: data.ctrlKey,
+            metaKey: data.ctrlKey,
+            bubbles: true,
+          }));
+        }
+      }
+    });
+  </script>
 </body>
 </html>`;
   }
 
   private async startServer (): Promise<string | undefined> {
-    const workspaceFolder = workspace.workspaceFolders?.[0];
+    const activeFile = window.activeTextEditor?.document.uri.fsPath;
+    const projectRoot = activeFile
+      ? findProjectRoot(activeFile, [
+        'typedown.yaml',
+        'typedown.yml',
+      ])
+      : undefined;
+    const cwd = projectRoot ?? workspace.workspaceFolders?.[0]?.uri.fsPath;
 
-    if (!workspaceFolder) {
-      void window.showErrorMessage('No workspace folder open');
+    if (!cwd) {
+      void window.showErrorMessage('No typedown project found. Open a .td file inside a project first.');
 
       return undefined;
     }
-
-    const cwd = workspaceFolder.uri.fsPath;
     const resolved = await resolveTyperighter(cwd);
 
     this.serverProcess = spawn(resolved.command, resolved.args, {
@@ -209,7 +247,7 @@ export class PreviewManager implements Disposable {
 
         if (code !== null && code !== 0) {
           const message = code === 127
-            ? 'typerighter CLI not found. Run `npm install` in your project first.'
+            ? `typerighter CLI not found. Run \`${detectPackageManager(cwd)} install\` in your project first.`
             : `Dev server exited with code ${code}`;
 
           void window.showErrorMessage(message);

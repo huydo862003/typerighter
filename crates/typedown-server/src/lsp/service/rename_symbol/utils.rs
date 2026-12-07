@@ -11,7 +11,7 @@ use typedown_lang::db::derived::name_resolver::resolution_index::{Reference, Ref
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::types::{File, Project, Symbol};
 use typedown_lang::syntax::ast::{
-  AstNode, CallExpr, MdBlockId, MdHeading, MdLink, MdMedia, MdWikiLink,
+  AstNode, CallExpr, MdBlockId, MdFootnoteRef, MdHeading, MdLink, MdMedia, MdWikiLink,
 };
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
@@ -98,6 +98,27 @@ pub fn collect_reference_edits(
         };
         let start_pos = byte_offset_to_lsp_position(&ref_rope, start);
         let end_pos = byte_offset_to_lsp_position(&ref_rope, end);
+        TextEdit {
+          range: Range {
+            start: start_pos,
+            end: end_pos,
+          },
+          new_text: new_stem.to_string(),
+        }
+      }
+      // Footnote ref: replace the label inside [^label]
+      ReferenceKind::FootnoteRef => {
+        let Some(footnote_ref) = MdFootnoteRef::cast(reference.node.node.clone()) else {
+          continue;
+        };
+        let label = footnote_ref.label();
+        // Find the label token within the ref node
+        let ref_text = reference.node.node.text();
+        let label_start = ref_text.find(&label).unwrap_or(0);
+        let abs_start = reference.node.node.start_offset() + label_start;
+        let abs_end = abs_start + label.len();
+        let start_pos = byte_offset_to_lsp_position(&ref_rope, abs_start);
+        let end_pos = byte_offset_to_lsp_position(&ref_rope, abs_end);
         TextEdit {
           range: Range {
             start: start_pos,

@@ -59,7 +59,7 @@ The schema, the content, and the references all live in plain files. The type ch
 
 **Editor**: autocompletion for schema fields, types, and file references. Type checking with inline diagnostics. Go-to-definition, semantic renaming, and hover info. Works in Neovim, VS Code, and Zed via LSP.
 
-**Build**: static site generation with search and sidebar navigation. Syntax highlighting, math rendering, and callout blocks. Per-page icons, breadcrumbs, and prev/next navigation.
+**Build**: static site generation with search, sidebar navigation, and a side panel for the knowledge graph and PDF viewer. Syntax highlighting, math rendering, Obsidian-style callouts (`> [!note]`), `==highlight==`, `%%comment%%`, footnotes (`[^label]`), wiki links (`[[target|display]]`), and container shorthand (`[[[...]]]`). Per-page icons, breadcrumbs, and prev/next navigation.
 
 ## Quick start
 

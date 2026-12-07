@@ -5,7 +5,7 @@ use lsp_types::{
 };
 use ropey::Rope;
 
-use typedown_lang::db::derived::file_document_symbols::{file_block_ids, file_headings};
+use typedown_lang::db::derived::name_resolver::file_document_symbols::file_document_symbols;
 use typedown_lang::db::types::SymbolKind;
 
 use crate::core::analysis::Analysis;
@@ -23,45 +23,34 @@ pub fn resolve_document_symbols(
   let rope = analysis.file_rope(&path)?;
   let file = *project.files(db).get(&path)?;
 
-  // Collect headings and block IDs with their byte offsets for sorting
   let mut entries: Vec<(usize, DocumentSymbol)> = Vec::new();
 
-  for symbol in file_headings(db, project, file).symbols(db) {
-    let SymbolKind::DocumentHeading(_, _, ref project_node, ref name, level) = symbol.kind(db)
-    else {
-      continue;
+  for symbol in file_document_symbols(db, project, file) {
+    let (name, detail, lsp_kind, start, end) = match symbol.kind(db) {
+      SymbolKind::DocumentHeading(_, _, ref node, ref name, level) => {
+        let (start, end) = node.node.trimmed_range();
+        (
+          name.clone(),
+          Some(format!("H{level}")),
+          LspSymbolKind::MODULE,
+          start,
+          end,
+        )
+      }
+      SymbolKind::DocumentBlockId(_, _, ref node, ref block_id) => {
+        let (start, end) = node.node.trimmed_range();
+        (format!("^{block_id}"), None, LspSymbolKind::KEY, start, end)
+      }
+      _ => continue,
     };
-    let (start, end) = project_node.node.trimmed_range();
     let range = byte_range_to_lsp(&rope, start, end);
     #[allow(deprecated)]
     entries.push((
       start,
       DocumentSymbol {
-        name: name.clone(),
-        detail: Some(format!("H{level}")),
-        kind: LspSymbolKind::MODULE,
-        tags: None,
-        deprecated: None,
-        range,
-        selection_range: range,
-        children: None,
-      },
-    ));
-  }
-
-  for symbol in file_block_ids(db, project, file).symbols(db) {
-    let SymbolKind::DocumentBlockId(_, _, ref project_node, ref block_id) = symbol.kind(db) else {
-      continue;
-    };
-    let (start, end) = project_node.node.trimmed_range();
-    let range = byte_range_to_lsp(&rope, start, end);
-    #[allow(deprecated)]
-    entries.push((
-      start,
-      DocumentSymbol {
-        name: format!("^{block_id}"),
-        detail: None,
-        kind: LspSymbolKind::KEY,
+        name,
+        detail,
+        kind: lsp_kind,
         tags: None,
         deprecated: None,
         range,

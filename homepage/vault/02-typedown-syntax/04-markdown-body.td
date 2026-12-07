@@ -36,6 +36,8 @@ Standard inline formatting for emphasis, deletion, and code spans:
 | `_italic_` | _italic_ |
 | `***bold italic***` | ***bold italic*** |
 | `~~strikethrough~~` | ~~strikethrough~~ |
+| `==highlight==` | ==highlight== |
+| `%%comment%%` | _(hidden in output)_ |
 | `` `inline code` `` | `inline code` |
 
 ## Code blocks
@@ -395,6 +397,16 @@ Wiki links connect pages using their note name instead of a file path:
 
 Go-to-definition, rename, and find-references all work on wiki links in the editor.
 
+## Footnotes
+
+Footnotes let you add supplementary notes without interrupting the main flow of text:
+
+```markdown
+Here is a statement with a footnote.[^1]
+
+[^1]: This is the footnote content.
+```
+
 ## String interpolation
 
 Frontmatter values can be referenced directly in the body text using `${...}` expressions, which are evaluated at build time. This keeps your prose in sync with structured data without manual duplication:
@@ -440,6 +452,16 @@ Hidden content.
 ::: details Click to expand
 Hidden content.
 :::
+
+Obsidian-style callouts (`> [!type]`) are also supported:
+
+```markdown
+> [!note]
+> This is an Obsidian-style callout.
+```
+
+> [!note]
+> This is an Obsidian-style callout.
 
 ## Limitations
 

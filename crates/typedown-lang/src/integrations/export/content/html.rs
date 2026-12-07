@@ -19,9 +19,9 @@ use crate::db::types::{
 use crate::integrations::export::utils::is_string_quoted;
 use crate::syntax::ast::{
   AstNode, CodeBlock, InlineCode, InlineMath, InterpFragment, MathBlock, MdBlockId, MdBody, MdBold,
-  MdBoldItalic, MdContainerBlock, MdHeading, MdInlineElement, MdItalic, MdLink,
-  MdLinkReferenceDefinition, MdMedia, MdStrikethrough, MdTable, MdTableCell, MdWikiLink,
-  WikiLinkFragment,
+  MdBoldItalic, MdContainerBlock, MdFootnoteDefinition, MdFootnoteRef, MdHeading, MdHighlight,
+  MdInlineElement, MdItalic, MdLink, MdLinkReferenceDefinition, MdMedia, MdStrikethrough, MdTable,
+  MdTableCell, MdWikiLink, WikiLinkFragment,
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -59,6 +59,7 @@ pub fn export_html_body(
 ) -> HtmlBodyResult {
   let mut emitter = HtmlEmitter::new(db, project, file);
   emitter.emit_body(body);
+  emitter.emit_footnotes();
   emitter.finish()
 }
 
@@ -72,6 +73,9 @@ struct HtmlEmitter<'a> {
   slug_counts: BTreeMap<String, usize>,
   seen_first_image: bool,
   resources: Vec<ExportedComponentResource>,
+  footnote_order: Vec<String>,
+  footnote_definitions: BTreeMap<String, RedNode>,
+  footnote_ref_counts: BTreeMap<String, usize>,
 }
 
 impl<'a> HtmlEmitter<'a> {
@@ -86,6 +90,9 @@ impl<'a> HtmlEmitter<'a> {
       slug_counts: BTreeMap::new(),
       seen_first_image: false,
       resources: Vec::new(),
+      footnote_order: Vec::new(),
+      footnote_definitions: BTreeMap::new(),
+      footnote_ref_counts: BTreeMap::new(),
     }
   }
 
@@ -167,6 +174,30 @@ impl<'a> HtmlEmitter<'a> {
     }
   }
 
+  fn emit_footnotes(&mut self) {
+    if self.footnote_order.is_empty() {
+      return;
+    }
+
+    self.write("<section class=\"td-footnotes\"><hr>\n<ol>\n");
+    for index in 0..self.footnote_order.len() {
+      let label = self.footnote_order[index].clone();
+      let escaped_label = html_escape(&label);
+      self.write(&format!("<li id=\"fn-{escaped_label}\"><p>"));
+      if let Some(definition_node) = self.footnote_definitions.get(&label).cloned()
+        && let Some(definition) = MdFootnoteDefinition::cast(definition_node)
+      {
+        for inline in definition.inline_elements() {
+          self.emit_inline(inline.syntax());
+        }
+      }
+      self.write(&format!(
+        " <a href=\"#fnref-{escaped_label}\" class=\"td-footnote-backref\">\u{21a9}\u{fe0e}</a></p></li>\n"
+      ));
+    }
+    self.write("</ol>\n</section>\n");
+  }
+
   fn emit_body(&mut self, body: &MdBody) {
     let mut children = body.syntax().children().filter(|child| {
       child.kind() != SyntaxKind::Whitespace && child.kind() != SyntaxKind::Newline
@@ -215,6 +246,11 @@ impl<'a> HtmlEmitter<'a> {
       SyntaxKind::MathBlock => self.emit_math_block(node),
       SyntaxKind::MdMedia => self.emit_media(node),
       SyntaxKind::MdLinkReferenceDefinition => {}
+      SyntaxKind::MdFootnoteDefinition => {
+        if let Some(def) = MdFootnoteDefinition::cast(node.clone()) {
+          self.footnote_definitions.insert(def.label(), node.clone());
+        }
+      }
       _ => {}
     }
   }
@@ -303,6 +339,37 @@ impl<'a> HtmlEmitter<'a> {
       self.emit_block(&child);
     }
     self.write("</blockquote>\n");
+  }
+
+  fn emit_callout_open(&mut self, name: &str, custom_title: Option<&str>) {
+    let default_title = callout_default_title(name);
+    let title_text = custom_title
+      .map(html_escape)
+      .unwrap_or_else(|| default_title.to_string());
+
+    if name == "details" {
+      self.write(&format!(
+        r#"<div class="details td-callout td-details is-collapsed"><button class="td-details-summary" onclick="var p=this.parentElement;p.classList.toggle('is-collapsed');p.querySelector(':scope>.td-collapse').classList.toggle('is-collapsed')"><LucideIcon name="chevron-right" :size="14" class="td-details-chevron" />{title_text}</button><div class="td-collapse is-collapsed"><div>
+"#
+      ));
+    } else {
+      let title_class = if custom_title.is_some() {
+        "td-callout-title"
+      } else {
+        "td-callout-title td-callout-title-default"
+      };
+      self.write(&format!(
+        "<div class=\"{name} td-callout\"><p class=\"{title_class}\">{title_text}</p>\n"
+      ));
+    }
+  }
+
+  fn emit_callout_close(&mut self, name: &str) {
+    if name == "details" {
+      self.write("</div></div></div>\n");
+    } else {
+      self.write("</div>\n");
+    }
   }
 
   fn emit_bullet_list(&mut self, node: &RedNode) {
@@ -552,40 +619,13 @@ impl<'a> HtmlEmitter<'a> {
   }
 
   fn emit_callout_container(&mut self, node: &RedNode, name: &str, custom_title: Option<&str>) {
-    let default_title = callout_default_title(name);
-    // Default titles are static strings, custom titles come from user content
-    let title_text = custom_title
-      .map(html_escape)
-      .unwrap_or_else(|| default_title.to_string());
-    let has_custom_title = custom_title.is_some();
-
-    if name == "details" {
-      self.write(&format!(
-        r#"<div class="details td-callout td-details is-collapsed"><button class="td-details-summary" onclick="var p=this.parentElement;p.classList.toggle('is-collapsed');p.querySelector(':scope>.td-collapse').classList.toggle('is-collapsed')"><LucideIcon name="chevron-right" :size="14" class="td-details-chevron" />{title_text}</button><div class="td-collapse is-collapsed"><div>
-"#
-      ));
-    } else {
-      let title_class = if has_custom_title {
-        "td-callout-title"
-      } else {
-        "td-callout-title td-callout-title-default"
-      };
-      self.write(&format!(
-        "<div class=\"{name} td-callout\"><p class=\"{title_class}\">{title_text}</p>\n"
-      ));
-    }
-
+    self.emit_callout_open(name, custom_title);
     for child in node.children() {
       if child.kind() == SyntaxKind::MdContainerSlot {
         self.emit_slot_blocks(&child);
       }
     }
-
-    if name == "details" {
-      self.write("</div></div></div>\n");
-    } else {
-      self.write("</div>\n");
-    }
+    self.emit_callout_close(name);
   }
 
   fn emit_component_container(&mut self, node: &RedNode, label: &str) {
@@ -715,6 +755,9 @@ impl<'a> HtmlEmitter<'a> {
       title: None,
       seen_first_image: true,
       resources: Vec::new(),
+      footnote_order: Vec::new(),
+      footnote_definitions: BTreeMap::new(),
+      footnote_ref_counts: BTreeMap::new(),
     };
 
     for child in slot_node.children() {
@@ -796,12 +839,49 @@ impl<'a> HtmlEmitter<'a> {
           .inline_elements()
           .map(|element| element.syntax().clone()),
       ),
+      SyntaxKind::MdHighlight => self.emit_wrapped(
+        "mark",
+        MdHighlight::cast(node.clone())
+          .unwrap()
+          .inline_elements()
+          .map(|element| element.syntax().clone()),
+      ),
+      SyntaxKind::MdComment => {}
       SyntaxKind::MdLink => self.emit_link(node),
       SyntaxKind::MdReferenceLink => self.emit_reference_link(node),
       SyntaxKind::MdMedia => self.emit_media(node),
       SyntaxKind::MdWikiLink => self.emit_wiki_link(node),
       SyntaxKind::MdBlockId => self.emit_block_id(node),
       SyntaxKind::MdLinkReferenceDefinition => {}
+      SyntaxKind::MdFootnoteDefinition => {}
+      SyntaxKind::MdFootnoteRef => {
+        if let Some(footnote_ref) = MdFootnoteRef::cast(node.clone()) {
+          let label = footnote_ref.label();
+          let escaped_label = html_escape(&label);
+          let display_index = match self
+            .footnote_order
+            .iter()
+            .position(|existing| existing == &label)
+          {
+            Some(position) => position + 1,
+            None => {
+              self.footnote_order.push(label.clone());
+              self.footnote_order.len()
+            }
+          };
+          let count = self.footnote_ref_counts.entry(label).or_insert(0);
+          *count += 1;
+          // First ref gets bare id, subsequent refs get a numeric suffix to avoid duplicate IDs
+          let id_suffix = if *count == 1 {
+            String::new()
+          } else {
+            format!("-{count}")
+          };
+          self.write(&format!(
+            "<sup class=\"td-footnote-ref\"><a href=\"#fn-{escaped_label}\" id=\"fnref-{escaped_label}{id_suffix}\">[{display_index}]</a></sup>"
+          ));
+        }
+      }
       SyntaxKind::MdText => self.write_escaped(&node.text()),
       SyntaxKind::MdHtmlEntity => self.write(&node.text()),
       SyntaxKind::InlineCode => self.emit_inline_code(node),
@@ -1053,13 +1133,7 @@ impl<'a> HtmlEmitter<'a> {
     let escaped_label = html_escape(filename);
 
     self.write(&format!(
-      r#"<div class="td-pdf-card">
-<span class="td-pdf-card-icon"><LucideIcon name="file-text" :size="20" /></span>
-<span class="td-pdf-card-label">{escaped_label}</span>
-<a href="{escaped_url}" download class="td-pdf-card-btn" aria-label="Download"><LucideIcon name="download" :size="16" /></a>
-<a href="{escaped_url}" target="_blank" rel="noopener" class="td-pdf-card-btn" aria-label="Open in new tab"><LucideIcon name="external-link" :size="16" /></a>
-</div>
-"#
+      "<PdfCard src=\"{escaped_url}\" label=\"{escaped_label}\" />\n"
     ));
   }
 
@@ -1276,10 +1350,19 @@ fn parse_separator_alignments(table_node: &RedNode) -> Vec<Option<&'static str>>
 // Extract the container label (possibly kebab like `td-alert`) and optional title text
 // (for callouts, e.g. `:::warning My title`) in a single pass
 fn extract_container_label_and_title(node: &RedNode) -> (String, Option<String>) {
+  // Detect whether this is a ::: container or a > [!type] Obsidian callout
+  let first_symbol = node
+    .children()
+    .find(|child| child.kind() == SyntaxKind::MdSymbol)
+    .map(|child| child.text());
+
+  if first_symbol.as_deref() == Some(">") {
+    return extract_obsidian_callout_label_and_title(node);
+  }
+
   let mut label = String::new();
   let mut title_raw = String::new();
   let mut seen_opening = false;
-  // Once the label is complete we switch to collecting title text
   let mut label_done = false;
 
   for child in node.children() {
@@ -1317,6 +1400,47 @@ fn extract_container_label_and_title(node: &RedNode) -> (String, Option<String>)
 
   if label.is_empty() {
     return (String::new(), None);
+  }
+
+  let title = {
+    let trimmed = title_raw.trim();
+    if trimmed.is_empty() {
+      None
+    } else {
+      Some(trimmed.to_string())
+    }
+  };
+
+  (label, title)
+}
+
+// Extract label and title from > [!type] optional title structure
+// Node children: > (space) [ ! type ] (space) title... (newline) (MdContainerSlot)
+fn extract_obsidian_callout_label_and_title(node: &RedNode) -> (String, Option<String>) {
+  let mut label = String::new();
+  let mut title_raw = String::new();
+  let mut past_closing_bracket = false;
+
+  for child in node.children() {
+    if child.kind() == SyntaxKind::MdContainerSlot || child.kind() == SyntaxKind::Newline {
+      break;
+    }
+    if child.kind() == SyntaxKind::RBracket {
+      past_closing_bracket = true;
+      continue;
+    }
+    if past_closing_bracket {
+      if child.kind() != SyntaxKind::Whitespace || !title_raw.is_empty() {
+        title_raw.push_str(&child.text());
+      }
+      continue;
+    }
+    if child.kind() == SyntaxKind::Ident {
+      label.push_str(&child.text());
+    }
+    if child.kind() == SyntaxKind::MdSymbol && child.text() == "-" && !label.is_empty() {
+      label.push('-');
+    }
   }
 
   let title = {

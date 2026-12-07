@@ -317,12 +317,16 @@
         { "include": "#md-math-span" },
         { "include": "#md-strong" },
         { "include": "#md-strikethrough" },
+        { "include": "#md-highlight" },
+        { "include": "#md-comment" },
         { "include": "#md-emphasis" },
         { "include": "#md-image" },
         { "include": "#md-wiki-link" },
         { "include": "#md-link" },
         { "include": "#md-reference-link" },
         { "include": "#md-link-reference-definition" },
+        { "include": "#md-footnote-ref" },
+        { "include": "#md-footnote-definition" },
         { "include": "#md-block-id" },
         { "include": "#interpolation" },
         { "include": "#md-escape" }
@@ -368,6 +372,42 @@
         "1": { "name": "punctuation.definition.strikethrough.begin.typedown" },
         "2": { "name": "markup.strikethrough.typedown" },
         "3": { "name": "punctuation.definition.strikethrough.end.typedown" }
+      }
+    },
+    "md-highlight": {
+      "match": "(==)(.+?)(==)",
+      "captures": {
+        "1": { "name": "punctuation.definition.highlight.begin.typedown" },
+        "2": { "name": "markup.highlight.typedown" },
+        "3": { "name": "punctuation.definition.highlight.end.typedown" }
+      }
+    },
+    "md-comment": {
+      "match": "(%%)(.+?)(%%)",
+      "captures": {
+        "1": { "name": "punctuation.definition.comment.begin.typedown" },
+        "2": { "name": "comment.block.typedown" },
+        "3": { "name": "punctuation.definition.comment.end.typedown" }
+      }
+    },
+    "md-footnote-ref": {
+      "match": "(\\[)(\\^)(\\w+)(\\])",
+      "captures": {
+        "1": { "name": "punctuation.definition.footnote.begin.typedown" },
+        "2": { "name": "punctuation.definition.footnote.caret.typedown" },
+        "3": { "name": "entity.name.footnote.typedown" },
+        "4": { "name": "punctuation.definition.footnote.end.typedown" }
+      }
+    },
+    "md-footnote-definition": {
+      "match": "^(\\[)(\\^)(\\w+)(\\])(:)\\s*(.*)",
+      "captures": {
+        "1": { "name": "punctuation.definition.footnote.begin.typedown" },
+        "2": { "name": "punctuation.definition.footnote.caret.typedown" },
+        "3": { "name": "entity.name.footnote.typedown" },
+        "4": { "name": "punctuation.definition.footnote.end.typedown" },
+        "5": { "name": "punctuation.separator.footnote.typedown" },
+        "6": { "name": "string.other.footnote.typedown" }
       }
     },
     "md-emphasis": {

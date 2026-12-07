@@ -2,6 +2,10 @@
 (emphasis) @emphasis
 (strong_emphasis) @emphasis.strong
 (strikethrough) @strikethrough
+(highlight) @markup
+(highlight "==" @punctuation.delimiter)
+(comment) @comment
+(comment "%%" @punctuation.delimiter)
 
 ; Code and math spans
 (code_span_delimiter) @punctuation.delimiter

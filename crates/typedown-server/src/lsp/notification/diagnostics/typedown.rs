@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use lsp_server::Notification;
@@ -9,15 +10,17 @@ use typedown_lang::db::derived::check_schemas::check_schemas;
 use typedown_lang::db::derived::evaluate::evaluate_config::evaluate_config;
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
-use typedown_lang::db::derived::file_document_symbols::file_block_ids;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
+use typedown_lang::db::derived::name_resolver::file_document_symbols::file_document_symbols;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::derived::typechecker::typecheck::typecheck;
 use typedown_lang::db::types::{File, Project, ProjectRedNode};
 use typedown_lang::db::utils::{find_file_by_resource_name, is_content_file};
 use typedown_lang::integrations::lint::lint_markdown;
-use typedown_lang::syntax::ast::{AstNode, MdWikiLink, SourceFile};
+use typedown_lang::syntax::ast::{
+  AstNode, MdFootnoteDefinition, MdFootnoteRef, MdWikiLink, SourceFile,
+};
 use typedown_lang::syntax::diagnostic::{Severity, TdDiagnostic, TdDiagnosticKind};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
@@ -179,13 +182,13 @@ fn get_diagnostics_for_file(
     .filter_map(|diagnostic| to_lsp_diagnostic(diagnostic, rope))
     .collect();
 
-  // Lint warnings (markdown body only)
+  // Lint warnings
   let root = parse_result.ast(db).node.clone();
   if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
     for diagnostic in lint_markdown(&body) {
       lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
     }
-    for diagnostic in lint_broken_wiki_links(db, project, body.syntax()) {
+    for diagnostic in lint_body(db, project, body.syntax()) {
       lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
     }
   }
@@ -209,41 +212,112 @@ fn get_diagnostics_for_file(
   Notification::new(PublishDiagnostics::METHOD.to_string(), params)
 }
 
-/// Warn for `[[NoteName]]` links that don't resolve to any vault file
-fn lint_broken_wiki_links(
-  db: &TypedownDatabase,
-  project: Project,
-  node: &RedNode,
-) -> Vec<TdDiagnostic> {
+// Broken wiki links, broken footnote refs, and unused footnote definitions
+fn lint_body(db: &TypedownDatabase, project: Project, node: &RedNode) -> Vec<TdDiagnostic> {
   let mut diagnostics = Vec::new();
-  lint_wiki_links_in_node(db, project, node, &mut diagnostics);
+  let mut footnote_references: Vec<(String, usize, usize)> = Vec::new();
+  let mut footnote_definitions: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+
+  lint_body_walk(
+    db,
+    project,
+    node,
+    &mut diagnostics,
+    &mut footnote_references,
+    &mut footnote_definitions,
+  );
+
+  let referenced: BTreeSet<&str> = footnote_references
+    .iter()
+    .map(|(label, _, _)| label.as_str())
+    .collect();
+
+  for (label, start, end) in &footnote_references {
+    if !footnote_definitions.contains_key(label) {
+      diagnostics.push(TdDiagnostic {
+        kind: TdDiagnosticKind::BrokenFootnoteRef {
+          label: label.clone(),
+        },
+        severity: Severity::Warning,
+        start_offset: *start,
+        end_offset: *end,
+      });
+    }
+  }
+
+  for (label, (start, end)) in &footnote_definitions {
+    if !referenced.contains(label.as_str()) {
+      diagnostics.push(TdDiagnostic {
+        kind: TdDiagnosticKind::UnusedFootnoteDefinition {
+          label: label.clone(),
+        },
+        severity: Severity::Warning,
+        start_offset: *start,
+        end_offset: *end,
+      });
+    }
+  }
+
   diagnostics
 }
 
-fn lint_wiki_links_in_node(
+fn lint_body_walk(
   db: &TypedownDatabase,
   project: Project,
   node: &RedNode,
   diagnostics: &mut Vec<TdDiagnostic>,
+  footnote_references: &mut Vec<(String, usize, usize)>,
+  footnote_definitions: &mut BTreeMap<String, (usize, usize)>,
 ) {
   for child in node.children() {
-    if child.kind() == SyntaxKind::MdWikiLink {
-      if let Some(wiki_link) = MdWikiLink::cast(child.clone()) {
-        let resource_name = wiki_link.resource_name();
-        if !resource_name.is_empty()
-          && find_file_by_resource_name(db, project, &resource_name).is_none()
-        {
-          let (start, end) = child.trimmed_range();
-          diagnostics.push(TdDiagnostic {
-            kind: TdDiagnosticKind::BrokenWikiLink { resource_name },
-            severity: Severity::Warning,
-            start_offset: start,
-            end_offset: end,
-          });
+    match child.kind() {
+      SyntaxKind::MdWikiLink => {
+        if let Some(wiki_link) = MdWikiLink::cast(child.clone()) {
+          let resource_name = wiki_link.resource_name();
+          if !resource_name.is_empty()
+            && find_file_by_resource_name(db, project, &resource_name).is_none()
+          {
+            let (start, end) = child.trimmed_range();
+            diagnostics.push(TdDiagnostic {
+              kind: TdDiagnosticKind::BrokenWikiLink { resource_name },
+              severity: Severity::Warning,
+              start_offset: start,
+              end_offset: end,
+            });
+          }
         }
       }
-    } else {
-      lint_wiki_links_in_node(db, project, &child, diagnostics);
+      SyntaxKind::MdFootnoteRef => {
+        if let Some(footnote_ref) = MdFootnoteRef::cast(child.clone()) {
+          let (start, end) = child.trimmed_range();
+          footnote_references.push((footnote_ref.label(), start, end));
+        }
+      }
+      SyntaxKind::MdFootnoteDefinition => {
+        if let Some(footnote) = MdFootnoteDefinition::cast(child.clone()) {
+          let (start, end) = child.trimmed_range();
+          footnote_definitions.insert(footnote.label(), (start, end));
+        }
+        // Recurse into definition body to lint wiki links inside footnotes
+        lint_body_walk(
+          db,
+          project,
+          &child,
+          diagnostics,
+          footnote_references,
+          footnote_definitions,
+        );
+      }
+      _ => {
+        lint_body_walk(
+          db,
+          project,
+          &child,
+          diagnostics,
+          footnote_references,
+          footnote_definitions,
+        );
+      }
     }
   }
 }
@@ -254,8 +328,7 @@ fn lint_duplicate_block_ids(
   project: Project,
   file: File,
 ) -> Vec<TdDiagnostic> {
-  use std::collections::BTreeMap;
-  let symbols = file_block_ids(db, project, file).symbols(db);
+  let symbols = file_document_symbols(db, project, file);
   let mut seen: BTreeMap<String, bool> = BTreeMap::new();
   let mut diagnostics = Vec::new();
   for symbol in symbols {

@@ -68,6 +68,23 @@ You can also link to specific headings: [[alice#Skills]] or use display text: [[
 
 A link to a non-existent page like [[missing-page]] renders as broken.
 
+## Formatting
+
+==Highlighted text== stands out visually. %%This comment is hidden from the rendered page.%%
+
+This paragraph has a footnote[^1] and another[^setup].
+
+[^1]: Footnotes appear at the bottom of the page with backrefs
+[^setup]: See the [setup guide](tasks/setup-ci) for CI configuration
+
+## Callouts
+
+> [!note]
+> This is an Obsidian-style callout rendered natively
+
+> [!tip] Pro tip
+> You can add a custom title after the callout type
+
 ## Knowledge Graph
 
 [[[knowledge-graph]]]

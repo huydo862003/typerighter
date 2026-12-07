@@ -115,6 +115,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       _ if self.is_container_start(SKIP_NONE) => self.parse_container_block(indent),
       _ if self.is_container_shorthand_start(SKIP_NONE) => self.parse_container_shorthand(),
       _ if self.is_media_block_start(SKIP_NONE) => self.parse_media(),
+      _ if self.is_footnote_definition_start(SKIP_NONE) => self.parse_footnote_definition(),
       _ if self.is_link_reference_definition_start(SKIP_NONE) => {
         self.parse_link_reference_definition()
       }
@@ -166,6 +167,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
           } else {
             self.parse_wiki_link()
           }
+        } else if self.is_footnote_ref_start() {
+          self.parse_footnote_ref()
         } else {
           self.parse_link()
         }
@@ -177,6 +180,17 @@ impl<S: Utf8Stream> ParseCtx<S> {
           "**" | "__" => self.parse_bold(),
           "*" | "_" => self.parse_italic(),
           "~~" => self.parse_strikethrough(),
+          "==" => {
+            // Flanking rule: == only opens highlight if followed by non-space (like Obsidian)
+            if self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() != SyntaxKind::Whitespace {
+              self.parse_highlight()
+            } else {
+              let mut children = vec![];
+              self.advance_md(&mut children, SKIP_NONE);
+              (self.emit(SyntaxKind::MdText, &children), None)
+            }
+          }
+          "%%" => self.parse_comment(),
           "!" => {
             let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
             if second.token.kind() == SyntaxKind::LBracket {
@@ -327,6 +341,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a blockquote: `> ...`
+  /// Also handles `> [!type]` Obsidian-style callouts, which become MdContainerBlock
   /// INVARIANT: Expect the next token to be `>`
   pub(in crate::syntax::parse) fn parse_blockquote(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
@@ -340,6 +355,11 @@ impl<S: Utf8Stream> ParseCtx<S> {
           == ">",
       "[ParseCtx::parse_blockquote] Expected >"
     );
+
+    // Check for Obsidian callout: > [!type] optional title
+    if self.is_obsidian_callout_start() {
+      return self.parse_obsidian_callout();
+    }
 
     let mut children = vec![];
 
@@ -2364,6 +2384,114 @@ impl<S: Utf8Stream> ParseCtx<S> {
     result
   }
 
+  fn is_footnote_ref_start(&mut self) -> bool {
+    // [^label]
+    let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
+    if second.token.kind() != SyntaxKind::MdSymbol
+      || second.token.chars().collect::<String>() != "^"
+    {
+      return false;
+    }
+    matches!(
+      self.lex_ctx.peek_md_nth(2, SKIP_NONE).token.kind(),
+      SyntaxKind::Ident | SyntaxKind::MdNumber
+    )
+  }
+
+  pub(in crate::syntax::parse) fn parse_footnote_ref(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    let mut children = vec![];
+    // Consume [
+    self.advance_md(&mut children, SKIP_NONE);
+    // Consume ^
+    self.advance_md(&mut children, SKIP_NONE);
+    // Consume label
+    self.advance_md(&mut children, SKIP_NONE);
+    // Consume ]
+    self.consume_md(
+      &mut children,
+      SKIP_NONE,
+      SyntaxKind::RBracket,
+      TdDiagnosticKind::MissingSyntaxNode {
+        expected: SyntaxKind::RBracket,
+      }
+      .into_error(self.offset(), self.offset()),
+    );
+    (self.emit(SyntaxKind::MdFootnoteRef, &children), None)
+  }
+
+  pub(in crate::syntax::parse) fn parse_highlight(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    let mut children = vec![];
+    let open_offset = self.offset();
+
+    // Enter highlight context and consume opening `==`
+    self.expr_ctx_stack.enter(ExprCtx::MdHighlight);
+    self.advance_md(&mut children, SKIP_NONE);
+
+    loop {
+      // Closing `==`
+      let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
+      if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "==" {
+        self.advance_md(&mut children, SKIP_NONE);
+        break;
+      }
+      // Stop at block/EOF boundary if unclosed
+      if self.should_end_inline_element(&mut children) {
+        self.emit_diagnostic(
+          TdDiagnosticKind::UnclosedHighlight {}.into_error(open_offset, self.offset()),
+        );
+        break;
+      }
+      if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
+        self.advance_md(&mut children, SKIP_NONE);
+        continue;
+      }
+      // Parse nested inline content
+      let (inline, early_exit) = self.parse_md_inline_element();
+      children.push(inline);
+      if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdHighlight) {
+        self.expr_ctx_stack.exit(ExprCtx::MdHighlight);
+        return (self.emit(SyntaxKind::MdHighlight, &children), early_exit);
+      }
+    }
+
+    self.expr_ctx_stack.exit(ExprCtx::MdHighlight);
+    (self.emit(SyntaxKind::MdHighlight, &children), None)
+  }
+
+  pub(in crate::syntax::parse) fn parse_comment(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    let mut children = vec![];
+    let open_offset = self.offset();
+
+    // Enter comment context and consume opening `%%`
+    self.expr_ctx_stack.enter(ExprCtx::MdComment);
+    self.advance_md(&mut children, SKIP_NONE);
+
+    loop {
+      // Closing `%%`
+      let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
+      if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "%%" {
+        self.advance_md(&mut children, SKIP_NONE);
+        break;
+      }
+      // Stop at block/EOF boundary if unclosed
+      if self.should_end_inline_element(&mut children) {
+        self.emit_diagnostic(
+          TdDiagnosticKind::UnclosedComment {}.into_error(open_offset, self.offset()),
+        );
+        break;
+      }
+      if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
+        self.advance_md(&mut children, SKIP_NONE);
+        continue;
+      }
+      // Comments consume tokens as raw text, no inline parsing
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+
+    self.expr_ctx_stack.exit(ExprCtx::MdComment);
+    (self.emit(SyntaxKind::MdComment, &children), None)
+  }
+
   /// Parse a text run: consecutive plain text, including surrounding whitespace
   /// Consumes leading and trailing spaces
   pub(in crate::syntax::parse) fn parse_text(&mut self) -> (GreenNode, Option<ExprCtx>) {
@@ -2583,7 +2711,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       SyntaxKind::InlineMath | SyntaxKind::InlineCode => true,
       SyntaxKind::MdSymbol => {
         let text: String = next.token.chars().collect();
-        if matches!(text.as_str(), "*" | "_" | "**" | "***" | "~~") {
+        if matches!(text.as_str(), "*" | "_" | "**" | "***" | "~~" | "==" | "%%") {
           return true;
         }
         // `![` starts a media embed
@@ -2732,7 +2860,154 @@ impl<S: Utf8Stream> ParseCtx<S> {
       && self.lex_ctx.peek_md_nth(1, no_ws).token.kind() == SyntaxKind::Whitespace
   }
 
-  // Check whether the current line starts a link reference definition (`[label]: url`)
+  fn is_obsidian_callout_start(&mut self) -> bool {
+    let mut offset = 1;
+    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      offset += 1;
+    }
+    // [
+    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() != SyntaxKind::LBracket {
+      return false;
+    }
+    offset += 1;
+    // !
+    let bang = &self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token;
+    if bang.kind() != SyntaxKind::MdSymbol || bang.chars().collect::<String>() != "!" {
+      return false;
+    }
+    offset += 1;
+    // ident (callout type)
+    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() != SyntaxKind::Ident {
+      return false;
+    }
+    offset += 1;
+    // ]
+    self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() == SyntaxKind::RBracket
+  }
+
+  // Obsidian callout: > [!type] optional title, followed by > prefixed body lines
+  fn parse_obsidian_callout(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    let mut children = vec![];
+
+    self.expr_ctx_stack.enter(ExprCtx::MdBlockQuote);
+
+    // Consume `>`
+    self.advance_md(&mut children, SKIP_NONE);
+
+    // Consume optional space after `>`
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+
+    // Consume [!type] - the [ ! ident ] tokens
+    self.advance_md(&mut children, SKIP_NONE); // [
+    self.advance_md(&mut children, SKIP_NONE); // !
+    // Consume kebab-case callout type (e.g. "note", "warning")
+    self.consume_kebab_ident(&mut children);
+    self.advance_md(&mut children, SKIP_NONE); // ]
+
+    // Consume optional whitespace + title text on the same line
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+    // Consume any remaining title text until newline
+    while !matches!(
+      self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
+      SyntaxKind::Newline | SyntaxKind::Eof
+    ) {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+
+    // Parse remaining blockquote body as container content
+    let mut slot_children = vec![];
+    loop {
+      let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+      if next_kind == SyntaxKind::Eof {
+        break;
+      }
+      if matches!(next_kind, SyntaxKind::Newline) {
+        if self.peek_md_newline_and_prefix(MD_PREFIX_LAX).is_none() {
+          break;
+        }
+        self.consume_md_newline_and_prefix(&mut slot_children);
+        continue;
+      }
+
+      let (block, early_exit) = self.parse_md_block_element(0);
+      slot_children.push(block);
+      if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdBlockQuote) {
+        // Wrap slot children into a MdContainerSlot
+        if !slot_children.is_empty() {
+          children.push(self.emit(SyntaxKind::MdContainerSlot, &slot_children));
+        }
+        self.expr_ctx_stack.exit(ExprCtx::MdBlockQuote);
+        return (
+          self.emit(SyntaxKind::MdContainerBlock, &children),
+          early_exit,
+        );
+      }
+      if early_exit == Some(ExprCtx::MdBlockQuote) {
+        break;
+      }
+    }
+
+    if !slot_children.is_empty() {
+      children.push(self.emit(SyntaxKind::MdContainerSlot, &slot_children));
+    }
+
+    self.expr_ctx_stack.exit(ExprCtx::MdBlockQuote);
+    (self.emit(SyntaxKind::MdContainerBlock, &children), None)
+  }
+
+  fn is_footnote_definition_start(&mut self, skip: usize) -> bool {
+    if self.lex_ctx.peek_md(skip).token.kind() != SyntaxKind::LBracket {
+      return false;
+    }
+    let second = &self.lex_ctx.peek_md_nth(1, skip).token;
+    if second.kind() != SyntaxKind::MdSymbol || second.chars().collect::<String>() != "^" {
+      return false;
+    }
+    if !matches!(
+      self.lex_ctx.peek_md_nth(2, skip).token.kind(),
+      SyntaxKind::Ident | SyntaxKind::MdNumber
+    ) {
+      return false;
+    }
+    let after_label = &self.lex_ctx.peek_md_nth(3, skip).token;
+    if after_label.kind() != SyntaxKind::RBracket {
+      return false;
+    }
+    let colon = &self.lex_ctx.peek_md_nth(4, skip).token;
+    colon.kind() == SyntaxKind::MdSymbol && colon.chars().collect::<String>() == ":"
+  }
+
+  fn parse_footnote_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    let mut children = vec![];
+    // Consume [^label]:
+    self.advance_md(&mut children, SKIP_NONE); // [
+    self.advance_md(&mut children, SKIP_NONE); // ^
+    self.advance_md(&mut children, SKIP_NONE); // label
+    self.advance_md(&mut children, SKIP_NONE); // ]
+    self.advance_md(&mut children, SKIP_NONE); // :
+
+    // Skip whitespace after :
+    while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+
+    // Consume the rest of the line as inline content
+    loop {
+      let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+      if matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
+        break;
+      }
+      let (inline, _) = self.parse_md_inline_element();
+      children.push(inline);
+    }
+
+    (self.emit(SyntaxKind::MdFootnoteDefinition, &children), None)
+  }
+
   fn is_link_reference_definition_start(&mut self, skip: usize) -> bool {
     if self.lex_ctx.peek_md(skip).token.kind() != SyntaxKind::LBracket {
       return false;

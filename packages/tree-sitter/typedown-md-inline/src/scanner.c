@@ -349,7 +349,8 @@ static bool scan_text_content(Scanner *scanner, TSLexer *lexer,
     if (current == '*' || current == '_' || current == '`' || current == '$' ||
         current == '[' || current == ']' || current == '!' || current == '\\' ||
         current == '{' || current == '}' || current == '(' || current == ')' ||
-        current == '^' || current == '@' || current == '~') {
+        current == '^' || current == '@' || current == '~' ||
+        current == '=' || current == '%') {
       break;
     }
 

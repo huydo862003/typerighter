@@ -52,7 +52,8 @@ pub fn get_symbol_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResu
     }
     SymbolKind::DocumentHeading(_, _, _, _, _)
     | SymbolKind::DocumentReferenceLink(_, _, _, _)
-    | SymbolKind::DocumentBlockId(_, _, _, _) => TypResult::new(db, None, vec![]),
+    | SymbolKind::DocumentBlockId(_, _, _, _)
+    | SymbolKind::DocumentFootnoteDefinition(_, _, _, _) => TypResult::new(db, None, vec![]),
   }
 }
 

@@ -8,8 +8,8 @@ use crate::db::derived::get_vault_config::get_vault_config;
 use crate::db::types::{File, Project};
 use crate::db::utils::strip_content_extension;
 
-/// Per-project file lookup index, built once and memoized.
-/// Enables O(log n) wiki link resolution instead of scanning all vault files.
+/// Per-project file lookup index, built once and memoized
+/// Enables O(log n) wiki link resolution instead of scanning all vault files
 #[query_derived]
 pub struct VaultFileIndex<'db> {
   /// exact stem -> shallowest-path file

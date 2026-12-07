@@ -73,7 +73,8 @@ pub(crate) fn evaluate_typ_unvalidated<'db>(
     SymbolKind::FuncParam(_, _, _, _) => TypResult::new(db, None, vec![]),
     SymbolKind::DocumentHeading(_, _, _, _, _)
     | SymbolKind::DocumentReferenceLink(_, _, _, _)
-    | SymbolKind::DocumentBlockId(_, _, _, _) => TypResult::new(db, None, vec![]),
+    | SymbolKind::DocumentBlockId(_, _, _, _)
+    | SymbolKind::DocumentFootnoteDefinition(_, _, _, _) => TypResult::new(db, None, vec![]),
   }
 }
 
@@ -394,9 +395,9 @@ pub(crate) fn resolve_property_descriptor<'db>(
     return None;
   }
 
-  let default_obj = default_value.and_then(|def_node| {
-    let file_scope = get_file_runtime_scope(db, def_node.project, def_node.file);
-    evaluate_node(db, def_node, file_scope).value(db)
+  let default_obj = default_value.and_then(|definition_node| {
+    let file_scope = get_file_runtime_scope(db, definition_node.project, definition_node.file);
+    evaluate_node(db, definition_node, file_scope).value(db)
   });
 
   let computed_func = computed_func_value.map(Either::<ProjectRedNode, TdObjEnum>::Left);

@@ -451,6 +451,10 @@ impl<'a> MarkdownExporter<'a> {
       return;
     }
 
+    if node.kind() == SyntaxKind::MdComment {
+      return;
+    }
+
     for child in node.children() {
       self.emit_inline(&child);
     }

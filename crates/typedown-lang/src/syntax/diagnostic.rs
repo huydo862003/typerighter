@@ -67,6 +67,10 @@ pub enum TdDiagnosticKind {
   UnclosedItalic,
   #[message("unclosed strikethrough span")]
   UnclosedStrikethrough,
+  #[message("unclosed highlight span")]
+  UnclosedHighlight,
+  #[message("unclosed comment")]
+  UnclosedComment,
   #[message("unclosed bold-italic span")]
   UnclosedBoldItalic,
   #[message("italic closing delimiter does not match opening delimiter")]
@@ -159,6 +163,10 @@ pub enum TdDiagnosticKind {
   InvalidFrefPath { path: String },
   #[message("cannot resolve identifier '{name}'")]
   UnresolvedIdentifier { name: String },
+  #[message("cannot resolve reference link label '{label}'")]
+  UnresolvedLinkReference { label: String },
+  #[message("duplicate reference link label '{label}'")]
+  DuplicateLinkReference { label: String },
   #[message(
     "invalid import path '{path}': must start with '/' (absolute) or './' / '../' (relative)"
   )]
@@ -229,6 +237,10 @@ pub enum TdDiagnosticKind {
   BrokenWikiLink { resource_name: String },
   #[message("duplicate block ID '^{block_id}' in this file")]
   DuplicateBlockId { block_id: String },
+  #[message("footnote reference '[^{label}]' has no matching definition")]
+  BrokenFootnoteRef { label: String },
+  #[message("footnote definition '[^{label}]' is never referenced")]
+  UnusedFootnoteDefinition { label: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Encodable, Decodable, StableHash, StableCompare)]

@@ -191,8 +191,8 @@ impl MdBody {
   MdHeading, MdParagraph, MdBlockquote, MdTable,
   MdBulletList, MdOrderedList, MdContainerBlock, MdContainerShorthand,
   MdLink, MdMedia,
-  MdBold, MdItalic, MdBoldItalic, MdStrikethrough,
-  MdText, MdHtmlEntity,
+  MdBold, MdItalic, MdBoldItalic, MdStrikethrough, MdHighlight, MdComment,
+  MdFootnoteRef, MdText, MdHtmlEntity,
 ])]
 pub enum MdNode {}
 
@@ -200,14 +200,14 @@ pub enum MdNode {}
   MdHeading, MdParagraph, MdBlockquote, MdTable,
   MdBulletList, MdOrderedList, MdContainerBlock, MdContainerShorthand,
   MathBlock, CodeBlock,
-  MdMedia, MdHorizontalRule,
+  MdMedia, MdHorizontalRule, MdFootnoteDefinition,
 ])]
 pub enum MdBlockElement {}
 
 #[wrapper_ast_node(SyntaxKind = [
   MdLink, MdMedia,
-  MdWikiLink, MdBlockId,
-  MdBold, MdItalic, MdBoldItalic, MdStrikethrough,
+  MdWikiLink, MdFootnoteRef, MdBlockId,
+  MdBold, MdItalic, MdBoldItalic, MdStrikethrough, MdHighlight, MdComment,
   MdText, MdHtmlEntity,
   InlineCode, InlineMath,
   CodeLit, MathLit,
@@ -939,6 +939,62 @@ pub struct MdStrikethrough(RedNode);
 impl MdStrikethrough {
   pub fn inline_elements(&self) -> impl Iterator<Item = MdInlineElement> {
     children::<MdInlineElement>(&self.0)
+  }
+}
+
+/// Represented by: [^label]
+#[derive(Clone, PartialEq, Eq, Hash, AstNode)]
+pub struct MdFootnoteRef(RedNode);
+
+impl MdFootnoteRef {
+  pub fn label(&self) -> String {
+    self
+      .0
+      .children()
+      .filter(|child| matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber))
+      .map(|child| child.text())
+      .collect::<Vec<_>>()
+      .join("")
+  }
+}
+
+/// Represented by: [^label]: definition text
+#[derive(Clone, PartialEq, Eq, Hash, AstNode)]
+pub struct MdFootnoteDefinition(RedNode);
+
+impl MdFootnoteDefinition {
+  pub fn label(&self) -> String {
+    self
+      .0
+      .children()
+      .filter(|child| matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber))
+      .map(|child| child.text())
+      .collect::<Vec<_>>()
+      .join("")
+  }
+
+  pub fn inline_elements(&self) -> impl Iterator<Item = MdInlineElement> {
+    children::<MdInlineElement>(&self.0)
+  }
+}
+
+/// Represented by: ==highlight==
+#[derive(Clone, PartialEq, Eq, Hash, AstNode)]
+pub struct MdHighlight(RedNode);
+
+impl MdHighlight {
+  pub fn inline_elements(&self) -> impl Iterator<Item = MdInlineElement> {
+    children::<MdInlineElement>(&self.0)
+  }
+}
+
+/// Represented by: %%comment%%
+#[derive(Clone, PartialEq, Eq, Hash, AstNode)]
+pub struct MdComment(RedNode);
+
+impl MdComment {
+  pub fn value(&self) -> String {
+    self.0.text()
   }
 }
 

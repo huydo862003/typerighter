@@ -36,6 +36,8 @@ pub enum ReferenceKind {
   MdLink = 2,
   /// A wiki link that resolves to the symbol (e.g. `[[Note#Heading]]`)
   WikiLink = 3,
+  /// A footnote ref that resolves to its definition (e.g. `[^1]`)
+  FootnoteRef = 4,
 }
 
 impl Encodable for ReferenceKind {
@@ -236,6 +238,11 @@ fn collect_references_in_md_block(
     MdBlockElement::MdMedia(media) => {
       collect_references_in_md_link_url(db, project, file, media.syntax(), map);
     }
+    MdBlockElement::MdFootnoteDefinition(def) => {
+      for inline in def.inline_elements() {
+        collect_references_in_md_inline(db, inline, project, file, map);
+      }
+    }
     MdBlockElement::MdContainerShorthand(_)
     | MdBlockElement::MathBlock(_)
     | MdBlockElement::CodeBlock(_)
@@ -291,6 +298,13 @@ fn collect_references_in_md_node(
         collect_references_in_md_inline(db, inline, project, file, map);
       }
     }
+    MdNode::MdHighlight(highlight) => {
+      for inline in highlight.inline_elements() {
+        collect_references_in_md_inline(db, inline, project, file, map);
+      }
+    }
+    MdNode::MdComment(_) => {}
+    MdNode::MdFootnoteRef(_) => {}
     MdNode::MdLink(link) => {
       collect_references_in_md_link_url(db, project, file, link.syntax(), map);
     }
@@ -338,6 +352,24 @@ fn collect_references_in_md_inline(
     MdInlineElement::MdStrikethrough(strikethrough) => {
       for inner in strikethrough.inline_elements() {
         collect_references_in_md_inline(db, inner, project, file, map);
+      }
+    }
+    MdInlineElement::MdHighlight(highlight) => {
+      for inner in highlight.inline_elements() {
+        collect_references_in_md_inline(db, inner, project, file, map);
+      }
+    }
+    MdInlineElement::MdComment(_) => {}
+    MdInlineElement::MdFootnoteRef(footnote_ref) => {
+      let project_node = ProjectRedNode::new(project, file, footnote_ref.syntax().clone());
+      if let Some(target_symbol) = referee(db, project_node.clone()).value(db) {
+        map
+          .entry(target_symbol.definition_id(db).to_string())
+          .or_default()
+          .push(Reference {
+            node: project_node,
+            kind: ReferenceKind::FootnoteRef,
+          });
       }
     }
     MdInlineElement::MdLink(link) => {

@@ -11,6 +11,7 @@ No global install needed. Run this in an empty directory:
 ```sh
 mkdir my-site && cd my-site
 npx typerighter init
+npm install
 ```
 
 The CLI prompts for a project name, site title, description, and origin URL. It then offers to install dependencies and set up your editor - say yes to both.
@@ -86,50 +87,9 @@ With the LSP running, you get:
 - Inline type errors as you type
 - Go-to-definition, find references, and rename across the vault
 
-## 5. Explore the site
-
-The generated site ships with features you can use right away:
-
-- Press `/` to search across all pages
-- Press `Ctrl+G` (`Cmd+G` on macOS) to open the knowledge graph overlay
-- Headings appear in a table of contents in the right sidebar
-- All pages are listed in the left sidebar, organized by directory
-
-## 6. Deploy
-
-```sh
-npm run build
-```
-
-The output goes to `dist/` - a self-contained static site. Deploy it to GitHub Pages, Netlify, Vercel, Cloudflare Pages, or any file host.
-
-## 7. Add flashcards
-
-Typedown has built-in flashcards for active recall. Add a `flashcard` container anywhere in a page:
-
-```markdown{title=vault/biology/cell-structure.td}
-## Cell membrane
-
-The cell membrane controls what enters and leaves the cell.
-
-:::flashcard
-What is the main function of the cell membrane?
-
-=== key
-To control the movement of substances in and out of the cell
-:::
-```
-
-Collect all flashcards in a folder into a reviewable deck:
-
-```markdown{title=vault/biology/index.td}
-[[[deck-set {name="Biology"}]]]
-```
-
-The deck uses spaced repetition (SM-2) to schedule reviews. Cards you get right appear less often. Progress saves across sessions.
-
 ## What comes next
 
+- [Flashcards](03-flashcards) - built-in flashcards and spaced repetition decks
 - [Typedown syntax](../02-typedown-syntax/index) - schemas, frontmatter, markdown, and expressions
 - [Custom components](../02-typedown-syntax/05-custom-components) - flashcards, decks, grids, and the knowledge graph
 - [CLI reference](02-cli) - all commands and options

@@ -1,0 +1,27 @@
+================
+Highlight
+================
+==highlighted text==
+---
+
+(inline
+  (highlight))
+
+================
+Comment
+================
+%%hidden comment%%
+---
+
+(inline
+  (comment))
+
+================
+Highlight with nested bold
+================
+==**bold** text==
+---
+
+(inline
+  (highlight
+    (strong_emphasis)))

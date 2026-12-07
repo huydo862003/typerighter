@@ -57,6 +57,8 @@ export default grammar({
         $.strong_emphasis,
         $.emphasis,
         $.strikethrough,
+        $.highlight,
+        $.comment,
         $.code_span,
         $.math_span,
         $.inline_link,
@@ -109,6 +111,22 @@ export default grammar({
         repeat1($._inline_element),
         $._strikethrough_close,
       ),
+
+    // ==text==
+    highlight: ($) =>
+      prec.left(seq(
+        '==',
+        repeat1($._inline_element),
+        '==',
+      )),
+
+    // %%text%%
+    comment: ($) =>
+      prec.left(seq(
+        '%%',
+        repeat1($._inline_element),
+        '%%',
+      )),
 
     code_span: ($) =>
       seq(

@@ -132,3 +132,60 @@ fn export_html_nested_container_with_props() {
     "inner grid-cell should have col-span prop: {content}"
   );
 }
+
+#[test]
+fn export_obsidian_callout_note() {
+  let (db, project, file) = load_vault_fixture("evaluate/my_vault", "obsidian_callout.td");
+  let exported = export_page_resource_html(&db, project, file).expect("should export");
+  let content = &exported.content;
+  assert!(
+    content.contains(r#"<div class="note td-callout"><p class="td-callout-title td-callout-title-default">NOTE</p>"#),
+    "should render > [!note] as callout: {content}"
+  );
+  assert!(
+    content.contains("This is a note callout"),
+    "callout body should be present: {content}"
+  );
+}
+
+#[test]
+fn export_footnotes() {
+  let (db, project, file) = load_vault_fixture("evaluate/my_vault", "footnotes.td");
+  let exported = export_page_resource_html(&db, project, file).expect("should export");
+  let content = &exported.content;
+  assert!(
+    content
+      .contains(r##"<sup class="td-footnote-ref"><a href="#fn-1" id="fnref-1">[1]</a></sup>"##),
+    "should render [^1] as footnote ref: {content}"
+  );
+  assert!(
+    content.contains(
+      r##"<sup class="td-footnote-ref"><a href="#fn-note" id="fnref-note">[2]</a></sup>"##
+    ),
+    "should render [^note] as footnote ref: {content}"
+  );
+  assert!(
+    content.contains(r##"<section class="td-footnotes">"##),
+    "should have footnotes section: {content}"
+  );
+  assert!(
+    content.contains(r##"<li id="fn-1">"##),
+    "should have footnote definition: {content}"
+  );
+  assert!(
+    content.contains("First footnote definition"),
+    "footnote body should be present: {content}"
+  );
+}
+
+#[test]
+fn export_obsidian_callout_with_custom_title() {
+  let (db, project, file) = load_vault_fixture("evaluate/my_vault", "obsidian_callout.td");
+  let exported = export_page_resource_html(&db, project, file).expect("should export");
+  let content = &exported.content;
+  assert!(
+    content
+      .contains(r#"<div class="warning td-callout"><p class="td-callout-title">Custom title</p>"#),
+    "should render > [!warning] Custom title as callout with custom title: {content}"
+  );
+}

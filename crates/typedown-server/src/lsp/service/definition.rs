@@ -135,6 +135,11 @@ pub fn resolve_definition(
     return Some(response);
   }
 
+  // Footnote ref: [^label] -> jump to [^label]: definition
+  if let Some(response) = resolve_footnote_definition(analysis, db, project, file, &node) {
+    return Some(response);
+  }
+
   // Wiki link: [[Note]], [[Note#Heading]], [[Note#^blockid]], [[#Heading]]
   if let Some(response) = resolve_wiki_link_definition(analysis, db, project, file, &node) {
     return Some(response);
@@ -458,6 +463,39 @@ fn get_fref_target(
       .or_else(|| Some(root_dir.join(&path_string)));
   }
   None
+}
+
+fn resolve_footnote_definition(
+  analysis: &Analysis,
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  node: &RedNode,
+) -> Option<GotoDefinitionResponse> {
+  let reference_node = find_ancestor(node, SyntaxKind::MdFootnoteRef)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, reference_node)).value(db)?;
+
+  let SymbolKind::DocumentFootnoteDefinition(_, target_file, ref definition_node, _) =
+    symbol.kind(db)
+  else {
+    return None;
+  };
+
+  let path = target_file.handle(db).path()?.clone();
+  let scheme = analysis
+    .scheme_map
+    .get(&path)
+    .map(String::as_str)
+    .unwrap_or("file");
+  let target_uri = path_to_uri(&path, scheme);
+  let rope = analysis.file_rope(&path)?;
+  let (start_offset, end_offset) = definition_node.node.trimmed_range();
+  let start = byte_offset_to_lsp_position(&rope, start_offset);
+  let end = byte_offset_to_lsp_position(&rope, end_offset);
+  Some(GotoDefinitionResponse::Scalar(Location {
+    uri: target_uri,
+    range: Range { start, end },
+  }))
 }
 
 #[cfg(test)]

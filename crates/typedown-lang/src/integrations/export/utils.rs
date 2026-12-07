@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::db::utils::{is_external_url, normalize_joined_path, prepend_base_path};
 use crate::syntax::red::RedNode;
+use crate::syntax::syntax_kind::SyntaxKind;
 
 pub use crate::db::utils::is_callout;
 
@@ -73,6 +74,9 @@ pub fn extract_plain_text(node: &RedNode) -> String {
 }
 
 fn collect_plain_text(node: &RedNode, buf: &mut String) {
+  if node.kind() == SyntaxKind::MdComment {
+    return;
+  }
   if let Some(token) = node.as_token() {
     let text = token.text().unwrap_or("");
     if !is_delimiter(text) {
@@ -88,7 +92,7 @@ fn collect_plain_text(node: &RedNode, buf: &mut String) {
 fn is_delimiter(text: &str) -> bool {
   matches!(
     text,
-    "**" | "*" | "_" | "~~" | "***" | "[" | "]" | "(" | ")" | "!"
+    "**" | "*" | "_" | "~~" | "==" | "%%" | "***" | "[" | "]" | "(" | ")" | "!"
   )
 }
 

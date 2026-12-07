@@ -41,6 +41,7 @@ import TdSidebarIcons from './components/TdSidebarIcons.vue';
 import TdSkeleton from './components/TdSkeleton.vue';
 import TdCommandPalette from './components/TdCommandPalette.vue';
 import TdKnowledgeGraph from './components/custom/knowledge-graph/TdKnowledgeGraph.vue';
+import TdSidePanel from './components/TdSidePanel.vue';
 import TdKbdShortcut from './components/TdKbdShortcut.vue';
 import TdTooltip from './components/TdTooltip.vue';
 import TdShortcutsDialog from './components/TdShortcutsDialog.vue';
@@ -75,6 +76,9 @@ import {
   SIDEBAR_MIN_WIDTH,
   SIDEBAR_MAX_WIDTH,
 } from './composables/client-preferences/useSidebarConfig';
+import {
+  provideSidePanel,
+} from './composables/useSidePanel';
 import {
   useMenu,
 } from './composables/useMenu';
@@ -298,15 +302,24 @@ useGlobalHotkey([
   ignoreWhenTyping: true,
 });
 
-// Ctrl+G / Cmd+G - toggle knowledge graph overlay
-const graphOpen = ref(false);
+// Side panel (shared between knowledge graph, PDF viewer, etc.)
+const sidePanel = provideSidePanel();
 
 function openGraph () {
-  graphOpen.value = true;
+  sidePanel.open(TdKnowledgeGraph, {
+    title: 'Knowledge graph',
+    props: {
+      hideExpand: true,
+    },
+  });
 }
 
 function toggleGraph () {
-  graphOpen.value = !graphOpen.value;
+  if (sidePanel.isOpen.value) {
+    sidePanel.close();
+  } else {
+    openGraph();
+  }
 }
 
 provide('openGraphOverlay', openGraph);
@@ -721,6 +734,8 @@ function shrinkSidebar () {
 
         <TdRail class="td-rail" />
       </div>
+
+      <TdSidePanel />
     </div>
 
     <TdFooter />
@@ -735,13 +750,6 @@ function shrinkSidebar () {
     <TdShortcutsDialog
       :open="shortcutsOpen"
       @close="closeShortcuts"
-    />
-
-    <!-- Knowledge graph overlay -->
-    <TdKnowledgeGraph
-      v-if="graphOpen"
-      overlay
-      @close="toggleGraph"
     />
   </div>
 </template>

@@ -53,7 +53,9 @@ pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<V
           .unwrap_or_else(|| get_node_trimmed_range(&reference_rope, &reference.node.node)),
         ReferenceKind::MdLink => md_link_url_range(&reference_rope, &reference.node.node)
           .unwrap_or_else(|| get_node_trimmed_range(&reference_rope, &reference.node.node)),
-        ReferenceKind::WikiLink => get_node_trimmed_range(&reference_rope, &reference.node.node),
+        ReferenceKind::WikiLink | ReferenceKind::FootnoteRef => {
+          get_node_trimmed_range(&reference_rope, &reference.node.node)
+        }
       };
       let scheme = analysis
         .scheme_map

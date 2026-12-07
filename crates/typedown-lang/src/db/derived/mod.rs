@@ -2,7 +2,6 @@ pub mod builtin_schemas;
 pub mod check_custom_components;
 pub mod check_schemas;
 pub mod evaluate;
-pub mod file_document_symbols;
 pub mod get_builtin_typs;
 pub mod get_component_contract;
 pub mod get_vault_config;

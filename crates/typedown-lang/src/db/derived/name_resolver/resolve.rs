@@ -10,8 +10,8 @@ use crate::db::derived::name_resolver::referee::referee;
 use crate::db::types::{File, Project, ProjectRedNode, ResolveResult, SymbolKind};
 use crate::db::utils::resolve_fref_path;
 use crate::syntax::ast::{
-  AstNode, Expr, IdentLit, InterpFragment, MdLinkReferenceDefinition, SourceFile, StringLit,
-  YamlOpKind,
+  AstNode, Expr, IdentLit, InterpFragment, MdLinkReferenceDefinition, MdReferenceLink, SourceFile,
+  StringLit, YamlOpKind,
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -258,12 +258,16 @@ fn collect_unresolved_in_md_body(
     return;
   }
   // Check that reference-style links ([text][label] / [label][]) resolve to a definition
-  if node.kind() == SyntaxKind::MdReferenceLink {
+  if let Some(reference_link) = MdReferenceLink::cast(node.clone()) {
     let project_node = ProjectRedNode::new(project, file, node.clone());
     if referee(db, project_node).value(db).is_none() {
       let (start, end) = node.trimmed_range();
-      diagnostics
-        .push(TdDiagnosticKind::UnresolvedIdentifier { name: node.text() }.into_error(start, end));
+      diagnostics.push(
+        TdDiagnosticKind::UnresolvedLinkReference {
+          label: reference_link.label(),
+        }
+        .into_error(start, end),
+      );
     }
     return;
   }
@@ -303,7 +307,7 @@ fn check_duplicate_link_reference_definition(
     && first_definition.node.start_offset() != node.start_offset()
   {
     let (start, end) = label_node.trimmed_range();
-    diagnostics.push(TdDiagnosticKind::DuplicateKey { key: label }.into_error(start, end));
+    diagnostics.push(TdDiagnosticKind::DuplicateLinkReference { label }.into_error(start, end));
   }
 }
 

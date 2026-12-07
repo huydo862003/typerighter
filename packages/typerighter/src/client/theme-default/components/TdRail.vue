@@ -69,6 +69,7 @@ const activeTocId = useActiveTocHeading(() => flatHeadings.value);
   height: calc(100vh - var(--td-header-height));
   overflow: visible;
   z-index: 0;
+  pointer-events: none;
 }
 
 .td-rail-inner {
@@ -82,14 +83,15 @@ const activeTocId = useActiveTocHeading(() => flatHeadings.value);
   position: absolute;
   right: 12px;
   top: 80px;
-  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 7px;
+  padding: 8px;
+  margin: -8px;
   opacity: 1;
   overflow: hidden;
   transition: opacity var(--duration-td-fast) var(--ease-td-out-quart);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .td-rail:hover .td-rail-indicators {

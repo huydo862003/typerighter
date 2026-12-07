@@ -32,8 +32,17 @@ export function activate (context: ExtensionContext) {
   context.subscriptions.push(SchemaTemplateManager.getInstance());
   context.subscriptions.push(PasteHandlerManager.getInstance());
   context.subscriptions.push(ListContinuationManager.getInstance());
-  context.subscriptions.push(PreviewManager.getInstance());
+  const previewManager = PreviewManager.getInstance();
+
+  context.subscriptions.push(previewManager);
   context.subscriptions.push(DecorationManager.getInstance());
+
+  // Forward Ctrl+G to preview iframe for knowledge graph toggle
+  context.subscriptions.push(
+    commands.registerCommand('typedown.previewToggleGraph', () => {
+      previewManager.sendShortcut('g', true);
+    }),
+  );
 
   // Create Linked Resource command: triggers code actions filtered to linking actions
   context.subscriptions.push(

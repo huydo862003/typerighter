@@ -2,7 +2,8 @@ use typedown_macros::query_derived;
 use typedown_types::either::Either;
 
 use crate::syntax::ast::{
-  AstNode, CallExpr, IdentLit, MdReferenceLink, MdWikiLink, StringLit, WikiLinkFragment,
+  AstNode, CallExpr, IdentLit, MdFootnoteRef, MdReferenceLink, MdWikiLink, StringLit,
+  WikiLinkFragment,
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -35,8 +36,21 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
       return resolve_ident(db, project_node, format!("@link_ref:{label}"));
     }
   }
-  if let Some(wiki_link) = MdWikiLink::cast(node) {
-    return resolve_wiki_link(db, project_node.project, project_node.file, &wiki_link);
+  match node.kind() {
+    SyntaxKind::MdWikiLink => {
+      if let Some(wiki_link) = MdWikiLink::cast(node) {
+        return resolve_wiki_link(db, project_node.project, project_node.file, &wiki_link);
+      }
+    }
+    SyntaxKind::MdFootnoteRef => {
+      if let Some(footnote_ref) = MdFootnoteRef::cast(node) {
+        let label = footnote_ref.label();
+        if !label.is_empty() {
+          return resolve_ident(db, project_node, format!("@footnote:{label}"));
+        }
+      }
+    }
+    _ => {}
   }
   MaybeSymbol::new(db, None)
 }

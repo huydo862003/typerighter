@@ -225,11 +225,7 @@ export function useGraphRenderer (
       links,
     });
 
-    // Defer fit to after the first render frame so the renderer
-    // knows actual node positions on canvas
-    if (0 < nodes.length) {
-      requestAnimationFrame(() => graph?.zoomToFit(0, 40));
-    }
+    // onEngineStop handles zoomToFit after simulation converges
   }
 
   function paintNode (

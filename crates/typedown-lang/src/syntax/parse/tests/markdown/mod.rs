@@ -3,14 +3,18 @@ use crate::syntax::diagnostic::*;
 
 mod blockquotes;
 mod blocks;
+mod comment;
 mod container_blocks;
 mod container_props;
 mod error_recovery;
+mod footnotes;
 mod headings;
+mod highlight;
 mod inline;
 mod links_and_media;
 mod lists;
 mod loose_lists;
+mod obsidian_callouts;
 mod reference_links;
 mod tables;
 mod wiki_links;

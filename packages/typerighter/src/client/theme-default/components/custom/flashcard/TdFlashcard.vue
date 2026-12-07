@@ -130,6 +130,7 @@ defineExpose({
 
 <style scoped>
 .td-flashcard {
+  margin: 1.5rem 0;
   /* Both faces share one grid cell, so the card grows to fit the taller of
      the two instead of being sized by the question alone */
   display: grid;

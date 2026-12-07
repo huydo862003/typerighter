@@ -74,6 +74,7 @@
     "@vitejs/plugin-vue": "^6.0.10",
     "cac": "^7.1.0",
     "katex": "^0.19.1",
+    "pdfjs-dist": "^6.5.438",
     "picocolors": "^1.1.1",
     "shiki": "^4.6.0",
     "striptags": "^3.2.0",
