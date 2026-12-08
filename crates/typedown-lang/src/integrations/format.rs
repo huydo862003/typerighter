@@ -44,6 +44,8 @@ fn format_block_sequence(out: &mut String, blocks: &[RedNode], indent: &str) {
     if index > 0
       && !(blocks[index - 1].kind() == SyntaxKind::MdLinkReferenceDefinition
         && block.kind() == SyntaxKind::MdLinkReferenceDefinition)
+      && !(blocks[index - 1].kind() == SyntaxKind::MdFootnoteDefinition
+        && block.kind() == SyntaxKind::MdFootnoteDefinition)
     {
       ensure_blank_line(out);
     }
@@ -62,10 +64,15 @@ fn format_block(out: &mut String, node: &RedNode, indent: &str) {
     SyntaxKind::CodeBlock | SyntaxKind::MathBlock => emit_verbatim_block(out, node, indent),
     // Blank line separators: just emit a newline
     SyntaxKind::MdBlankLine => out.push('\n'),
-    _ => {
-      // Tables, paragraphs, horizontal rules: emit source text
-      emit_source_lines(out, node, indent);
-    }
+    // Pass-through blocks: emit source text as-is
+    SyntaxKind::MdFootnoteDefinition
+    | SyntaxKind::MdLinkReferenceDefinition
+    | SyntaxKind::MdParagraph
+    | SyntaxKind::MdTable
+    | SyntaxKind::MdHorizontalRule
+    | SyntaxKind::MdMedia
+    | SyntaxKind::MdContainerShorthand => emit_source_lines(out, node, indent),
+    _ => emit_source_lines(out, node, indent),
   }
 }
 
@@ -189,6 +196,7 @@ fn is_block_element(kind: SyntaxKind) -> bool {
       | SyntaxKind::MdHorizontalRule
       | SyntaxKind::MdMedia
       | SyntaxKind::MdLinkReferenceDefinition
+      | SyntaxKind::MdFootnoteDefinition
       | SyntaxKind::MdBlankLine
   )
 }
@@ -2174,5 +2182,50 @@ Inner text.
 [b]: https://example.org
 "#;
     assert_eq!(fmt(input), input);
+  }
+
+  #[test]
+  fn format_preserves_footnote_definitions() {
+    let input = r#"---
+---
+Text with ref[^l2]
+
+[^l2]: The definition
+"#;
+    assert_eq!(
+      fmt(input),
+      r#"Text with ref[^l2]
+
+[^l2]: The definition
+"#
+    );
+  }
+
+  #[test]
+  fn format_consecutive_footnote_definitions_no_blank_line() {
+    let input = r#"---
+---
+[^a]: First
+[^b]: Second
+"#;
+    assert_eq!(
+      fmt(input),
+      r#"[^a]: First
+[^b]: Second
+"#
+    );
+  }
+
+  #[test]
+  fn format_footnote_definition_with_mixed_label() {
+    let input = r#"---
+---
+[^my-note]: A hyphenated footnote
+"#;
+    assert_eq!(
+      fmt(input),
+      r#"[^my-note]: A hyphenated footnote
+"#
+    );
   }
 }

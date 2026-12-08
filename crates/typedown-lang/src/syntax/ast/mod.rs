@@ -951,7 +951,10 @@ impl MdFootnoteRef {
     self
       .0
       .children()
-      .filter(|child| matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber))
+      .filter(|child| {
+        matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber)
+          || (child.kind() == SyntaxKind::MdSymbol && child.text() == "-")
+      })
       .map(|child| child.text())
       .collect::<Vec<_>>()
       .join("")
@@ -967,7 +970,10 @@ impl MdFootnoteDefinition {
     self
       .0
       .children()
-      .filter(|child| matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber))
+      .filter(|child| {
+        matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber)
+          || (child.kind() == SyntaxKind::MdSymbol && child.text() == "-")
+      })
       .map(|child| child.text())
       .collect::<Vec<_>>()
       .join("")

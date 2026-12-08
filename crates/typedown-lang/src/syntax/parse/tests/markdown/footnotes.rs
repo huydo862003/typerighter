@@ -81,3 +81,111 @@ fn parse_footnote_ref_and_definition() {
     "should have definition: {tree}"
   );
 }
+
+#[test]
+fn parse_footnote_ref_mixed_alphanumeric() {
+  let tree = parse_body("text[^l2] more\n");
+  assert!(
+    tree.contains(
+      r#"(MdFootnoteRef
+        "["
+        "^"
+        "l"
+        "2"
+        "]")"#
+    ),
+    "[^l2] should parse as a single MdFootnoteRef: {tree}"
+  );
+}
+
+#[test]
+fn parse_footnote_ref_with_hyphen() {
+  let tree = parse_body("text[^my-note] more\n");
+  assert!(
+    tree.contains(
+      r#"(MdFootnoteRef
+        "["
+        "^"
+        "my"
+        "-"
+        "note"
+        "]")"#
+    ),
+    "[^my-note] should parse as a single MdFootnoteRef: {tree}"
+  );
+}
+
+#[test]
+fn parse_footnote_definition_mixed_alphanumeric() {
+  let tree = parse_body("[^l2]: Definition for l2\n");
+  assert!(
+    tree.contains(
+      r#"(MdFootnoteDefinition
+      "["
+      "^"
+      "l"
+      "2"
+      "]"
+      ":"#
+    ),
+    "[^l2]: should parse as MdFootnoteDefinition: {tree}"
+  );
+}
+
+#[test]
+fn parse_footnote_definition_with_hyphen() {
+  let tree = parse_body("[^my-note]: A hyphenated label\n");
+  assert!(
+    tree.contains(
+      r#"(MdFootnoteDefinition
+      "["
+      "^"
+      "my"
+      "-"
+      "note"
+      "]"
+      ":"#
+    ),
+    "[^my-note]: should parse as MdFootnoteDefinition: {tree}"
+  );
+}
+
+#[test]
+fn parse_footnote_ref_and_definition_mixed_label() {
+  let tree = parse_body(
+    r#"Text with ref[^l2]
+
+[^l2]: The definition
+"#,
+  );
+  assert!(
+    tree.contains(
+      r#"(MdFootnoteRef
+        "["
+        "^"
+        "l"
+        "2"
+        "]")"#
+    ),
+    "should have ref [^l2]: {tree}"
+  );
+  assert!(
+    tree.contains(
+      r#"(MdFootnoteDefinition
+      "["
+      "^"
+      "l"
+      "2"
+      "]"
+      ":"#
+    ),
+    "should have definition [^l2]: {tree}"
+  );
+}
+
+#[test]
+fn parse_consecutive_footnote_definitions() {
+  let tree = parse_body("[^a]: First\n[^b]: Second\n");
+  let count = tree.matches("MdFootnoteDefinition").count();
+  assert_eq!(count, 2, "should parse two consecutive definitions: {tree}");
+}

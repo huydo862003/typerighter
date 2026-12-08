@@ -2385,17 +2385,37 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   fn is_footnote_ref_start(&mut self) -> bool {
-    // [^label]
+    // [^label] where label is one or more Ident/MdNumber/MdSymbol("-") tokens
     let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
     if second.token.kind() != SyntaxKind::MdSymbol
       || second.token.chars().collect::<String>() != "^"
     {
       return false;
     }
-    matches!(
+    // Label must start with Ident or MdNumber
+    if !matches!(
       self.lex_ctx.peek_md_nth(2, SKIP_NONE).token.kind(),
       SyntaxKind::Ident | SyntaxKind::MdNumber
-    )
+    ) {
+      return false;
+    }
+    // Scan past the rest of the label to find ]
+    self.scan_past_footnote_label(2).is_some()
+  }
+
+  // Starting from token at `start_index`, scan past Ident/MdNumber/hyphen tokens
+  // Returns the index of the closing ] if found
+  fn scan_past_footnote_label(&mut self, start_index: usize) -> Option<usize> {
+    let mut index = start_index;
+    loop {
+      let token = &self.lex_ctx.peek_md_nth(index, SKIP_NONE).token;
+      match token.kind() {
+        SyntaxKind::Ident | SyntaxKind::MdNumber => index += 1,
+        SyntaxKind::MdSymbol if token.chars().collect::<String>() == "-" => index += 1,
+        SyntaxKind::RBracket => return Some(index),
+        _ => return None,
+      }
+    }
   }
 
   pub(in crate::syntax::parse) fn parse_footnote_ref(&mut self) -> (GreenNode, Option<ExprCtx>) {
@@ -2404,8 +2424,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.advance_md(&mut children, SKIP_NONE);
     // Consume ^
     self.advance_md(&mut children, SKIP_NONE);
-    // Consume label
-    self.advance_md(&mut children, SKIP_NONE);
+    // Consume label tokens (Ident, MdNumber, hyphens) until ]
+    while !matches!(
+      self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
+      SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
+    ) {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
     // Consume ]
     self.consume_md(
       &mut children,
@@ -2973,22 +2998,31 @@ impl<S: Utf8Stream> ParseCtx<S> {
     ) {
       return false;
     }
-    let after_label = &self.lex_ctx.peek_md_nth(3, skip).token;
-    if after_label.kind() != SyntaxKind::RBracket {
+    // Scan past multi-token label to find ]:
+    let Some(rbracket_index) = self.scan_past_footnote_label(2) else {
       return false;
-    }
-    let colon = &self.lex_ctx.peek_md_nth(4, skip).token;
+    };
+    let colon = &self.lex_ctx.peek_md_nth(rbracket_index + 1, skip).token;
     colon.kind() == SyntaxKind::MdSymbol && colon.chars().collect::<String>() == ":"
   }
 
   fn parse_footnote_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
-    // Consume [^label]:
-    self.advance_md(&mut children, SKIP_NONE); // [
-    self.advance_md(&mut children, SKIP_NONE); // ^
-    self.advance_md(&mut children, SKIP_NONE); // label
-    self.advance_md(&mut children, SKIP_NONE); // ]
-    self.advance_md(&mut children, SKIP_NONE); // :
+    // Consume [
+    self.advance_md(&mut children, SKIP_NONE);
+    // Consume ^
+    self.advance_md(&mut children, SKIP_NONE);
+    // Consume label tokens until ]
+    while !matches!(
+      self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
+      SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
+    ) {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+    // Consume ]
+    self.advance_md(&mut children, SKIP_NONE);
+    // Consume :
+    self.advance_md(&mut children, SKIP_NONE);
 
     // Skip whitespace after :
     while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
