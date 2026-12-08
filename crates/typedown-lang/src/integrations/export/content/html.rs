@@ -26,7 +26,7 @@ use crate::syntax::ast::{
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
 
-use crate::db::utils::{is_external_url, kebab_to_pascal};
+use crate::db::utils::{is_external_url, kebab_to_pascal, resolve_md_link_path};
 use crate::integrations::bindings::file_ref::resolve_fref_target;
 use crate::integrations::export::types::ExportedComponentResource;
 use crate::integrations::export::utils::{
@@ -1074,7 +1074,7 @@ impl<'a> HtmlEmitter<'a> {
     let title = media.title().map(|text| text.value());
 
     match classify_media_url(&url) {
-      MediaKind::Image => self.emit_media_image(&url, &alt, title.as_deref()),
+      MediaKind::Image => self.emit_media_image(&raw_url, &url, &alt, title.as_deref()),
       MediaKind::Pdf => self.emit_media_pdf(&url, &alt, title.as_deref()),
       MediaKind::GithubCode => self.emit_media_github(&url, &alt, title.as_deref()),
       MediaKind::ServiceEmbed(embed) => {
@@ -1086,13 +1086,18 @@ impl<'a> HtmlEmitter<'a> {
     }
   }
 
-  fn emit_media_image(&mut self, url: &str, alt: &str, title: Option<&str>) {
-    let dimensions = self.read_image_dimensions(url);
+  fn emit_media_image(
+    &mut self,
+    raw_url: &str,
+    resolved_url: &str,
+    alt: &str,
+    title: Option<&str>,
+  ) {
+    let dimensions = self.resolve_image_dimensions(raw_url);
     let dimension_attributes = dimensions
       .map(|(width, height)| format!(" width=\"{width}\" height=\"{height}\""))
       .unwrap_or_default();
 
-    // First image on the page loads eagerly with high priority for faster LCP
     let loading = if self.seen_first_image {
       " loading=\"lazy\" decoding=\"async\""
     } else {
@@ -1104,7 +1109,7 @@ impl<'a> HtmlEmitter<'a> {
       self.write("<figure>");
       self.write(&format!(
         "<img src=\"{}\" alt=\"{}\" title=\"{}\"{loading}{dimension_attributes}>",
-        html_escape(url),
+        html_escape(resolved_url),
         html_escape(alt),
         html_escape(caption)
       ));
@@ -1115,7 +1120,7 @@ impl<'a> HtmlEmitter<'a> {
     } else {
       self.write(&format!(
         "<img src=\"{}\" alt=\"{}\"{loading}{dimension_attributes}>",
-        html_escape(url),
+        html_escape(resolved_url),
         html_escape(alt)
       ));
     }
@@ -1137,15 +1142,21 @@ impl<'a> HtmlEmitter<'a> {
     ));
   }
 
-  fn read_image_dimensions(&self, url: &str) -> Option<(u32, u32)> {
-    let url = url.trim();
+  fn resolve_image_dimensions(&self, raw_url: &str) -> Option<(u32, u32)> {
+    let url = raw_url.trim();
     if is_external_url(url) {
       return None;
     }
     let config = get_vault_config::get_vault_config(self.db, self.project);
     let root_dir = config.root_dir(self.db);
-    let relative = url.strip_prefix('/')?;
-    let path = root_dir.join(relative);
+    let file_path = self
+      .file
+      .handle(self.db)
+      .path()
+      .cloned()
+      .unwrap_or_default();
+    let file_dir = file_path.parent().unwrap_or(Path::new(""));
+    let path = resolve_md_link_path(url, file_dir, &root_dir, "/");
     let mut file = std::fs::File::open(&path).ok()?;
     let dim = image::get_image_dimensions(&mut file)?;
     Some((dim.width, dim.height))

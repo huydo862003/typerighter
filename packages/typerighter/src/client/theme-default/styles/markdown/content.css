@@ -468,6 +468,11 @@
   display: block;
   outline: none;
   margin: 24px 0;
+  border-radius: var(--radius-td-md);
+}
+
+.td-content img[width] {
+  background: var(--color-td-surface);
 }
 
 /* PDF file card */
