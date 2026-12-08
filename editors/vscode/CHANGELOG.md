@@ -1,6 +1,11 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.74.0] - 2026-12-08
+
+- packages/typerighter, crates/typedown-lang
+  - Allow deep links to pdf
+
 ## [0.73.3] - 2026-12-08
 
 - packages/typerighter

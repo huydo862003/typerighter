@@ -1,6 +1,6 @@
 {
   "name": "typedown-nvim",
-  "version": "0.73.3",
+  "version": "0.74.0",
   "private": true,
   "scripts": {
     "build": "pnpm --filter tree-sitter-typedown run build",
