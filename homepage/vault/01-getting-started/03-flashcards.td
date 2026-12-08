@@ -6,7 +6,7 @@ description: "Built-in flashcards and spaced repetition decks for active recall.
 
 ## Flashcards and spaced repetition
 
-Typedown includes built-in flashcards so you can turn your notes into active-recall study material without leaving your vault. Place a `flashcard` container anywhere in a page—right next to the explanation it tests:
+Typedown includes built-in flashcards so you can turn your notes into active-recall study material without leaving your vault. Place a `flashcard` container anywhere in a page - right next to the explanation it tests:
 
 ```markdown{title=vault/biology/cell-structure.td}
 ## Cell membrane
@@ -54,7 +54,7 @@ Once you have flashcards scattered across a topic's notes, you can gather them i
 
 [[[deck-set {name="Demo"}]]]
 
-The deck uses spaced repetition (SM-2) to schedule your reviews automatically—cards you recall easily appear less often, while trickier ones come back sooner. Your progress is saved locally across sessions, so you can pick up right where you left off.
+The deck uses spaced repetition (SM-2) to schedule your reviews automatically - cards you recall easily appear less often, while trickier ones come back sooner. Your progress is saved locally across sessions, so you can pick up right where you left off.
 
 ## Flashcard props
 

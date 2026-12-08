@@ -1,0 +1,3 @@
+mod bool_to_string_should_format_boolean_text;
+mod number_to_string_should_format_decimal_text;
+mod string_to_string_should_produce_same_value;

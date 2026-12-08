@@ -62,6 +62,6 @@ export function unescapeHtml (html: string): string {
     .replaceAll('&gt;', '>')
     .replaceAll('&quot;', '"')
     .replaceAll('&#39;', '\'')
-    // &amp; decoded last to avoid double-decoding (e.g. &amp;lt; should become &lt;, not <)
+    // Decode ampersand last to avoid double-decoding HTML entities
     .replaceAll('&amp;', '&');
 }

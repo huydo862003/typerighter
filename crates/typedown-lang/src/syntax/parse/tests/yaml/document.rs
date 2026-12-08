@@ -1,14 +1,17 @@
 use super::{parse_document, parse_document_with_diagnostics, parse_frontmatter};
-use expect_test::expect;
 
+/* bare yaml document parsing */
+
+// Empty document produces empty frontmatter node
 #[test]
-fn document_empty() {
+fn parse_yaml_document_should_produce_empty_node_when_empty() {
   let tree = parse_document("");
-  expect![["(YamlFrontmatter)"]].assert_eq(&tree);
+  assert_eq!(tree, "(YamlFrontmatter)");
 }
 
+// Simple mapping document parses without diagnostics and produces mapping node
 #[test]
-fn document_simple_mapping() {
+fn parse_yaml_document_should_produce_mapping_for_simple_key_value() {
   let (tree, diagnostics) = parse_document_with_diagnostics(
     r"key: value
 ",
@@ -29,8 +32,9 @@ fn document_simple_mapping() {
   assert!(tree.contains(r#""value""#), "should contain value: {tree}");
 }
 
+// Nested mapping document parses correctly
 #[test]
-fn document_nested_mapping() {
+fn parse_yaml_document_should_support_nested_mapping() {
   let (tree, diagnostics) = parse_document_with_diagnostics(
     r#"site:
   title: "My Site"
@@ -51,8 +55,9 @@ fn document_nested_mapping() {
   );
 }
 
+// Bare document and frontmatter-wrapped document produce structurally equivalent trees
 #[test]
-fn document_matches_frontmatter_structure() {
+fn parse_yaml_document_should_match_frontmatter_structure() {
   let input = r#"version: "1.0.0"
 repo: "https://github.com/test"
 "#;

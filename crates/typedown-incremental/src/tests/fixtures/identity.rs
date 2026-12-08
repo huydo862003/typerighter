@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use typedown_macros::{query_db, query_derived, query_input, query_interned};
+use typedown_incremental_macros::{query_db, query_derived, query_input, query_interned};
 
 pub use super::super::utils::{dump_and_reload, find_entry};
 pub use crate::{InputId, InternedId, QueryDatabase, QueryStorage};
@@ -16,6 +16,12 @@ pub fn take_log() -> Vec<usize> {
 #[query_db]
 pub struct Database {
   pub storage: QueryStorage,
+}
+
+impl From<QueryStorage> for Database {
+  fn from(storage: QueryStorage) -> Self {
+    Self { storage }
+  }
 }
 
 #[query_interned]

@@ -20,7 +20,7 @@
     "theme": "dark"
   },
   "author": "Huy-DNA <huydo862003@gmail.com>",
-  "version": "0.74.0",
+  "version": "0.74.3",
   "icon": "icons/typedown.png",
   "engines": {
     "vscode": "^1.140.0"
@@ -617,7 +617,7 @@
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
-    "@types/node": "~24.13.3",
+    "@types/node": "~26.6.11",
     "@types/vscode": "^1.140.0",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.1.0",

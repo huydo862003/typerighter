@@ -1,6 +1,8 @@
 ---
 _label: "Rustc Development Guide"
 _icon: icon.folder
+_ssg:
+  crawlable: false
 ---
 
 [[[directory-index]]]

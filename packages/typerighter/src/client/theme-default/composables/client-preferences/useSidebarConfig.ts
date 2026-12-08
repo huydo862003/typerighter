@@ -92,7 +92,7 @@ export function useSidebarConfig () {
   const collapsedSidebarVisibilityStyle = computed(() =>
     isMounted.value
       ? {
-        display: !isSidebarCollapsed.value ? 'none' : undefined,
+        display: isSidebarCollapsed.value ? undefined : 'none',
       }
       : {
         display: `var(${INITIAL_COLLAPSED_SIDEBAR_CSS_VAR})`,

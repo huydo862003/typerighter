@@ -111,13 +111,7 @@ export function previewIntervals (state: CardState | undefined): {
     };
   }
 
-  let baseInterval: number;
-
-  if (state.repetitions === 1) {
-    baseInterval = 6;
-  } else {
-    baseInterval = Math.round(state.interval * state.easeFactor);
-  }
+  const baseInterval = state.repetitions === 1 ? 6 : Math.round(state.interval * state.easeFactor);
 
   return {
     again: 0,

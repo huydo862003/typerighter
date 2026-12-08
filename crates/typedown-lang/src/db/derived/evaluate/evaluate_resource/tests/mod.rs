@@ -1,6 +1,11 @@
-mod computed_and_queries;
-mod content_and_assets;
-mod helpers;
-mod operators_and_methods;
-mod optionals_and_defaults;
-mod resources_and_frefs;
+mod assets;
+mod computed;
+mod content;
+mod defaults;
+mod frefs;
+mod methods;
+mod operators;
+mod optionals;
+mod queries;
+mod resources;
+mod utils;

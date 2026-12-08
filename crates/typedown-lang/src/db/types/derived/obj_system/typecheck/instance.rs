@@ -123,9 +123,9 @@ mod tests {
     get_typ_typ,
   };
   use crate::db::derived::name_resolver::file_symbol::file_symbol;
-  use crate::db::fixtures::{load_vault_fixture, make_number_obj};
   use crate::db::types::{TdMetatypeInstanceTyp, TdNullObj};
   use crate::db::{QueryStorage, TypedownDatabase};
+  use crate::tests::utils::fixture::{load_vault_fixture, make_number_obj};
 
   fn make_db() -> TypedownDatabase {
     TypedownDatabase {
@@ -133,63 +133,71 @@ mod tests {
     }
   }
 
-  /* Primitive instance checks */
+  /* primitive instance checks */
 
+  // null is an instance of null type
   #[test]
-  fn null_is_instance_of_null() {
+  fn null_should_be_instance_of_null_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
     assert!(is_instance_of(&db, &obj, &get_null_typ(&db).into()));
   }
 
+  // null is not an instance of number
   #[test]
-  fn null_not_instance_of_number() {
+  fn null_should_not_be_instance_of_number_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
     assert!(!is_instance_of(&db, &obj, &get_number_typ(&db).into()));
   }
 
+  // a number object is an instance of number
   #[test]
-  fn number_is_instance_of_number() {
+  fn number_obj_should_be_instance_of_number_typ() {
     let db = make_db();
     let obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).into();
     assert!(is_instance_of(&db, &obj, &get_number_typ(&db).into()));
   }
 
+  // every value is an instance of obj (top type)
   #[test]
-  fn everything_is_instance_of_obj() {
+  fn every_obj_should_be_instance_of_obj_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
     assert!(is_instance_of(&db, &obj, &get_obj_typ(&db).into()));
   }
 
+  // nothing is an instance of never (bottom type)
   #[test]
-  fn nothing_is_instance_of_never() {
+  fn no_obj_should_be_instance_of_never_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
     assert!(!is_instance_of(&db, &obj, &get_never_typ(&db).into()));
   }
 
-  /* Type-as-value instance checks */
+  /* type-as-value instance checks */
 
+  // a type value is an instance of the type metatype
   #[test]
-  fn type_is_instance_of_type() {
+  fn typ_value_should_be_instance_of_typ_typ() {
     let db = make_db();
     let obj: TdObjEnum = get_number_typ(&db).into();
     assert!(is_instance_of(&db, &obj, &get_typ_typ(&db).into()));
   }
 
+  // a non-type value is not an instance of the type metatype
   #[test]
-  fn non_type_not_instance_of_type() {
+  fn non_typ_value_should_not_be_instance_of_typ_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
     assert!(!is_instance_of(&db, &obj, &get_typ_typ(&db).into()));
   }
 
-  /* Schema meta instance checks */
+  /* schema_meta instance checks */
 
+  // a schema type value is an instance of schema_meta
   #[test]
-  fn schema_typ_is_instance_of_schema_meta() {
+  fn schema_typ_should_be_instance_of_schema_meta() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -197,8 +205,9 @@ mod tests {
     assert!(is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
 
+  // lit<schema> is also an instance of schema_meta
   #[test]
-  fn lit_schema_is_instance_of_schema_meta() {
+  fn lit_schema_should_be_instance_of_schema_meta() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -207,17 +216,19 @@ mod tests {
     assert!(is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
 
+  // a plain number is not an instance of schema_meta
   #[test]
-  fn number_not_instance_of_schema_meta() {
+  fn number_should_not_be_instance_of_schema_meta() {
     let db = make_db();
     let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     assert!(!is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
 
-  /* InstanceType checks */
+  /* instance<lit<Schema>> checks */
 
+  // a schema resource object is an instance of instance<lit<Schema>>
   #[test]
-  fn schema_obj_is_instance_of_instance_typ() {
+  fn schema_resource_should_be_instance_of_metatype_instance() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -237,8 +248,9 @@ mod tests {
     assert!(is_instance_of(&db, &person_obj, &instance_typ));
   }
 
+  // a number is not an instance of instance<lit<Schema>>
   #[test]
-  fn number_not_instance_of_instance_typ() {
+  fn number_should_not_be_instance_of_metatype_instance() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -250,10 +262,11 @@ mod tests {
     assert!(!is_instance_of(&db, &obj, &instance_typ));
   }
 
-  /* instance<lit<P>> and P are equivalent via subtyping */
+  /* instance<lit<P>> and P equivalence via subtyping */
 
+  // instance<lit<Person>> is a subtype of Person
   #[test]
-  fn instance_lit_schema_subtype_of_schema() {
+  fn metatype_instance_of_lit_schema_should_be_subtype_of_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -264,8 +277,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &instance_typ, &person_typ));
   }
 
+  // Person is a subtype of instance<lit<Person>>
   #[test]
-  fn schema_subtype_of_instance_lit_schema() {
+  fn schema_should_be_subtype_of_metatype_instance_of_lit_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -278,8 +292,9 @@ mod tests {
 
   /* instance<schema_meta> checks */
 
+  // a schema resource object is an instance of instance<schema_meta>
   #[test]
-  fn schema_obj_is_instance_of_instance_schema_meta() {
+  fn schema_resource_should_be_instance_of_instance_schema_meta() {
     let (db, project, _) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let person_file = *project
       .files(&db)
@@ -295,8 +310,9 @@ mod tests {
     assert!(is_instance_of(&db, &person_obj, &instance_schema_meta));
   }
 
+  // a number is not an instance of instance<schema_meta>
   #[test]
-  fn number_not_instance_of_instance_schema_meta() {
+  fn number_should_not_be_instance_of_instance_schema_meta() {
     let db = make_db();
     let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let instance_schema_meta: TdTypEnum =
@@ -306,16 +322,18 @@ mod tests {
 
   /* instance<type> checks */
 
+  // every value is an instance of instance<type> since everything has a type
   #[test]
-  fn anything_is_instance_of_instance_type() {
+  fn every_obj_should_be_instance_of_instance_typ_typ() {
     let db = make_db();
     let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let instance_type: TdTypEnum = TdMetatypeInstanceTyp::new(&db, get_typ_typ(&db).into()).into();
     assert!(is_instance_of(&db, &obj, &instance_type));
   }
 
+  // null is also an instance of instance<type>
   #[test]
-  fn null_is_instance_of_instance_type() {
+  fn null_should_be_instance_of_instance_typ_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
     let instance_type: TdTypEnum = TdMetatypeInstanceTyp::new(&db, get_typ_typ(&db).into()).into();
@@ -324,8 +342,9 @@ mod tests {
 
   /* instance<never> checks */
 
+  // nothing is an instance of instance<never> (uninhabited inner)
   #[test]
-  fn nothing_is_instance_of_instance_never() {
+  fn no_obj_should_be_instance_of_instance_never() {
     let db = make_db();
     let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let instance_never: TdTypEnum =

@@ -1,6 +1,8 @@
 ---
 _label: "Compiler Research"
 _icon: icon.folder
+_ssg:
+  crawlable: false
 ---
 
 [[[directory-index]]]

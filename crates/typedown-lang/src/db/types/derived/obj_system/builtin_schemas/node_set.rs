@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::hash::Hasher;
 
 use hashbrown::HashSet;
-use typedown_incremental::{Id, QueryDatabase, StableHash, StableHasher};
-use typedown_macros::{Decodable, Encodable, StableCompare, StableHash, query_derived};
+use typedown_incremental::{
+  Decodable, Encodable, Id, QueryDatabase, StableCompare, StableHash, StableHasher, query_derived,
+};
 
 use typedown_types::either::Either;
 

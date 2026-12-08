@@ -3,21 +3,15 @@ use std::sync::atomic::Ordering;
 use tempfile::TempDir;
 use typedown_incremental::{CacheSession, SerializableQueryDatabase};
 
-use super::run_diagnostics;
-use crate::utils::{copy_dir_recursive, example_vault, setup_db_fresh};
+use crate::server_simulation::run_diagnostics;
+use crate::utils::{setup_db_fresh, setup_project};
 
 #[test]
-fn crash_recovery() {
+fn crash_recovery_should_clean_working_directory_and_load_finalized_cache() {
   let tmp = TempDir::new().unwrap();
   let cache_dir = tmp.path().join("cache");
 
-  let source = example_vault();
-  if !source.exists() {
-    eprintln!("skipping: examples/project_tracker not found");
-    return;
-  }
-  let project_dir = tmp.path().join("project_tracker");
-  copy_dir_recursive(&source, &project_dir);
+  let (_project_tmp, project_dir) = setup_project();
 
   let db = setup_db_fresh(&project_dir);
   run_diagnostics(&db);

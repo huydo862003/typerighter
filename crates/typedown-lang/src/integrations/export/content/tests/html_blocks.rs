@@ -1,8 +1,8 @@
 use super::super::export_page_resource_html;
-use crate::db::fixtures::load_vault_fixture;
+use crate::tests::utils::fixture::load_vault_fixture;
 
 #[test]
-fn export_html_simple_paragraph() {
+fn export_html_should_simple_paragraph() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_with_content.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert_eq!(
@@ -13,7 +13,7 @@ fn export_html_simple_paragraph() {
 }
 
 #[test]
-fn export_html_headings() {
+fn export_html_should_headings() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   // leading H1 is stripped from content - layout renders the title
@@ -33,7 +33,7 @@ fn export_html_headings() {
 }
 
 #[test]
-fn export_html_heading_titles_preserve_special_chars() {
+fn export_html_should_heading_titles_preserve_special_chars() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_special_headings.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let titles: Vec<&str> = exported
@@ -60,7 +60,7 @@ fn export_html_heading_titles_preserve_special_chars() {
 }
 
 #[test]
-fn export_html_heading_with_inline_markup() {
+fn export_html_should_heading_with_inline_markup() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_special_headings.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -84,7 +84,7 @@ fn export_html_heading_with_inline_markup() {
 }
 
 #[test]
-fn export_html_inline_markup() {
+fn export_html_should_inline_markup() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains("<strong>bold</strong>"));
@@ -98,14 +98,14 @@ fn export_html_inline_markup() {
 }
 
 #[test]
-fn export_html_inline_code() {
+fn export_html_should_inline_code() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains("<code>inline code</code>"));
 }
 
 #[test]
-fn export_html_code_block_placeholder() {
+fn export_html_should_code_block_placeholder() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -117,21 +117,21 @@ fn export_html_code_block_placeholder() {
 }
 
 #[test]
-fn export_html_code_block_with_title() {
+fn export_html_should_code_block_with_title() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(r#"data-title="config.ts""#));
 }
 
 #[test]
-fn export_html_code_block_with_line_numbers() {
+fn export_html_should_code_block_with_line_numbers() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(r#"data-line-numbers="5""#));
 }
 
 #[test]
-fn export_html_inline_math_placeholder() {
+fn export_html_should_inline_math_placeholder() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -142,7 +142,7 @@ fn export_html_inline_math_placeholder() {
 }
 
 #[test]
-fn export_html_math_block_placeholder() {
+fn export_html_should_math_block_placeholder() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -153,7 +153,7 @@ fn export_html_math_block_placeholder() {
 }
 
 #[test]
-fn export_html_blockquote() {
+fn export_html_should_blockquote() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -164,7 +164,7 @@ fn export_html_blockquote() {
 }
 
 #[test]
-fn export_html_table() {
+fn export_html_should_table() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(r#"<table tabindex="0">"#));
@@ -179,7 +179,7 @@ fn export_html_table() {
 }
 
 #[test]
-fn export_html_table_inline_code() {
+fn export_html_should_table_inline_code() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_table_inline_code.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -205,7 +205,7 @@ fn export_html_table_inline_code() {
 }
 
 #[test]
-fn export_html_bullet_list() {
+fn export_html_should_bullet_list() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -217,7 +217,7 @@ fn export_html_bullet_list() {
 }
 
 #[test]
-fn export_html_ordered_list() {
+fn export_html_should_ordered_list() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -228,7 +228,7 @@ fn export_html_ordered_list() {
 }
 
 #[test]
-fn export_html_no_raw_markdown() {
+fn export_html_should_no_raw_markdown() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(!exported.content.contains(
@@ -248,7 +248,7 @@ fn export_html_no_raw_markdown() {
 }
 
 #[test]
-fn export_html_heading_slugs_unique() {
+fn export_html_should_heading_slugs_unique() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let slugs: Vec<&str> = exported
@@ -268,7 +268,7 @@ fn export_html_heading_slugs_unique() {
 }
 
 #[test]
-fn export_html_nested_bullet_list() {
+fn export_html_should_nested_bullet_list() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "nested_list.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert_eq!(

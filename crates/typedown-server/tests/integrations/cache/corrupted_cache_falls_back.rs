@@ -1,10 +1,10 @@
 use typedown_incremental::CacheSession;
 
-use super::session1_dump;
+use super::utils::run_session1_dump;
 
 #[test]
-fn corrupted_cache_falls_back() {
-  let (_tmp, _project_dir, cache_dir, _) = session1_dump();
+fn corrupted_cache_should_fall_back_to_clean_session() {
+  let (_tmp, _project_dir, cache_dir, _) = run_session1_dump();
 
   let finalized_dirs: Vec<_> = std::fs::read_dir(&cache_dir)
     .unwrap()

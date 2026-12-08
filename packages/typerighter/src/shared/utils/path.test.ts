@@ -6,31 +6,31 @@ import {
 } from './path';
 
 describe('resolveFrefPath', () => {
-  it('resolves absolute path from root', () => {
+  it('should resolve absolute path from vault root', () => {
     expect(resolveFrefPath('/flashcards', 'notes/chapter-1')).toBe('flashcards');
   });
 
-  it('resolves relative ./ path', () => {
+  it('should resolve current-directory relative path', () => {
     expect(resolveFrefPath('./assets/photo.png', 'notes/chapter-1')).toBe('notes/chapter-1/assets/photo.png');
   });
 
-  it('resolves ../ path', () => {
+  it('should resolve parent-directory relative path', () => {
     expect(resolveFrefPath('../images/logo.png', 'notes/chapter-1')).toBe('notes/images/logo.png');
   });
 
-  it('resolves bare path from root', () => {
+  it('should resolve bare path relative to current directory', () => {
     expect(resolveFrefPath('flashcards', 'notes/chapter-1')).toBe('notes/chapter-1/flashcards');
   });
 
-  it('handles multiple ../ segments', () => {
+  it('should resolve multiple parent-directory traversals', () => {
     expect(resolveFrefPath('../../other', 'a/b/c')).toBe('a/other');
   });
 
-  it('handles empty base directory', () => {
+  it('should resolve relative path when base directory is empty', () => {
     expect(resolveFrefPath('./sub', '')).toBe('sub');
   });
 
-  it('strips leading slash for absolute paths', () => {
+  it('should strip leading slash from root-anchored paths', () => {
     expect(resolveFrefPath('/a/b/c', 'x/y')).toBe('a/b/c');
   });
 });

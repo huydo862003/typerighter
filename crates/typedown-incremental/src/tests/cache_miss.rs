@@ -6,7 +6,7 @@ use identity::{Database as IdDb, InputId, InternedId, QueryStorage};
 
 // Unrelated revision bump must not recompute queries with unchanged deps
 #[test]
-fn green_check_skips_recomputation_when_deps_unchanged() {
+fn green_check_should_skip_recomputation_when_dependencies_unchanged() {
   let mut db = IdDb {
     storage: QueryStorage::default(),
   };
@@ -30,7 +30,7 @@ fn green_check_skips_recomputation_when_deps_unchanged() {
 
 // Changed dep must trigger recomputation
 #[test]
-fn red_check_recomputes_when_dep_changed() {
+fn red_check_should_recompute_when_dependency_changes() {
   let mut db = IdDb {
     storage: QueryStorage::default(),
   };
@@ -52,7 +52,7 @@ fn red_check_recomputes_when_dep_changed() {
 
 // Query not depending on the mutated input must stay cached
 #[test]
-fn independent_query_stays_cached_after_unrelated_mutation() {
+fn cache_miss_should_keep_independent_query_cached_after_unrelated_mutation() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -87,7 +87,7 @@ fn independent_query_stays_cached_after_unrelated_mutation() {
 
 // Mutated input after a roundtrip must recompute the dependent query
 #[test]
-fn mutation_after_roundtrip_causes_recomputation() {
+fn cache_miss_should_recompute_dependent_query_after_roundtrip_mutation() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };

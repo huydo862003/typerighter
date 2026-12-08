@@ -39,18 +39,6 @@ function emitBuiltinComponentContract (): Plugin {
 
 // Emit extra CSS files as unresolved manifests into dist
 // Consumer builds (Vite) resolve the @imports at their build time
-// Map all files in a directory to { filename: relativePath } entries
-function resolveAssetDirectory (directory: string): Record<string, string> {
-  const fullPath = path.resolve(__dirname, directory);
-  const entries: Record<string, string> = {};
-
-  for (const file of fs.readdirSync(fullPath)) {
-    entries[file] = path.join(directory, file);
-  }
-
-  return entries;
-}
-
 function emitStaticAssets (assets: Record<string, string>): Plugin {
   return {
     name: 'emit-static-assets',
@@ -72,6 +60,18 @@ function emitStaticAssets (assets: Record<string, string>): Plugin {
       }
     },
   };
+}
+
+// Map all files in a directory to { filename: relativePath } entries
+function resolveAssetDirectory (directory: string): Record<string, string> {
+  const fullPath = path.resolve(__dirname, directory);
+  const entries: Record<string, string> = {};
+
+  for (const file of fs.readdirSync(fullPath)) {
+    entries[file] = path.join(directory, file);
+  }
+
+  return entries;
 }
 
 export default defineConfig({
@@ -129,6 +129,9 @@ export default defineConfig({
     },
   },
   test: {
-    exclude: ['e2e/**', 'node_modules/**'],
+    exclude: [
+      'e2e/**',
+      'node_modules/**',
+    ],
   },
 });

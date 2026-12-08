@@ -1,6 +1,8 @@
 ---
 _label: "Overview"
 _icon: icon.document
+_ssg:
+  crawlable: false
 ---
 
 Official site: [Link](https://salsa-rs.github.io/salsa/).

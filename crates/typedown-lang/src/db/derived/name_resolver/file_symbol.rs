@@ -1,4 +1,4 @@
-use typedown_macros::{query_derived, query_interned};
+use typedown_incremental::{query_derived, query_interned};
 
 use crate::db::TypedownDatabase;
 use crate::db::types::{AssetKind, File, Project, Symbol, SymbolKind};

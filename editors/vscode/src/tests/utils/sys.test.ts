@@ -16,43 +16,43 @@ import {
   findProjectRoot,
 } from '../../utils';
 
-suite('utils/sys', () => {
+describe('utils/sys', () => {
   let testDirectory: string;
 
-  setup(() => {
+  beforeEach(() => {
     testDirectory = mkdtempSync(path.join(tmpdir(), 'typedown-test-sys-'));
   });
 
-  teardown(() => {
+  afterEach(() => {
     rmSync(testDirectory, {
       recursive: true,
       force: true,
     });
   });
 
-  suite('detectPackageManager', () => {
-    test('returns npm when no lockfile exists', () => {
+  describe('detectPackageManager', () => {
+    it('should fall back to default package manager when no lockfile exists', () => {
       strictEqual(detectPackageManager(testDirectory), 'npm');
     });
 
-    test('detects pnpm from lockfile', () => {
+    it('should detect package manager from pnpm lockfile', () => {
       writeFileSync(path.join(testDirectory, 'pnpm-lock.yaml'), '');
       strictEqual(detectPackageManager(testDirectory), 'pnpm');
     });
 
-    test('detects yarn from lockfile', () => {
+    it('should detect package manager from yarn lockfile', () => {
       writeFileSync(path.join(testDirectory, 'yarn.lock'), '');
       strictEqual(detectPackageManager(testDirectory), 'yarn');
     });
 
-    test('detects bun from lockfile', () => {
+    it('should detect package manager from bun lockfile', () => {
       writeFileSync(path.join(testDirectory, 'bun.lock'), '');
       strictEqual(detectPackageManager(testDirectory), 'bun');
     });
   });
 
-  suite('findProjectRoot', () => {
-    test('finds root by walking up', () => {
+  describe('findProjectRoot', () => {
+    it('should find project root by walking up directories', () => {
       const nested = path.join(testDirectory, 'a', 'b');
 
       mkdirSync(nested, {
@@ -69,7 +69,7 @@ suite('utils/sys', () => {
       strictEqual(result, testDirectory);
     });
 
-    test('returns undefined when no marker found', () => {
+    it('should return no project root when marker is not found', () => {
       const filePath = path.join(testDirectory, 'test.td');
 
       writeFileSync(filePath, '');

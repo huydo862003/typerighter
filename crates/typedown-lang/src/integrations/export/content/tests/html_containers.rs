@@ -1,8 +1,8 @@
 use super::super::export_page_resource_html;
-use crate::db::fixtures::load_vault_fixture;
+use crate::tests::utils::fixture::load_vault_fixture;
 
 #[test]
-fn export_html_callout_container() {
+fn export_html_should_callout_container() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -12,7 +12,7 @@ fn export_html_callout_container() {
 }
 
 #[test]
-fn export_html_code_block_in_callout() {
+fn export_html_should_code_block_in_callout() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -23,7 +23,7 @@ fn export_html_code_block_in_callout() {
 }
 
 #[test]
-fn export_html_details_container() {
+fn export_html_should_details_container() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -40,7 +40,7 @@ fn export_html_details_container() {
 }
 
 #[test]
-fn export_html_container_shorthand() {
+fn export_html_should_container_shorthand() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_container_shorthand.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -58,7 +58,7 @@ fn export_html_container_shorthand() {
 }
 
 #[test]
-fn export_html_container_empty_named_slot() {
+fn export_html_should_container_empty_named_slot() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_container_empty_slot.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -77,7 +77,7 @@ fn export_html_container_empty_named_slot() {
 }
 
 #[test]
-fn export_html_nested_container_indented() {
+fn export_html_should_nested_container_indented() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_nested_container.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -104,7 +104,7 @@ fn export_html_nested_container_indented() {
 }
 
 #[test]
-fn export_html_nested_container_not_indented() {
+fn export_html_should_nested_container_not_indented() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_nested_container_flat.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -119,7 +119,7 @@ fn export_html_nested_container_not_indented() {
 }
 
 #[test]
-fn export_html_nested_container_with_props() {
+fn export_html_should_nested_container_with_props() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_nested_container_props.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -134,7 +134,7 @@ fn export_html_nested_container_with_props() {
 }
 
 #[test]
-fn export_obsidian_callout_note() {
+fn export_should_obsidian_callout_note() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "obsidian_callout.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -149,7 +149,7 @@ fn export_obsidian_callout_note() {
 }
 
 #[test]
-fn export_footnotes() {
+fn export_should_footnotes() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "footnotes.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -179,7 +179,7 @@ fn export_footnotes() {
 }
 
 #[test]
-fn export_obsidian_callout_with_custom_title() {
+fn export_should_obsidian_callout_with_custom_title() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "obsidian_callout.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;

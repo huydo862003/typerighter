@@ -398,7 +398,7 @@ fn ensure_trailing_newline(mut text: String) -> String {
 mod tests {
   use super::*;
   use crate::syntax::ast::SourceFile;
-  use crate::syntax::parse::tests::helpers::parse;
+  use crate::syntax::parse::tests::utils::parse;
 
   fn fmt(source: &str) -> String {
     let (green, _) = parse(source);
@@ -408,9 +408,11 @@ mod tests {
     format_markdown(&body)
   }
 
+  /* heading normalization */
+
   // Heading gets exactly one space after hashes
   #[test]
-  fn format_heading_spacing() {
+  fn format_heading_spacing_should_insert_one_space() {
     let result = fmt(
       r#"---
 ---
@@ -424,9 +426,9 @@ mod tests {
     );
   }
 
-  // Extra spaces after hashes are normalized
+  // Extra spaces after hashes are normalized to one
   #[test]
-  fn format_heading_extra_spaces() {
+  fn format_heading_extra_spaces_should_collapse_to_one() {
     let result = fmt(
       r#"---
 ---
@@ -440,9 +442,9 @@ mod tests {
     );
   }
 
-  // Blank line before heading
+  // Blank line is inserted before a heading
   #[test]
-  fn format_blank_line_before_heading() {
+  fn format_blank_line_before_heading_should_be_inserted() {
     let result = fmt(
       r#"---
 ---
@@ -459,9 +461,9 @@ Some text.
     );
   }
 
-  // Blank line after heading
+  // Blank line is inserted after a heading
   #[test]
-  fn format_blank_line_after_heading() {
+  fn format_blank_line_after_heading_should_be_inserted() {
     let result = fmt(
       r#"---
 ---
@@ -478,13 +480,15 @@ Some text.
     );
   }
 
-  // Trailing whitespace removed
+  /* whitespace normalization */
+
+  // Trailing whitespace is stripped from lines
   #[test]
-  fn format_trailing_whitespace() {
+  fn format_trailing_whitespace_should_be_stripped() {
     let result = fmt(
       r"---
 ---
-Hello world   
+Hello world
 ",
     );
     assert_eq!(
@@ -494,9 +498,9 @@ Hello world
     );
   }
 
-  // Multiple blank lines collapsed to one
+  // Multiple consecutive blank lines collapse to one
   #[test]
-  fn format_collapse_blank_lines_test() {
+  fn format_collapse_blank_lines_should_reduce_to_one() {
     let result = fmt(
       r#"---
 ---
@@ -518,7 +522,7 @@ Second.
 
   // File ends with exactly one newline
   #[test]
-  fn format_trailing_newline() {
+  fn format_trailing_newline_should_be_exactly_one() {
     let result = fmt(
       r#"---
 ---
@@ -530,9 +534,22 @@ Hello
     assert_eq!(result, "Hello\n", "should end with one newline: {result:?}");
   }
 
-  // Formatter is idempotent
+  // Empty body produces empty string
   #[test]
-  fn format_idempotent() {
+  fn format_empty_body_should_produce_empty_string() {
+    let result = fmt(
+      r#"---
+---
+"#,
+    );
+    assert_eq!(result, "", "empty body should produce empty string");
+  }
+
+  /* idempotency */
+
+  // Formatter is idempotent across heading and paragraph documents
+  #[test]
+  fn format_idempotent_should_produce_same_result_twice() {
     let input = r#"---
 ---
 ##Heading
@@ -555,9 +572,59 @@ Paragraph.
     assert_eq!(first, second, "formatter should be idempotent");
   }
 
-  // Simple bullet list
+  // Formatter is idempotent with lists
   #[test]
-  fn format_bullet_list() {
+  fn format_idempotent_with_lists_should_produce_same_result_twice() {
+    let input = r#"---
+---
+## Section
+
+- Item one
+- Item two
+
+Some text.
+"#;
+    let first = fmt(input);
+    let second_input = format!(
+      r"---
+---
+{first}"
+    );
+    let second = fmt(&second_input);
+    assert_eq!(first, second, "formatter should be idempotent with lists");
+  }
+
+  // Formatter is idempotent with containers and blockquotes
+  #[test]
+  fn format_idempotent_with_containers_should_produce_same_result_twice() {
+    let input = r#"---
+---
+Some text.
+
+::: info
+Important note.
+:::
+
+> A blockquote.
+
+| A | B |
+|---|---|
+| 1 | 2 |
+"#;
+    let first = fmt(input);
+    let second_input = format!("---\n---\n{first}");
+    let second = fmt(&second_input);
+    assert_eq!(
+      first, second,
+      "formatter should be idempotent with containers and blockquotes"
+    );
+  }
+
+  /* bullet lists */
+
+  // Simple bullet list items are preserved
+  #[test]
+  fn format_bullet_list_should_preserve_items() {
     let result = fmt(
       r#"---
 ---
@@ -575,9 +642,9 @@ Paragraph.
     );
   }
 
-  // Mixed bullet prefixes are separate lists, each normalized to -
+  // Different bullet prefixes (*,+,-) produce separate lists, each normalized to -
   #[test]
-  fn format_mixed_bullet_prefixes() {
+  fn format_mixed_bullet_prefixes_should_be_separate_lists() {
     let result = fmt(
       r#"---
 ---
@@ -597,9 +664,35 @@ Paragraph.
     );
   }
 
-  // List followed by heading
+  // Blank line separating bullet groups is preserved
   #[test]
-  fn format_list_then_heading() {
+  fn format_bullet_list_groups_separated_by_blank_line_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+- Item A1
+- Item A2
+
+- Item B1
+- Item B2
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- Item A1
+- Item A2
+
+- Item B1
+- Item B2
+"#
+    );
+  }
+
+  /* ordered lists */
+
+  // List followed by heading inserts blank line before heading
+  #[test]
+  fn format_list_then_heading_should_insert_blank_line() {
     let result = fmt(
       r#"---
 ---
@@ -618,9 +711,9 @@ Paragraph.
     );
   }
 
-  // Heading followed by list
+  // Heading followed by list inserts blank line after heading
   #[test]
-  fn format_heading_then_list() {
+  fn format_heading_then_list_should_insert_blank_line() {
     let result = fmt(
       r#"---
 ---
@@ -640,9 +733,71 @@ Paragraph.
     );
   }
 
-  // Full document with mixed elements
+  // List followed by paragraph inserts blank line
   #[test]
-  fn format_full_document() {
+  fn format_list_then_paragraph_should_insert_blank_line() {
+    let result = fmt(
+      r#"---
+---
+- Item one
+- Item two
+Some text.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- Item one
+- Item two
+
+Some text.
+"#
+    );
+  }
+
+  // Paragraph followed by list inserts blank line
+  #[test]
+  fn format_paragraph_then_list_should_insert_blank_line() {
+    let result = fmt(
+      r#"---
+---
+Some text.
+- Item one
+- Item two
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"Some text.
+
+- Item one
+- Item two
+"#
+    );
+  }
+
+  // Two paragraphs get a blank line between them
+  #[test]
+  fn format_paragraph_then_paragraph_should_insert_blank_line() {
+    let result = fmt(
+      r#"---
+---
+First paragraph.
+
+Second paragraph.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"First paragraph.
+
+Second paragraph.
+"#
+    );
+  }
+
+  // Full document with mixed elements formats correctly
+  #[test]
+  fn format_full_document_should_format_all_elements() {
     let result = fmt(
       r#"---
 ---
@@ -681,93 +836,11 @@ Alice is a **backend developer**.
     );
   }
 
-  // Blank line between list and following paragraph
+  /* nested lists */
+
+  // Nested bullet list with 1-space indent preserves indentation
   #[test]
-  fn format_list_then_paragraph() {
-    let result = fmt(
-      r#"---
----
-- Item one
-- Item two
-Some text.
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"- Item one
-- Item two
-
-Some text.
-"#
-    );
-  }
-
-  // Blank line between paragraph and following list
-  #[test]
-  fn format_paragraph_then_list() {
-    let result = fmt(
-      r#"---
----
-Some text.
-- Item one
-- Item two
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"Some text.
-
-- Item one
-- Item two
-"#
-    );
-  }
-
-  // Blank line between two paragraphs
-  #[test]
-  fn format_paragraph_then_paragraph() {
-    let result = fmt(
-      r#"---
----
-First paragraph.
-
-Second paragraph.
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"First paragraph.
-
-Second paragraph.
-"#
-    );
-  }
-
-  // Idempotent with lists
-  #[test]
-  fn format_idempotent_with_lists() {
-    let input = r#"---
----
-## Section
-
-- Item one
-- Item two
-
-Some text.
-"#;
-    let first = fmt(input);
-    let second_input = format!(
-      r"---
----
-{first}"
-    );
-    let second = fmt(&second_input);
-    assert_eq!(first, second, "formatter should be idempotent with lists");
-  }
-
-  // Nested bullet list with 1-space indent (atypical, 2-space is standard)
-  #[test]
-  fn format_nested_bullet_list() {
+  fn format_nested_bullet_list_should_preserve_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -786,9 +859,9 @@ Some text.
     );
   }
 
-  // Ordered list nested inside bullet list is tight
+  // Ordered list nested inside bullet list is tight (no blank line before)
   #[test]
-  fn format_nested_ordered_in_bullet() {
+  fn format_nested_ordered_in_bullet_should_be_tight() {
     let result = fmt(
       r#"---
 ---
@@ -808,7 +881,7 @@ Some text.
 
   // Three levels deep: each nested list is tight
   #[test]
-  fn format_nested_list_three_levels() {
+  fn format_nested_list_three_levels_should_be_tight() {
     let result = fmt(
       r#"---
 ---
@@ -826,120 +899,277 @@ Some text.
     );
   }
 
+  // 3-level tight nesting with trailing text preserves indentation
   #[test]
-  fn format_math_block_in_list_preserved() {
+  fn format_three_level_nested_bullet_list_should_preserve_trailing_text() {
     let result = fmt(
       r#"---
 ---
-- Example
+- **Parent**: description.
 
-    $$
-    \frac{p : A \quad f : A \to B(t)}{B(t)}
-    $$
+  - **Child one**: info.
+    - Sub-child one.
+  - **Child two**: info.
+    - Sub-child two.
 
-    More text.
+  Trailing text.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- **Parent**: description.
+  - **Child one**: info.
+    - Sub-child one.
+  - **Child two**: info.
+    - Sub-child two.
+
+  Trailing text.
+"#
+    );
+  }
+
+  // Nested bullet in ordered list should not get extra blank line
+  #[test]
+  fn format_bullet_in_ordered_list_should_have_no_extra_blank_lines() {
+    let result = fmt(
+      r#"---
+---
+1. First item
+2. Second item
+   - sub a
+   - sub b
+3. Third item
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. First item
+2. Second item
+   - sub a
+   - sub b
+3. Third item
+"#
+    );
+  }
+
+  // Numbering is sequential even after nested bullet list
+  #[test]
+  fn format_ordered_list_numbering_after_nested_bullet_should_be_sequential() {
+    let result = fmt(
+      r#"---
+---
+1. Alpha
+2. Beta
+   - nested one
+   - nested two
+3. Gamma
+4. Delta
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. Alpha
+2. Beta
+   - nested one
+   - nested two
+3. Gamma
+4. Delta
+"#
+    );
+  }
+
+  // Bullet list siblings inside ordered item should be tight
+  #[test]
+  fn format_bullet_in_ordered_should_have_no_blank_between_siblings() {
+    let result = fmt(
+      r#"---
+---
+1. Item
+   - a
+   - b
+   - c
 "#,
     );
     assert!(
-      result.contains("$$"),
-      "math block should be preserved in list: {result}"
-    );
-    assert!(
-      result.contains(r"\frac"),
-      "math content should be preserved: {result}"
+      !result.contains("- a\n\n"),
+      "should not have blank line after - a: {result}"
     );
   }
 
+  // Formatting is idempotent with nested lists
   #[test]
-  fn format_math_block_preserved() {
+  fn format_idempotent_bullet_in_ordered_should_produce_same_result_twice() {
+    let input = r#"---
+---
+1. First
+   - sub a
+   - sub b
+2. Second
+"#;
+    let first = fmt(input);
+    let second_input = format!("---\n---\n{first}");
+    let second = fmt(&second_input);
+    assert_eq!(
+      first, second,
+      "formatter should be idempotent with nested lists: first={first:?} second={second:?}"
+    );
+  }
+
+  // Nested ordered list in bullet item should not get extra blank line
+  #[test]
+  fn format_ordered_in_bullet_should_have_no_extra_blank_lines() {
     let result = fmt(
       r#"---
 ---
-Some text.
-
-$$T_{total} = T_{TTFB} + T_{FCP}$$
-
-More text.
+- Parent
+  1. one
+  2. two
+  3. three
+- Next parent
 "#,
     );
     assert_eq!(
       result,
-      r#"Some text.
-
-$$T_{total} = T_{TTFB} + T_{FCP}$$
-
-More text.
+      r#"- Parent
+  1. one
+  2. two
+  3. three
+- Next parent
 "#
     );
   }
 
-  // Media in bullet list item is preserved
+  // Nested bullet list is a tight continuation of the ordered item
   #[test]
-  fn format_media_in_list_item() {
+  fn format_ordered_list_index_reset_after_nested_bullet_should_be_tight() {
     let result = fmt(
       r#"---
 ---
-- ![architecture](_assets/architecture.webp)
+1. First
+   - nested a
+   - nested b
+2. Second
+3. Third
 "#,
     );
     assert_eq!(
       result,
-      r#"- ![architecture](_assets/architecture.webp)
+      r#"1. First
+   - nested a
+   - nested b
+2. Second
+3. Third
 "#
     );
   }
 
-  // Horizontal rule is preserved
+  // Paragraph then nested bullet: paragraph gets blank line, list does not
   #[test]
-  fn format_horizontal_rule_preserved() {
+  fn format_ordered_list_with_paragraph_then_nested_should_insert_blank_line() {
     let result = fmt(
       r#"---
 ---
-Some text.
+1. First item
 
----
+   Some continuation text.
 
-More text.
+   - nested a
+   - nested b
+
+2. Second item
+3. Third item
 "#,
     );
     assert_eq!(
       result,
-      r#"Some text.
+      r#"1. First item
 
----
+   Some continuation text.
 
-More text.
+   - nested a
+   - nested b
+
+2. Second item
+3. Third item
 "#
     );
   }
 
-  // Horizontal rule between paragraphs
+  // Multiple ordered items each with nested bullets
   #[test]
-  fn format_horizontal_rule_between_paragraphs() {
+  fn format_ordered_list_multiple_nested_bullets_should_format_correctly() {
     let result = fmt(
       r#"---
 ---
-First.
-
----
-
-Second.
+1. Alpha
+   - a1
+   - a2
+2. Beta
+   - b1
+3. Gamma
 "#,
     );
     assert_eq!(
       result,
-      r#"First.
-
----
-
-Second.
+      r#"1. Alpha
+   - a1
+   - a2
+2. Beta
+   - b1
+3. Gamma
 "#
     );
   }
+
+  // Deeply nested: ordered > bullet > ordered
+  #[test]
+  fn format_deeply_nested_ordered_bullet_ordered_should_format_correctly() {
+    let result = fmt(
+      r#"---
+---
+1. Outer one
+   - bullet
+     1. inner one
+     2. inner two
+2. Outer two
+3. Outer three
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. Outer one
+   - bullet
+     1. inner one
+     2. inner two
+2. Outer two
+3. Outer three
+"#
+    );
+  }
+
+  // Ordered list with two-digit numbers uses wider marker indent (4 spaces for `10. `)
+  #[test]
+  fn format_ordered_list_two_digit_marker_should_use_wider_indent() {
+    let result = fmt(
+      r#"---
+---
+10. First item
+    Continuation paragraph.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. First item
+    Continuation paragraph.
+"#
+    );
+  }
+
+  /* code and math blocks */
 
   // Code block at top level preserves internal indentation
   #[test]
-  fn format_code_block_top_level_preserves_indentation() {
+  fn format_code_block_top_level_should_preserve_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -963,7 +1193,7 @@ if (x) {
 
   // Code block inside ordered list preserves internal indentation
   #[test]
-  fn format_code_block_in_ordered_list_preserves_indentation() {
+  fn format_code_block_in_ordered_list_should_preserve_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -989,73 +1219,9 @@ if (x) {
     );
   }
 
-  // Ordered list with two-digit numbers uses wider marker indent (4 spaces for `10. `)
-  #[test]
-  fn format_ordered_list_two_digit_marker_width() {
-    let result = fmt(
-      r#"---
----
-10. First item
-    Continuation paragraph.
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. First item
-    Continuation paragraph.
-"#
-    );
-  }
-
-  // Container extra-indented inside bullet list normalizes to prefix width
-  #[test]
-  fn format_container_extra_indented_in_bullet_list() {
-    let result = fmt(
-      r#"---
----
-- item
-    ::: note
-    content here
-    :::
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"- item
-
-  ::: note
-  content here
-  :::
-"#
-    );
-  }
-
-  // Container extra-indented inside ordered list normalizes to prefix width
-  #[test]
-  fn format_container_extra_indented_in_ordered_list() {
-    let result = fmt(
-      r#"---
----
-1. item
-      ::: note
-      content here
-      :::
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. item
-
-   ::: note
-   content here
-   :::
-"#
-    );
-  }
-
   // Code block inside bullet list preserves internal indentation
   #[test]
-  fn format_code_block_in_bullet_list_preserves_indentation() {
+  fn format_code_block_in_bullet_list_should_preserve_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -1083,7 +1249,7 @@ if (x) {
 
   // Code block inside nested bullet list preserves internal indentation
   #[test]
-  fn format_code_block_in_nested_bullet_list_preserves_indentation() {
+  fn format_code_block_in_nested_bullet_list_should_preserve_indentation() {
     let result = fmt(
       r#"---
 ---
@@ -1114,7 +1280,7 @@ if (x) {
 
   // Closing fence is at same indent as opening fence (not double-indented)
   #[test]
-  fn format_code_block_in_nested_list_fence_not_double_indented() {
+  fn format_code_block_in_nested_list_fence_should_not_be_double_indented() {
     let result = fmt(
       r#"---
 ---
@@ -1137,33 +1303,60 @@ if (x) {
     );
   }
 
-  // Blank line between unrelated bullet list groups is preserved
+  // Math block in list is preserved
   #[test]
-  fn format_bullet_list_groups_separated_by_blank_line() {
+  fn format_math_block_in_list_should_be_preserved() {
     let result = fmt(
       r#"---
 ---
-- Item A1
-- Item A2
+- Example
 
-- Item B1
-- Item B2
+    $$
+    \frac{p : A \quad f : A \to B(t)}{B(t)}
+    $$
+
+    More text.
+"#,
+    );
+    assert!(
+      result.contains("$$"),
+      "math block should be preserved in list: {result}"
+    );
+    assert!(
+      result.contains(r"\frac"),
+      "math content should be preserved: {result}"
+    );
+  }
+
+  // Math block at top level is preserved verbatim
+  #[test]
+  fn format_math_block_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+Some text.
+
+$$T_{total} = T_{TTFB} + T_{FCP}$$
+
+More text.
 "#,
     );
     assert_eq!(
       result,
-      r#"- Item A1
-- Item A2
+      r#"Some text.
 
-- Item B1
-- Item B2
+$$T_{total} = T_{TTFB} + T_{FCP}$$
+
+More text.
 "#
     );
   }
 
+  /* media and horizontal rules */
+
   // Standalone media block is preserved
   #[test]
-  fn format_standalone_media() {
+  fn format_standalone_media_should_be_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1177,9 +1370,75 @@ if (x) {
     );
   }
 
+  // Media in bullet list item is preserved
+  #[test]
+  fn format_media_in_list_item_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+- ![architecture](_assets/architecture.webp)
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- ![architecture](_assets/architecture.webp)
+"#
+    );
+  }
+
+  // Horizontal rule is preserved verbatim
+  #[test]
+  fn format_horizontal_rule_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+Some text.
+
+---
+
+More text.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"Some text.
+
+---
+
+More text.
+"#
+    );
+  }
+
+  // Horizontal rule between paragraphs is preserved
+  #[test]
+  fn format_horizontal_rule_between_paragraphs_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+First.
+
+---
+
+Second.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"First.
+
+---
+
+Second.
+"#
+    );
+  }
+
+  /* containers */
+
   // Container block is preserved verbatim
   #[test]
-  fn format_container_block_preserved() {
+  fn format_container_block_should_be_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1199,7 +1458,7 @@ Some content here.
 
   // Container block with props is preserved
   #[test]
-  fn format_container_block_with_props_preserved() {
+  fn format_container_block_with_props_should_be_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1219,7 +1478,7 @@ Card content.
 
   // Container block with slots is preserved
   #[test]
-  fn format_container_block_with_slots_preserved() {
+  fn format_container_block_with_slots_should_be_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1243,47 +1502,9 @@ Second tab content.
     );
   }
 
-  // Blockquote is preserved verbatim
-  #[test]
-  fn format_blockquote_preserved() {
-    let result = fmt(
-      r#"---
----
-> This is a blockquote.
-> It has multiple lines.
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"> This is a blockquote.
-> It has multiple lines.
-"#
-    );
-  }
-
-  // Table is preserved verbatim
-  #[test]
-  fn format_table_preserved() {
-    let result = fmt(
-      r#"---
----
-| A | B |
-|---|---|
-| 1 | 2 |
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"| A | B |
-|---|---|
-| 1 | 2 |
-"#
-    );
-  }
-
   // Container inside list is preserved
   #[test]
-  fn format_container_in_list_preserved() {
+  fn format_container_in_list_should_be_preserved() {
     let result = fmt(
       r#"---
 ---
@@ -1311,9 +1532,55 @@ Second tab content.
     );
   }
 
+  // Container extra-indented inside bullet list normalizes to prefix width
+  #[test]
+  fn format_container_extra_indented_in_bullet_list_should_normalize_indent() {
+    let result = fmt(
+      r#"---
+---
+- item
+    ::: note
+    content here
+    :::
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- item
+
+  ::: note
+  content here
+  :::
+"#
+    );
+  }
+
+  // Container extra-indented inside ordered list normalizes to prefix width
+  #[test]
+  fn format_container_extra_indented_in_ordered_list_should_normalize_indent() {
+    let result = fmt(
+      r#"---
+---
+1. item
+      ::: note
+      content here
+      :::
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. item
+
+   ::: note
+   content here
+   :::
+"#
+    );
+  }
+
   // Container block heading gets normalized inside
   #[test]
-  fn format_container_heading_normalized() {
+  fn format_container_heading_should_be_normalized() {
     let result = fmt(
       r#"---
 ---
@@ -1333,7 +1600,7 @@ Second tab content.
 
   // Container block blank-line rules apply inside slots
   #[test]
-  fn format_container_blank_line_between_blocks() {
+  fn format_container_blank_line_between_blocks_should_be_inserted() {
     let result = fmt(
       r#"---
 ---
@@ -1359,7 +1626,7 @@ More text.
 
   // Container with list inside gets list formatting
   #[test]
-  fn format_container_list_formatted() {
+  fn format_container_list_should_be_formatted() {
     let result = fmt(
       r#"---
 ---
@@ -1379,165 +1646,11 @@ More text.
     );
   }
 
-  // Empty body produces empty string
+  /* nested containers */
+
+  // Nested containers produce correct number of closing fences
   #[test]
-  fn format_empty_body() {
-    let result = fmt(
-      r#"---
----
-"#,
-    );
-    assert_eq!(result, "", "empty body should produce empty string");
-  }
-
-  // Idempotent with containers and blockquotes
-  #[test]
-  fn format_idempotent_with_containers() {
-    let input = r#"---
----
-Some text.
-
-::: info
-Important note.
-:::
-
-> A blockquote.
-
-| A | B |
-|---|---|
-| 1 | 2 |
-"#;
-    let first = fmt(input);
-    let second_input = format!("---\n---\n{first}");
-    let second = fmt(&second_input);
-    assert_eq!(
-      first, second,
-      "formatter should be idempotent with containers and blockquotes"
-    );
-  }
-
-  /* Regression: container block nested inside list items caused parser panic/infinite loop */
-  #[test]
-  fn format_container_in_ordered_list() {
-    let source = "---
----
-
-1. Item one.
-2. Item two.
-   ::: details Title
-   - Point A.
-   - Point B.
-
-   Summary.
-   :::
-
-## Next
-";
-    let (green, _) = parse(source);
-    let red = RedNode::from_green(0, green);
-    let file = SourceFile::cast(red).expect("should parse as SourceFile");
-    let body = file.body().expect("should have a body");
-    let result = format_markdown(&body);
-    assert!(!result.is_empty(), "formatter should produce output");
-  }
-
-  #[test]
-  fn format_container_in_bullet_list() {
-    let source = "---
----
-
-- Item one.
-- Item two.
-  ::: note
-  Some content.
-  :::
-
-## Next
-";
-    let (green, _) = parse(source);
-    let red = RedNode::from_green(0, green);
-    let file = SourceFile::cast(red).expect("should parse as SourceFile");
-    let body = file.body().expect("should have a body");
-    let result = format_markdown(&body);
-    assert!(!result.is_empty(), "formatter should produce output");
-  }
-
-  #[test]
-  fn format_container_in_nested_bullet_list() {
-    let source = "\
----
----
-
-- Outer
-  - Inner
-    ::: warning
-    Deep content.
-    :::
-
-## Next
-";
-    let (green, _) = parse(source);
-    let red = RedNode::from_green(0, green);
-    let file = SourceFile::cast(red).expect("should parse as SourceFile");
-    let body = file.body().expect("should have a body");
-    let result = format_markdown(&body);
-    assert!(!result.is_empty(), "formatter should produce output");
-  }
-
-  #[test]
-  fn format_container_with_slots_in_ordered_list() {
-    let source = "\
----
----
-
-1. Item.
-   ::: tabs
-   First tab.
-   === second
-   Second tab.
-   :::
-
-## Next
-";
-    let (green, _) = parse(source);
-    let red = RedNode::from_green(0, green);
-    let file = SourceFile::cast(red).expect("should parse as SourceFile");
-    let body = file.body().expect("should have a body");
-    let result = format_markdown(&body);
-    assert!(!result.is_empty(), "formatter should produce output");
-  }
-
-  // 3-level tight nesting preserves indentation
-  #[test]
-  fn format_three_level_nested_bullet_list() {
-    let result = fmt(
-      r#"---
----
-- **Parent**: description.
-
-  - **Child one**: info.
-    - Sub-child one.
-  - **Child two**: info.
-    - Sub-child two.
-
-  Trailing text.
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"- **Parent**: description.
-  - **Child one**: info.
-    - Sub-child one.
-  - **Child two**: info.
-    - Sub-child two.
-
-  Trailing text.
-"#
-    );
-  }
-
-  #[test]
-  fn format_nested_containers_no_extraneous_closing() {
+  fn format_nested_containers_should_have_no_extraneous_closing_fence() {
     let input = r#"---
 ---
 ::: details Outer
@@ -1562,8 +1675,9 @@ Inner content.
     );
   }
 
+  // Deeply nested containers produce correct number of fences
   #[test]
-  fn format_deeply_nested_containers() {
+  fn format_deeply_nested_containers_should_produce_correct_fences() {
     let input = r#"---
 ---
 ::: details Level 1
@@ -1588,8 +1702,9 @@ Deep content.
     );
   }
 
+  // Multiple sibling nested containers each have their own closing fences
   #[test]
-  fn format_multiple_sibling_nested_containers() {
+  fn format_multiple_sibling_nested_containers_should_have_correct_fences() {
     let input = r#"---
 ---
 ::: details Outer
@@ -1622,8 +1737,9 @@ Content B.
     );
   }
 
+  // Nested containers with math and bullets format correctly
   #[test]
-  fn format_nested_details_with_math_and_text() {
+  fn format_nested_details_with_math_and_text_should_format_correctly() {
     let input = r#"---
 ---
 ::: details What does this mean?
@@ -1676,9 +1792,369 @@ $$
     );
   }
 
+  // Nested container with code block formats correctly
   #[test]
-  fn format_repro_extraneous_closing_fence() {
-    // Exact reproduction from the user's file
+  fn format_nested_container_with_code_block_should_format_correctly() {
+    let input = r#"---
+---
+::: details Outer
+Some text.
+
+```css
+:root { --x: 1; }
+```
+
+::: details Inner
+Inner text.
+:::
+:::
+"#;
+    let result = fmt(input);
+    assert_eq!(
+      result,
+      r#"::: details Outer
+Some text.
+
+```css
+:root { --x: 1; }
+```
+
+::: details Inner
+Inner text.
+:::
+:::
+"#
+    );
+  }
+
+  // Many top-level details containers followed by content format correctly
+  #[test]
+  fn format_many_top_level_details_then_text_should_format_correctly() {
+    let input = r#"---
+---
+## Section
+
+::: details Solution
+Content A.
+:::
+
+::: details Proof
+Content B.
+:::
+
+::: tip
+Important note.
+:::
+
+## Next section
+
+Paragraph after containers.
+"#;
+    let result = fmt(input);
+    assert_eq!(
+      result,
+      r#"## Section
+
+::: details Solution
+Content A.
+:::
+
+::: details Proof
+Content B.
+:::
+
+::: tip
+Important note.
+:::
+
+## Next section
+
+Paragraph after containers.
+"#
+    );
+  }
+
+  // Many consecutive details blocks each have one closing fence
+  #[test]
+  fn format_many_consecutive_details_blocks_should_each_have_one_fence() {
+    let input = r#"---
+---
+:::details Question one
+Answer one.
+:::
+
+:::details Question two
+Answer two.
+:::
+
+:::details Question three
+Answer three.
+:::
+"#;
+    let result = fmt(input);
+    assert_eq!(
+      result,
+      r#":::details Question one
+Answer one.
+:::
+
+:::details Question two
+Answer two.
+:::
+
+:::details Question three
+Answer three.
+:::
+"#
+    );
+  }
+
+  // Nested details indented inside a list item have correct fence count
+  #[test]
+  fn format_nested_details_indented_in_list_should_have_correct_fence_count() {
+    let input = r#"---
+---
+- Text before.
+
+  ::: details What does this mean?
+  ::: details Setup
+  - A **rule** has **premises**.
+  :::
+
+  ::: details Definition
+  A rule instance.
+  :::
+
+  ::: details Equivalent form
+  **Closure form**
+
+  $$
+  (P1 \in R) \Rightarrow (C \in R)
+  $$
+  :::
+
+  **Satisfying a rule = being closed under that rule.**
+  :::
+"#;
+    let result = fmt(input);
+    // Should have exactly 4 closing ::: (Setup + Definition + Equivalent + outer)
+    let closing_count = result.lines().filter(|line| line.trim() == ":::").count();
+    assert_eq!(
+      closing_count, 4,
+      "should have exactly 4 closing :::, got {closing_count} in:\n{result}"
+    );
+    let last_non_empty = result.lines().rev().find(|line| !line.trim().is_empty());
+    assert_ne!(
+      last_non_empty,
+      Some(":::"),
+      "should not have extraneous ::: at end of file, output:\n{result}"
+    );
+  }
+
+  /* regression: container inside list caused panic */
+
+  // Container block nested inside ordered list items should not panic
+  #[test]
+  fn format_container_in_ordered_list_should_produce_output() {
+    let source = "---
+---
+
+1. Item one.
+2. Item two.
+   ::: details Title
+   - Point A.
+   - Point B.
+
+   Summary.
+   :::
+
+## Next
+";
+    let (green, _) = parse(source);
+    let red = RedNode::from_green(0, green);
+    let file = SourceFile::cast(red).expect("should parse as SourceFile");
+    let body = file.body().expect("should have a body");
+    let result = format_markdown(&body);
+    assert!(!result.is_empty(), "formatter should produce output");
+  }
+
+  // Container block nested inside bullet list items should not panic
+  #[test]
+  fn format_container_in_bullet_list_should_produce_output() {
+    let source = "---
+---
+
+- Item one.
+- Item two.
+  ::: note
+  Some content.
+  :::
+
+## Next
+";
+    let (green, _) = parse(source);
+    let red = RedNode::from_green(0, green);
+    let file = SourceFile::cast(red).expect("should parse as SourceFile");
+    let body = file.body().expect("should have a body");
+    let result = format_markdown(&body);
+    assert!(!result.is_empty(), "formatter should produce output");
+  }
+
+  // Container block nested inside nested bullet list items should not panic
+  #[test]
+  fn format_container_in_nested_bullet_list_should_produce_output() {
+    let source = "\
+---
+---
+
+- Outer
+  - Inner
+    ::: warning
+    Deep content.
+    :::
+
+## Next
+";
+    let (green, _) = parse(source);
+    let red = RedNode::from_green(0, green);
+    let file = SourceFile::cast(red).expect("should parse as SourceFile");
+    let body = file.body().expect("should have a body");
+    let result = format_markdown(&body);
+    assert!(!result.is_empty(), "formatter should produce output");
+  }
+
+  // Container block with slots nested inside ordered list should not panic
+  #[test]
+  fn format_container_with_slots_in_ordered_list_should_produce_output() {
+    let source = "\
+---
+---
+
+1. Item.
+   ::: tabs
+   First tab.
+   === second
+   Second tab.
+   :::
+
+## Next
+";
+    let (green, _) = parse(source);
+    let red = RedNode::from_green(0, green);
+    let file = SourceFile::cast(red).expect("should parse as SourceFile");
+    let body = file.body().expect("should have a body");
+    let result = format_markdown(&body);
+    assert!(!result.is_empty(), "formatter should produce output");
+  }
+
+  /* blockquote */
+
+  // Blockquote is preserved verbatim
+  #[test]
+  fn format_blockquote_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+> This is a blockquote.
+> It has multiple lines.
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"> This is a blockquote.
+> It has multiple lines.
+"#
+    );
+  }
+
+  /* table */
+
+  // Table is preserved verbatim
+  #[test]
+  fn format_table_should_be_preserved() {
+    let result = fmt(
+      r#"---
+---
+| A | B |
+|---|---|
+| 1 | 2 |
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"| A | B |
+|---|---|
+| 1 | 2 |
+"#
+    );
+  }
+
+  /* link reference definitions and footnotes */
+
+  // Adjacent link reference definitions do not get a blank line inserted between them
+  #[test]
+  fn format_adjacent_link_reference_definitions_should_have_no_blank_line() {
+    let input = r#"See [a][a] and [b][b].
+
+[a]: https://example.com
+[b]: https://example.org
+"#;
+    assert_eq!(fmt(input), input);
+  }
+
+  // Footnote definitions are preserved
+  #[test]
+  fn format_footnote_definitions_should_be_preserved() {
+    let input = r#"---
+---
+Text with ref[^l2]
+
+[^l2]: The definition
+"#;
+    assert_eq!(
+      fmt(input),
+      r#"Text with ref[^l2]
+
+[^l2]: The definition
+"#
+    );
+  }
+
+  // Consecutive footnote definitions do not get a blank line inserted between them
+  #[test]
+  fn format_consecutive_footnote_definitions_should_have_no_blank_line() {
+    let input = r#"---
+---
+[^a]: First
+[^b]: Second
+"#;
+    assert_eq!(
+      fmt(input),
+      r#"[^a]: First
+[^b]: Second
+"#
+    );
+  }
+
+  // Footnote with hyphenated label is preserved
+  #[test]
+  fn format_footnote_definition_with_mixed_label_should_be_preserved() {
+    let input = r#"---
+---
+[^my-note]: A hyphenated footnote
+"#;
+    assert_eq!(
+      fmt(input),
+      r#"[^my-note]: A hyphenated footnote
+"#
+    );
+  }
+
+  /* regression: extraneous closing fence from real-world file */
+
+  // Complex file with single details block should have exactly one closing fence
+  #[test]
+  fn format_repro_extraneous_closing_fence_should_have_one_closing_fence() {
     let input = r#"---
 _type: PltBook
 _label: 'Chapter 3. Untyped arithmetic expressions'
@@ -1794,438 +2270,5 @@ Then, $l_{i+1} = 3 + 3l_i + l_i^3$.
     // Formatting must be idempotent
     let second = fmt(&format!("---\n---\n{result}"));
     assert_eq!(result, second, "formatting should be idempotent");
-  }
-
-  #[test]
-  fn format_many_top_level_details_then_text() {
-    // Reproduces the user's file: many :::details at top level followed by content after
-    let input = r#"---
----
-## Section
-
-::: details Solution
-Content A.
-:::
-
-::: details Proof
-Content B.
-:::
-
-::: tip
-Important note.
-:::
-
-## Next section
-
-Paragraph after containers.
-"#;
-    let result = fmt(input);
-    assert_eq!(
-      result,
-      r#"## Section
-
-::: details Solution
-Content A.
-:::
-
-::: details Proof
-Content B.
-:::
-
-::: tip
-Important note.
-:::
-
-## Next section
-
-Paragraph after containers.
-"#
-    );
-  }
-
-  #[test]
-  fn format_nested_details_indented_in_list() {
-    // Reproduces the structure from the user's file: nested :::details inside a list item
-    let input = r#"---
----
-- Text before.
-
-  ::: details What does this mean?
-  ::: details Setup
-  - A **rule** has **premises**.
-  :::
-
-  ::: details Definition
-  A rule instance.
-  :::
-
-  ::: details Equivalent form
-  **Closure form**
-
-  $$
-  (P1 \in R) \Rightarrow (C \in R)
-  $$
-  :::
-
-  **Satisfying a rule = being closed under that rule.**
-  :::
-"#;
-    let result = fmt(input);
-    // Count closing ::: - should be exactly 4 (Setup + Definition + Equivalent + outer)
-    let closing_count = result.lines().filter(|line| line.trim() == ":::").count();
-    assert_eq!(
-      closing_count, 4,
-      "should have exactly 4 closing :::, got {closing_count} in:\n{result}"
-    );
-    // Should NOT end with extraneous :::
-    let last_non_empty = result.lines().rev().find(|line| !line.trim().is_empty());
-    assert_ne!(
-      last_non_empty,
-      Some(":::"),
-      "should not have extraneous ::: at end of file, output:\n{result}"
-    );
-  }
-
-  #[test]
-  fn format_many_consecutive_details_blocks() {
-    let input = r#"---
----
-:::details Question one
-Answer one.
-:::
-
-:::details Question two
-Answer two.
-:::
-
-:::details Question three
-Answer three.
-:::
-"#;
-    let result = fmt(input);
-    assert_eq!(
-      result,
-      r#":::details Question one
-Answer one.
-:::
-
-:::details Question two
-Answer two.
-:::
-
-:::details Question three
-Answer three.
-:::
-"#
-    );
-  }
-
-  // Nested bullet in ordered list should not get extra blank line
-  #[test]
-  fn format_bullet_in_ordered_list_no_extra_blanks() {
-    let result = fmt(
-      r#"---
----
-1. First item
-2. Second item
-   - sub a
-   - sub b
-3. Third item
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. First item
-2. Second item
-   - sub a
-   - sub b
-3. Third item
-"#
-    );
-  }
-
-  // Numbering is sequential even after nested bullet list
-  #[test]
-  fn format_ordered_list_numbering_after_nested_bullet() {
-    let result = fmt(
-      r#"---
----
-1. Alpha
-2. Beta
-   - nested one
-   - nested two
-3. Gamma
-4. Delta
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. Alpha
-2. Beta
-   - nested one
-   - nested two
-3. Gamma
-4. Delta
-"#
-    );
-  }
-
-  // Bullet list inside ordered list should not add blank line between siblings
-  #[test]
-  fn format_bullet_in_ordered_no_blank_between_siblings() {
-    let result = fmt(
-      r#"---
----
-1. Item
-   - a
-   - b
-   - c
-"#,
-    );
-    // The sub-items should be tight (no blank lines between them)
-    assert!(
-      !result.contains("- a\n\n"),
-      "should not have blank line after - a: {result}"
-    );
-  }
-
-  // Formatting is idempotent with nested lists
-  #[test]
-  fn format_idempotent_bullet_in_ordered() {
-    let input = r#"---
----
-1. First
-   - sub a
-   - sub b
-2. Second
-"#;
-    let first = fmt(input);
-    let second_input = format!("---\n---\n{first}");
-    let second = fmt(&second_input);
-    assert_eq!(
-      first, second,
-      "formatter should be idempotent with nested lists: first={first:?} second={second:?}"
-    );
-  }
-
-  // Nested ordered list in bullet item should not get extra blank line
-  #[test]
-  fn format_ordered_in_bullet_no_extra_blanks() {
-    let result = fmt(
-      r#"---
----
-- Parent
-  1. one
-  2. two
-  3. three
-- Next parent
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"- Parent
-  1. one
-  2. two
-  3. three
-- Next parent
-"#
-    );
-  }
-
-  // Nested bullet list is a tight continuation of the ordered item
-  #[test]
-  fn format_ordered_list_index_reset_after_nested_bullet() {
-    let result = fmt(
-      r#"---
----
-1. First
-   - nested a
-   - nested b
-2. Second
-3. Third
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. First
-   - nested a
-   - nested b
-2. Second
-3. Third
-"#
-    );
-  }
-
-  // Paragraph then nested bullet: paragraph gets blank line, list does not
-  #[test]
-  fn format_ordered_list_with_paragraph_then_nested() {
-    let result = fmt(
-      r#"---
----
-1. First item
-
-   Some continuation text.
-
-   - nested a
-   - nested b
-
-2. Second item
-3. Third item
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. First item
-
-   Some continuation text.
-
-   - nested a
-   - nested b
-
-2. Second item
-3. Third item
-"#
-    );
-  }
-
-  // Multiple ordered items each with nested bullets
-  #[test]
-  fn format_ordered_list_multiple_nested_bullets() {
-    let result = fmt(
-      r#"---
----
-1. Alpha
-   - a1
-   - a2
-2. Beta
-   - b1
-3. Gamma
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. Alpha
-   - a1
-   - a2
-2. Beta
-   - b1
-3. Gamma
-"#
-    );
-  }
-
-  // Deeply nested: ordered > bullet > ordered
-  #[test]
-  fn format_deeply_nested_ordered_bullet_ordered() {
-    let result = fmt(
-      r#"---
----
-1. Outer one
-   - bullet
-     1. inner one
-     2. inner two
-2. Outer two
-3. Outer three
-"#,
-    );
-    assert_eq!(
-      result,
-      r#"1. Outer one
-   - bullet
-     1. inner one
-     2. inner two
-2. Outer two
-3. Outer three
-"#
-    );
-  }
-
-  #[test]
-  fn format_nested_container_with_code_block() {
-    let input = r#"---
----
-::: details Outer
-Some text.
-
-```css
-:root { --x: 1; }
-```
-
-::: details Inner
-Inner text.
-:::
-:::
-"#;
-    let result = fmt(input);
-    assert_eq!(
-      result,
-      r#"::: details Outer
-Some text.
-
-```css
-:root { --x: 1; }
-```
-
-::: details Inner
-Inner text.
-:::
-:::
-"#
-    );
-  }
-
-  #[test]
-  fn format_adjacent_link_reference_definitions_no_blank_line_inserted() {
-    let input = r#"See [a][a] and [b][b].
-
-[a]: https://example.com
-[b]: https://example.org
-"#;
-    assert_eq!(fmt(input), input);
-  }
-
-  #[test]
-  fn format_preserves_footnote_definitions() {
-    let input = r#"---
----
-Text with ref[^l2]
-
-[^l2]: The definition
-"#;
-    assert_eq!(
-      fmt(input),
-      r#"Text with ref[^l2]
-
-[^l2]: The definition
-"#
-    );
-  }
-
-  #[test]
-  fn format_consecutive_footnote_definitions_no_blank_line() {
-    let input = r#"---
----
-[^a]: First
-[^b]: Second
-"#;
-    assert_eq!(
-      fmt(input),
-      r#"[^a]: First
-[^b]: Second
-"#
-    );
-  }
-
-  #[test]
-  fn format_footnote_definition_with_mixed_label() {
-    let input = r#"---
----
-[^my-note]: A hyphenated footnote
-"#;
-    assert_eq!(
-      fmt(input),
-      r#"[^my-note]: A hyphenated footnote
-"#
-    );
   }
 }

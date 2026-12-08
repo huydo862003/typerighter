@@ -1,22 +1,113 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 
 use ignore::WalkBuilder;
-use typedown_incremental::{CacheSession, InputId};
+use tempfile::TempDir;
+use typedown_incremental::{CacheSession, CacheStats, InputId, SerializableQueryDatabase};
+use typedown_lang::db::derived::name_resolver::resolution_index::find_transitive_referrers;
 use typedown_lang::db::types::{AssetKind, File, FileHandle, FileMetadata, Project};
 use typedown_lang::db::utils::is_content_file;
 use typedown_lang::db::{QueryStorage, TypedownDatabase};
+use typedown_types::path::normalize_path;
 
-pub fn example_vault() -> PathBuf {
+use super::server_simulation::run_diagnostics;
+
+static SHARED_EXAMPLE_DB: OnceLock<TypedownDatabase> = OnceLock::new();
+
+pub fn get_example_vault() -> PathBuf {
   Path::new(env!("CARGO_MANIFEST_DIR"))
     .parent()
     .unwrap()
     .parent()
     .unwrap()
     .join("examples/project_tracker")
+}
+
+pub fn get_shared_example_db() -> &'static TypedownDatabase {
+  SHARED_EXAMPLE_DB.get_or_init(|| {
+    let source = get_example_vault();
+    setup_db_fresh(&source)
+  })
+}
+
+pub fn get_affected_paths(
+  db: &TypedownDatabase,
+  project: Project,
+  changed_path: &Path,
+  root_dir: &Path,
+) -> Vec<String> {
+  let changed_file = match project.files(db).get(changed_path) {
+    Some(file) => *file,
+    None => return vec![],
+  };
+  find_transitive_referrers(db, project, changed_file)
+    .into_iter()
+    .filter_map(|file| {
+      let path = file.handle(db).path()?.clone();
+      path.strip_prefix(root_dir).ok().map(normalize_path)
+    })
+    .collect()
+}
+
+pub fn dump_stats(project_dir: &Path) -> CacheStats {
+  let db = setup_db_fresh(project_dir);
+  run_diagnostics(&db);
+  db.dump().stats()
+}
+
+pub fn setup_project() -> (TempDir, PathBuf) {
+  let source = get_example_vault();
+  assert!(source.exists(), "examples/project_tracker must exist");
+  let tmp = TempDir::new().unwrap();
+  let project_dir = tmp.path().join("project_tracker");
+  copy_dir_recursive(&source, &project_dir);
+  (tmp, project_dir)
+}
+
+// Create a temp directory with two independent vault projects
+pub fn setup_two_projects() -> TempDir {
+  let tmp = TempDir::new().unwrap();
+
+  // Project A
+  let project_a = tmp.path().join("project_a");
+  copy_dir_recursive(&get_example_vault(), &project_a);
+
+  // Project B: a minimal vault
+  let project_b = tmp.path().join("project_b");
+  std::fs::create_dir_all(project_b.join("_types")).unwrap();
+  std::fs::write(
+    project_b.join("typedown.yaml"),
+    r#"version: "1.0.0"
+vault:
+  root_dir: "."
+"#,
+  )
+  .unwrap();
+  std::fs::write(
+    project_b.join("_types/Note.td"),
+    r#"---
+_type: schema
+properties:
+  title:
+    type: string
+---
+"#,
+  )
+  .unwrap();
+  std::fs::write(
+    project_b.join("hello.td"),
+    r#"---
+_type: Note
+title: "Hello"
+---
+"#,
+  )
+  .unwrap();
+
+  tmp
 }
 
 pub fn setup_db_fresh(project_dir: &Path) -> TypedownDatabase {
@@ -54,13 +145,17 @@ pub fn run_child_test(test_name: &str, envs: &[(&str, &str)]) {
     .output()
     .expect("failed to spawn child process");
 
+  let stdout = String::from_utf8_lossy(&output.stdout);
+  let stderr = String::from_utf8_lossy(&output.stderr);
+
   if !output.status.success() {
-    panic!(
-      "Child session failed:\nstdout: {}\nstderr: {}",
-      String::from_utf8_lossy(&output.stdout),
-      String::from_utf8_lossy(&output.stderr),
-    );
+    panic!("Child session failed:\nstdout: {stdout}\nstderr: {stderr}");
   }
+
+  assert!(
+    !stdout.contains("running 0 tests"),
+    "Child session matched 0 tests for `{test_name}`:\nstdout: {stdout}\nstderr: {stderr}"
+  );
 }
 
 fn register_project_fresh(db: &TypedownDatabase, project_dir: &Path) {
@@ -171,7 +266,10 @@ pub fn copy_dir_recursive(src: &Path, dst: &Path) {
       if let Ok(meta) = entry.metadata()
         && let Ok(mtime) = meta.modified()
       {
-        let _ = filetime::set_file_mtime(&dst_path, filetime::FileTime::from_system_time(mtime));
+        let _ = std::fs::File::options()
+          .write(true)
+          .open(&dst_path)
+          .and_then(|file| file.set_times(std::fs::FileTimes::new().set_modified(mtime)));
       }
     }
   }

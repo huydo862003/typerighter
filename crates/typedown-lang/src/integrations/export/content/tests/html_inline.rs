@@ -1,8 +1,8 @@
 use super::super::export_page_resource_html;
-use crate::db::fixtures::load_vault_fixture;
+use crate::tests::utils::fixture::load_vault_fixture;
 
 #[test]
-fn export_html_highlight() {
+fn export_html_should_highlight() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "highlight_and_comment.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -13,7 +13,7 @@ fn export_html_highlight() {
 }
 
 #[test]
-fn export_html_highlight_nested_bold() {
+fn export_html_should_highlight_nested_bold() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "highlight_and_comment.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -24,7 +24,7 @@ fn export_html_highlight_nested_bold() {
 }
 
 #[test]
-fn export_html_comment_stripped() {
+fn export_html_should_comment_stripped() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "highlight_and_comment.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -43,7 +43,7 @@ fn export_html_comment_stripped() {
 }
 
 #[test]
-fn export_html_footnote_multiple_refs_same_label() {
+fn export_html_should_footnote_multiple_refs_same_label() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "footnotes.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -59,7 +59,7 @@ fn export_html_footnote_multiple_refs_same_label() {
 }
 
 #[test]
-fn export_html_footnote_backref() {
+fn export_html_should_footnote_backref() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "footnotes.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;

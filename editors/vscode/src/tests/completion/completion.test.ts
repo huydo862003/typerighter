@@ -12,16 +12,16 @@ function getLabels (completions: vscode.CompletionList): string[] {
     typeof item.label === 'string' ? item.label : item.label.label);
 }
 
-suite('Completion', () => {
-  suiteSetup(async () => {
+describe('Completion', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('suggests remaining schema fields (excludes already-declared ones)', async () => {
+  it('should suggest remaining schema fields while excluding declared ones', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);
@@ -43,7 +43,7 @@ suite('Completion', () => {
     ok(!labels.includes('age'), '"age" is already declared and should NOT be suggested');
   });
 
-  test('fref completion suggests vault-relative paths', async () => {
+  it('should suggest vault-relative paths inside fref', async () => {
     const document = await openDocument('with-fref.td');
 
     await pauseMs(1000);
@@ -64,7 +64,7 @@ suite('Completion', () => {
     );
   });
 
-  test('no field completions without _type declaration', async () => {
+  it('should not suggest schema fields outside frontmatter _type scope', async () => {
     // with-fref.td has _type: Person - fields ARE suggested
     // An empty file without _type should NOT suggest schema fields
     // (we test this implicitly: completions at line 0 of alice.td before _type)

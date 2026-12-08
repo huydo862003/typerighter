@@ -1,51 +1,44 @@
-use super::{get_field_node, get_nested_field_node};
-use crate::db::{
-  derived::parse_file::parse_file, derived::typechecker::expected_node_typ::expected_node_typ,
-  fixtures::load_vault_fixture,
-};
+use super::utils::{expect_field_typ, expect_nested_field_typ, expect_sequence_item_typ};
 
-// Nested field inside a schema property descriptor
+/* nested schema property descriptors */
+
+// Nested 'type' field inside a schema property descriptor has an expected type
 #[test]
-fn expected_node_typ_nested_schema_property_field() {
-  let (db, project, file) = load_vault_fixture("typecheck/my_vault", "_types/WithUnion.td");
-  let typ_node = get_nested_field_node(&db, project, file, &["properties", "status", "type"]);
-  let typ_node = typ_node.expect("should find nested type field");
-  let result = expected_node_typ(&db, typ_node);
-
-  assert!(
-    result.typ(&db).is_some(),
-    "nested 'type' field should have an expected type from SchemaProperty"
+fn nested_schema_property_field_should_have_expected_typ() {
+  let output = expect_nested_field_typ(
+    "typecheck/my_vault",
+    "_types/WithUnion.td",
+    &["properties", "status", "type"],
+  );
+  assert_eq!(
+    output,
+    r#"type: type
+diagnostics: (none)"#
   );
 }
 
-// Schema with union: the 'status' field value should have expected type
-#[test]
-fn expected_node_typ_union_field_value() {
-  let (db, project, file) = load_vault_fixture("typecheck/my_vault", "valid_status.td");
-  let state_node = get_field_node(&db, project, file, "state").expect("should have 'state' field");
-  let result = expected_node_typ(&db, state_node);
+/* union field values */
 
-  let typ = result.typ(&db).expect("state should have expected type");
-  assert!(
-    typ.as_td_lit_typ().is_some(),
-    "expected literal type for state field"
+// Union field value resolves to a literal type
+#[test]
+fn union_field_value_should_resolve_to_literal_typ() {
+  let output = expect_field_typ("typecheck/my_vault", "valid_status.td", "state");
+  assert_eq!(
+    output,
+    r#"type: "draft"
+diagnostics: (none)"#
   );
 }
 
-// Sequence item inside a list field should have expected type
-#[test]
-fn expected_node_typ_sequence_item() {
-  let (db, project, file) = load_vault_fixture("typecheck/my_vault", "valid_event.td");
-  let root = parse_file(&db, project, file).ast(&db);
+/* sequence items */
 
-  let entries = root.mapping_entries().unwrap_or_default();
-  for (_key, value_node) in entries {
-    if let Some(items) = value_node.sequence_items()
-      && let Some(first_item) = items.into_iter().next()
-    {
-      let result = expected_node_typ(&db, first_item);
-      let _ = result.typ(&db);
-      return;
-    }
-  }
+// First sequence item in a list field has a resolvable expected type
+#[test]
+fn sequence_item_should_have_resolvable_expected_typ() {
+  let output = expect_sequence_item_typ("typecheck/my_vault", "valid_pipe_union.td", "tags", 0);
+  assert_eq!(
+    output,
+    r#"type: "backend" | "devops" | "frontend"
+diagnostics: (none)"#
+  );
 }

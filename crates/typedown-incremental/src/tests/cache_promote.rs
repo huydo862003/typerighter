@@ -5,7 +5,7 @@ use identity::{Database as IdDb, InputId, InternedId, QueryStorage};
 
 // An entry that was never accessed in the current session must still appear in the next db
 #[test]
-fn unaccessed_entry_survives_passthrough_session() {
+fn cache_promote_should_preserve_unaccessed_entry_across_passthrough_session() {
   // Session 1: compute identity(7)
   let db1 = IdDb {
     storage: QueryStorage::default(),
@@ -35,7 +35,7 @@ fn unaccessed_entry_survives_passthrough_session() {
 
 // All subqueries in a chain must survive a passthrough session
 #[test]
-fn all_subqueries_survive_passthrough_session() {
+fn cache_promote_should_preserve_all_subqueries_across_passthrough_session() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -63,7 +63,7 @@ fn all_subqueries_survive_passthrough_session() {
 
 // Three consecutive sessions with no mutations must never recompute
 #[test]
-fn three_sessions_no_recomputation() {
+fn cache_promote_should_not_recompute_across_three_passthrough_sessions() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -91,7 +91,7 @@ fn three_sessions_no_recomputation() {
 
 // A mutated value must be cached after the mutation session dumps
 #[test]
-fn mutated_value_is_cached_in_next_session() {
+fn cache_promote_should_cache_mutated_result_in_next_session() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };

@@ -1,7 +1,7 @@
 use std::hash::Hash;
 
 use strum::FromRepr;
-use typedown_macros::{StableCompare, query_interned};
+use typedown_incremental::{StableCompare, query_interned};
 
 use typedown_incremental::{
   Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,

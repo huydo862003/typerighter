@@ -45,11 +45,7 @@ function renderCodeOnly (text: string): string {
   for (const match of text.matchAll(INLINE_RE)) {
     result += escapeHtml(text.slice(lastIndex, match.index));
 
-    if (match[1] !== undefined) {
-      result += `<code>${escapeHtml(match[1])}</code>`;
-    } else {
-      result += escapeHtml(match[0]);
-    }
+    result += match[1] === undefined ? escapeHtml(match[0]) : `<code>${escapeHtml(match[1])}</code>`;
 
     lastIndex = match.index + match[0].length;
   }

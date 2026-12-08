@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::db::derived::builtin_schemas::node_set::get_node_set_typ;
 use crate::syntax::diagnostic::*;
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_node::evaluate_node;
@@ -30,6 +30,7 @@ use std::collections::HashSet;
 use typedown_incremental::QueryDatabase;
 use typedown_types::either::Either;
 
+#[query_derived]
 pub fn evaluate_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResult<'db> {
   let base = evaluate_typ_unvalidated(db, symbol);
   let refinement = validate_subtype(db, symbol);

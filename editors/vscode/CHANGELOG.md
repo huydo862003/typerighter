@@ -1,6 +1,31 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.74.3] - 2026-12-09
+
+### Performance
+
+- crates/typedown-server
+  - Parallelize various rpc methods
+- crates/typedown-incremental
+  - Avoid some allocations on hot path
+
+## [0.74.2] - 2026-12-09
+
+### Fixed
+
+- crates/typedown-lang
+  - Critical fix where evaluate_typ is reverted to a plain function
+
+## [0.74.1] - 2026-12-08
+
+### Fixed
+
+- crates/typedown-lang
+  - Footnote refs and definitions with multi-token labels (e.g. `[^l2]`, `[^my-note]`) now parse correctly
+  - Formatter no longer drops footnote definitions
+  - Consecutive footnote definitions no longer require blank lines between them
+
 ## [0.74.0] - 2026-12-08
 
 - packages/typerighter, crates/typedown-lang

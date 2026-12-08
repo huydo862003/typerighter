@@ -7,7 +7,7 @@ use identity::{Database as IdDb, InternedId, QueryStorage};
 
 // Interned inputs serialized in db1 must be queryable in db2
 #[test]
-fn interned_entries_preserved_across_roundtrip() {
+fn cache_persistence_should_preserve_interned_entries_across_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -25,7 +25,7 @@ fn interned_entries_preserved_across_roundtrip() {
 
 // Derived results cached in db1 must not trigger recomputation in db2
 #[test]
-fn no_recomputation_after_roundtrip() {
+fn cache_persistence_should_not_recompute_cached_query_after_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -51,7 +51,7 @@ fn no_recomputation_after_roundtrip() {
 
 // Field values on derived structs must match after roundtrip
 #[test]
-fn derived_field_values_preserved_across_roundtrip() {
+fn cache_persistence_should_preserve_derived_field_values_across_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -73,7 +73,7 @@ fn derived_field_values_preserved_across_roundtrip() {
 
 // All subqueries in a recursive chain must be cached after roundtrip
 #[test]
-fn all_subqueries_cached_after_roundtrip() {
+fn cache_persistence_should_cache_all_recursive_subqueries_after_roundtrip() {
   let db1 = Database {
     storage: QueryStorage::default(),
   };
@@ -99,7 +99,7 @@ fn all_subqueries_cached_after_roundtrip() {
 
 // Two back-to-back roundtrips must both preserve the cache
 #[test]
-fn double_roundtrip_preserves_cache() {
+fn cache_persistence_should_preserve_cache_across_double_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -123,7 +123,7 @@ fn double_roundtrip_preserves_cache() {
 
 // An empty database must round-trip without panicking
 #[test]
-fn empty_database_roundtrip() {
+fn cache_persistence_should_roundtrip_empty_database_cleanly() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -136,7 +136,7 @@ fn empty_database_roundtrip() {
 
 // Base case fibonacci values must be cached after roundtrip
 #[test]
-fn fibonacci_base_cases_cached_after_roundtrip() {
+fn cache_persistence_should_cache_fibonacci_base_cases_after_roundtrip() {
   let db1 = Database {
     storage: QueryStorage::default(),
   };
@@ -170,7 +170,7 @@ fn fibonacci_base_cases_cached_after_roundtrip() {
 
 // Derived query returning an interned type with lifetime must round-trip correctly
 #[test]
-fn interned_ret_typ_roundtrip() {
+fn cache_persistence_should_roundtrip_interned_return_type_with_lifetime() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -200,7 +200,7 @@ fn interned_ret_typ_roundtrip() {
 // The cross-session fingerprint check must use the stored fingerprint
 // IdResult sub-fields may not be deserialized yet when the check runs
 #[test]
-fn derived_field_containing_derived_struct_cached_after_roundtrip() {
+fn cache_persistence_should_cache_derived_field_with_derived_struct_after_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -229,7 +229,7 @@ fn derived_field_containing_derived_struct_cached_after_roundtrip() {
 // outer_query must survive two back-to-back roundtrips
 // Each roundtrip re-exercises the DerivedField<IdResult> fingerprint check
 #[test]
-fn derived_field_containing_derived_struct_double_roundtrip() {
+fn cache_persistence_should_cache_derived_field_with_derived_struct_across_double_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -260,7 +260,7 @@ fn derived_field_containing_derived_struct_double_roundtrip() {
 // IdResult sub-fields must be in memory for the hash to be correct
 // Known limitation: identity must be called first to load those sub-fields
 #[test]
-fn interned_key_with_derived_struct_fields_cached_after_roundtrip() {
+fn cache_persistence_should_cache_query_keyed_by_interned_with_derived_fields() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -295,7 +295,7 @@ fn interned_key_with_derived_struct_fields_cached_after_roundtrip() {
 // After a stale dep forces re-execution, the re-executed query and the cached downstream
 // must return the same IdResult entry ID
 #[test]
-fn reused_entry_ids_after_cross_session_stale_dep_recompute() {
+fn cache_persistence_should_reuse_entry_id_after_stale_dependency_recompute() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -336,7 +336,7 @@ fn reused_entry_ids_after_cross_session_stale_dep_recompute() {
 // the exact same entry ID. No recomputation, no ID drift
 // Mirrors the integration test: zero_spurious_errors (no mutations between sessions)
 #[test]
-fn no_id_drift_after_unchanged_roundtrip() {
+fn cache_persistence_should_preserve_entry_ids_without_drift_after_unchanged_roundtrip() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -374,7 +374,7 @@ fn no_id_drift_after_unchanged_roundtrip() {
 // After re-execution due to a stale side dep, the cached downstream result must return a struct whose fields are accessible with correct values
 // If the bug exists: re-execution creates a new entry_id, the cached downstream holds the old entry_id whose field data is stale or cleaned up -> field access panics or returns wrong value
 #[test]
-fn cached_downstream_fields_accessible_after_stale_dep_recompute() {
+fn cache_persistence_should_keep_downstream_fields_accessible_after_stale_dependency_recompute() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };
@@ -411,7 +411,7 @@ fn cached_downstream_fields_accessible_after_stale_dep_recompute() {
 
 // Derived query returning an interned type without lifetime must round-trip correctly
 #[test]
-fn interned_no_lifetime_ret_typ_roundtrip() {
+fn cache_persistence_should_roundtrip_interned_return_type_without_lifetime() {
   let db1 = IdDb {
     storage: QueryStorage::default(),
   };

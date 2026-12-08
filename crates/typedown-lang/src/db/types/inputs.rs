@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, fs, io, path::PathBuf, time::SystemTime};
 
-use typedown_macros::{StableCompare, query_input};
+use typedown_incremental::{StableCompare, query_input};
 
 use typedown_types::{file_stream::FileStream, stream::Utf8Stream};
 
@@ -74,6 +74,14 @@ impl FileHandle {
     match self {
       FileHandle::Path(path, _) => Some(path),
       FileHandle::Content(path, _, _) => Some(path),
+    }
+  }
+
+  /// Read the full file content as a String without going through Utf8Stream
+  pub fn read_to_string(&self) -> io::Result<String> {
+    match self {
+      FileHandle::Path(path, _) => fs::read_to_string(path),
+      FileHandle::Content(_, content, _) => Ok(content.clone()),
     }
   }
 

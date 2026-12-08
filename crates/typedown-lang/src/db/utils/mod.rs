@@ -1,5 +1,4 @@
 //! Shared utilities for derived queries
-
 pub mod format;
 pub mod path;
 pub mod static_type;

@@ -14,7 +14,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_obj_typ, get_typ_typ};
 use crate::db::types::{CallTypResult, FuncSignature, InstantiateResult, LazyTyp, TypParams};
 use typedown_incremental::Id;
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::syntax::diagnostic::TdDiagnostic;
 

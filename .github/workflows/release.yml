@@ -81,6 +81,8 @@ jobs:
       VERSION: ${{ needs.validate-tag.outputs.version }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -145,6 +147,8 @@ jobs:
       VERSION: ${{ needs.validate-tag.outputs.version }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -211,6 +215,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Download all artifacts
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
@@ -279,7 +285,7 @@ jobs:
 
       - name: Publish to crates.io
         run: |
-          for crate in typedown-types typedown-macros typedown-incremental typedown-lang typedown-server; do
+          for crate in typedown-types typedown-macros typedown-incremental-macros typedown-incremental typedown-lang typedown-server; do
             cargo publish -p "$crate" --allow-dirty 2>&1 | tee /tmp/cargo-publish.log || {
               if grep -q 'already uploaded' /tmp/cargo-publish.log; then
                 echo "::warning::$crate already published, skipping"

@@ -80,9 +80,9 @@ function buildFigure (options: FigureOptions): HTMLElement {
     highlighted, badge, label, lineCount, source,
   } = options;
   const lineFragment =
-    source.startLine !== undefined
-      ? `#L${source.startLine}${source.endLine !== undefined ? `-L${source.endLine}` : ''}`
-      : '';
+    source.startLine === undefined
+      ? ''
+      : `#L${source.startLine}${source.endLine === undefined ? '' : `-L${source.endLine}`}`;
   const pageUrl = source.pageUrl + lineFragment;
   const figure = document.createElement('figure');
 
@@ -156,7 +156,7 @@ function buildFilepathHtml (filepath: string): string {
   );
 }
 
-// Shorten a 40-character commit SHA to 7 chars; leave branch names unchanged
+// Shorten a 40-character commit SHA to 7 chars and leave branch names unchanged
 function formatRef (ref: string): string {
   return /^[0-9a-f]{40}$/i.test(ref) ? ref.slice(0, 7) : ref;
 }
@@ -193,8 +193,8 @@ function parseGithubUrl (url: string): ParsedGithubUrl | undefined {
     endString,
   ] = match;
   const startLine =
-    startString !== undefined ? parseInt(startString, 10) : undefined;
-  const endLine = endString !== undefined ? parseInt(endString, 10) : undefined;
+    startString === undefined ? undefined : parseInt(startString, 10);
+  const endLine = endString === undefined ? undefined : parseInt(endString, 10);
   const extension = filepath.split('.').pop() ?? '';
 
   return {

@@ -1,6 +1,8 @@
 ---
 _label: "Cache Persistence"
 _icon: icon.document
+_ssg:
+  crawlable: false
 ---
 
 This document covers how `rustc` physically organizes, loads, and saves its incremental compilation cache across sessions. It complements [Incremental Compilation in Detail](01-incremental-compilation), which covers the conceptual algorithm.

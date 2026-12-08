@@ -20,4 +20,7 @@ pub use serial::format::*;
 pub use serial::ingredient::*;
 pub use storage::*;
 
-pub use typedown_macros::{query_db, query_derived, query_input, query_interned};
+pub use typedown_incremental_macros::{
+  Decodable, Encodable, StableCompare, StableHash, query_db, query_derived, query_input,
+  query_interned,
+};

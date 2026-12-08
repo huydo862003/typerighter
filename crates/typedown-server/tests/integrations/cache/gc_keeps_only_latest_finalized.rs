@@ -2,7 +2,7 @@ use tempfile::TempDir;
 use typedown_incremental::CacheSession;
 
 #[test]
-fn gc_keeps_only_latest_finalized() {
+fn cache_garbage_collection_should_keep_only_latest_finalized_session() {
   let tmp = TempDir::new().unwrap();
   let cache_dir = tmp.path().join("cache");
   std::fs::create_dir_all(&cache_dir).unwrap();

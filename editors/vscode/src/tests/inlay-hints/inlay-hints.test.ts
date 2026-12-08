@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Inlay Hints', () => {
-  suiteSetup(async () => {
+describe('Inlay Hints', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('inlay hint provider responds for a document range', async () => {
+  it('should respond to inlay hint requests for a document range', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);

@@ -1,6 +1,8 @@
 ---
 _label: "Incremental Compilation"
 _icon: icon.document
+_ssg:
+  crawlable: false
 ---
 
 Link: https://rustc-dev-guide.rust-lang.org/queries/incremental-compilation-in-detail.html

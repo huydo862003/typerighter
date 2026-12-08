@@ -15,6 +15,7 @@ export {
 export {
   escapeHtml, stripHtml, sanitizeInlineHtml, unescapeHtml,
 } from './html';
+// eslint-disable-next-line custom/no-export-star
 export * as contentPath from './path';
 export {
   escapeRegex,

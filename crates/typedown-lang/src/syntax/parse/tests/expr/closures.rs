@@ -1,296 +1,320 @@
-use super::super::helpers::*;
+use super::super::utils::*;
 use super::parse_expr;
 use crate::syntax::ast::{AstNode, ClosureExpr, SourceFile};
 use crate::syntax::red::RedNode;
-use expect_test::expect;
 use typedown_types::either::Either;
 
+/* nullary closures */
+
+// Nullary closure with call body produces ClosureExpr node
 #[test]
-fn parse_nullary_closure() {
+fn parse_expr_should_produce_closure_expr_for_nullary_closure_with_call() {
   let tree = parse_expr("-> today()");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          " "
-          "->"
-          (CallExpr
-            (IdentLit
-              " "
-              "today")
-            "("
-            ")")))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    " "
+    "->"
+    (CallExpr
+      (IdentLit
+        " "
+        "today")
+      "("
+      ")")))"#
+  );
 }
 
+// Nullary closure with identifier body produces ClosureExpr node
 #[test]
-fn parse_closure_with_params() {
-  let tree = parse_expr("(self) -> self.title");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          (ParamListExpr
-            " "
-            "("
-            (IdentLit
-              "self")
-            ")")
-          " "
-          "->"
-          (BinaryExpr
-            (IdentLit
-              " "
-              "self")
-            "."
-            (IdentLit
-              "title"))))"#]]
-  .assert_eq(&tree);
-}
-
-#[test]
-fn parse_closure_with_method_call() {
-  let tree = parse_expr("(self) -> self.title.slugify()");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          (ParamListExpr
-            " "
-            "("
-            (IdentLit
-              "self")
-            ")")
-          " "
-          "->"
-          (CallExpr
-            (BinaryExpr
-              (BinaryExpr
-                (IdentLit
-                  " "
-                  "self")
-                "."
-                (IdentLit
-                  "title"))
-              "."
-              (IdentLit
-                "slugify"))
-            "("
-            ")")))"#]]
-  .assert_eq(&tree);
-}
-
-// Nullary closure with simple identifier body
-#[test]
-fn parse_nullary_closure_ident() {
+fn parse_expr_should_produce_closure_expr_for_nullary_closure_with_ident() {
   let tree = parse_expr("-> null");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          " "
-          "->"
-          (IdentLit
-            " "
-            "null")))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    " "
+    "->"
+    (IdentLit
+      " "
+      "null")))"#
+  );
 }
 
-// Closure body captures the full expression
+// Nullary closure with binary body produces ClosureExpr with BinaryExpr
 #[test]
-fn parse_nullary_closure_with_binary_body() {
+fn parse_expr_should_produce_closure_expr_for_nullary_closure_with_binary_body() {
   let tree = parse_expr("-> 1 + 2");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          " "
-          "->"
-          (BinaryExpr
-            (NumberLit
-              " "
-              "1")
-            " "
-            "+"
-            (NumberLit
-              " "
-              "2"))))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    " "
+    "->"
+    (BinaryExpr
+      (NumberLit
+        " "
+        "1")
+      " "
+      "+"
+      (NumberLit
+        " "
+        "2"))))"#
+  );
 }
 
-// Closure with postfix ? in body
+/* param list closures */
+
+// Closure with single param produces ClosureExpr with ParamListExpr
 #[test]
-fn parse_closure_with_postfix() {
-  let tree = parse_expr("(self) -> self.name?");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          (ParamListExpr
-            " "
-            "("
-            (IdentLit
-              "self")
-            ")")
-          " "
-          "->"
-          (PostfixExpr
-            (BinaryExpr
-              (IdentLit
-                " "
-                "self")
-              "."
-              (IdentLit
-                "name"))
-            "?")))"#]]
-  .assert_eq(&tree);
+fn parse_expr_should_produce_closure_expr_with_single_param_list() {
+  let tree = parse_expr("(self) -> self.title");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (ParamListExpr
+      " "
+      "("
+      (IdentLit
+        "self")
+      ")")
+    " "
+    "->"
+    (BinaryExpr
+      (IdentLit
+        " "
+        "self")
+      "."
+      (IdentLit
+        "title"))))"#
+  );
 }
 
-// Empty param list closure
+// Closure with method call in body produces nested CallExpr and BinaryExpr
 #[test]
-fn parse_empty_param_list_closure() {
-  let tree = parse_expr("() -> today()");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          (ParamListExpr
-            " "
-            "("
-            ")")
-          " "
-          "->"
-          (CallExpr
-            (IdentLit
-              " "
-              "today")
-            "("
-            ")")))"#]]
-  .assert_eq(&tree);
-}
-
-// Multi-param closure
-#[test]
-fn parse_multi_param_closure() {
-  let tree = parse_expr("(a, b) -> a + b");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          (ParamListExpr
-            " "
-            "("
-            (IdentLit
-              "a")
-            ","
-            (IdentLit
-              " "
-              "b")
-            ")")
-          " "
-          "->"
-          (BinaryExpr
-            (IdentLit
-              " "
-              "a")
-            " "
-            "+"
-            (IdentLit
-              " "
-              "b"))))"#]]
-  .assert_eq(&tree);
-}
-
-// Nested closure
-#[test]
-fn parse_nested_closure() {
-  let tree = parse_expr("-> -> 1");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          " "
-          "->"
-          (ClosureExpr
-            " "
-            "->"
-            (NumberLit
-              " "
-              "1"))))"#]]
-  .assert_eq(&tree);
-}
-
-// Closure as right operand of binary expression
-#[test]
-fn parse_closure_as_rhs() {
-  let tree = parse_expr("a + -> b");
-  expect![[r#"
-      (YamlMappingEntryValue
+fn parse_expr_should_produce_closure_expr_with_method_call_body() {
+  let tree = parse_expr("(self) -> self.title.slugify()");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (ParamListExpr
+      " "
+      "("
+      (IdentLit
+        "self")
+      ")")
+    " "
+    "->"
+    (CallExpr
+      (BinaryExpr
         (BinaryExpr
           (IdentLit
             " "
-            "a")
-          " "
-          "+"
-          (ClosureExpr
-            " "
-            "->"
-            (IdentLit
-              " "
-              "b"))))"#]]
-  .assert_eq(&tree);
-}
-
-// Positive test: bare identifier as closure param with full tree assertion
-#[test]
-fn parse_closure_bare_ident_param() {
-  let tree = parse_expr("x -> x + 1");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
+            "self")
+          "."
           (IdentLit
-            " "
-            "x")
-          " "
-          "->"
-          (BinaryExpr
-            (IdentLit
-              " "
-              "x")
-            " "
-            "+"
-            (NumberLit
-              " "
-              "1"))))"#]]
-  .assert_eq(&tree);
+            "title"))
+        "."
+        (IdentLit
+          "slugify"))
+      "("
+      ")")))"#
+  );
 }
 
-// Positive test: param list with trailing comma with full tree assertion
+// Closure with postfix ? in body produces PostfixExpr inside ClosureExpr
 #[test]
-fn parse_closure_trailing_comma_params() {
+fn parse_expr_should_produce_closure_expr_with_postfix_in_body() {
+  let tree = parse_expr("(self) -> self.name?");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (ParamListExpr
+      " "
+      "("
+      (IdentLit
+        "self")
+      ")")
+    " "
+    "->"
+    (PostfixExpr
+      (BinaryExpr
+        (IdentLit
+          " "
+          "self")
+        "."
+        (IdentLit
+          "name"))
+      "?")))"#
+  );
+}
+
+// Empty param list closure produces ClosureExpr with empty ParamListExpr
+#[test]
+fn parse_expr_should_produce_closure_expr_with_empty_param_list() {
+  let tree = parse_expr("() -> today()");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (ParamListExpr
+      " "
+      "("
+      ")")
+    " "
+    "->"
+    (CallExpr
+      (IdentLit
+        " "
+        "today")
+      "("
+      ")")))"#
+  );
+}
+
+// Multi-param closure produces ClosureExpr with multiple IdentLit params
+#[test]
+fn parse_expr_should_produce_closure_expr_with_multiple_params() {
+  let tree = parse_expr("(a, b) -> a + b");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (ParamListExpr
+      " "
+      "("
+      (IdentLit
+        "a")
+      ","
+      (IdentLit
+        " "
+        "b")
+      ")")
+    " "
+    "->"
+    (BinaryExpr
+      (IdentLit
+        " "
+        "a")
+      " "
+      "+"
+      (IdentLit
+        " "
+        "b"))))"#
+  );
+}
+
+// Param list with trailing comma produces ClosureExpr with trailing comma in params
+#[test]
+fn parse_expr_should_produce_closure_expr_with_trailing_comma_params() {
   let tree = parse_expr("(a, b,) -> a * b");
-  expect![[r#"
-      (YamlMappingEntryValue
-        (ClosureExpr
-          (ParamListExpr
-            " "
-            "("
-            (IdentLit
-              "a")
-            ","
-            (IdentLit
-              " "
-              "b")
-            ","
-            ")")
-          " "
-          "->"
-          (BinaryExpr
-            (IdentLit
-              " "
-              "a")
-            " "
-            "*"
-            (IdentLit
-              " "
-              "b"))))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (ParamListExpr
+      " "
+      "("
+      (IdentLit
+        "a")
+      ","
+      (IdentLit
+        " "
+        "b")
+      ","
+      ")")
+    " "
+    "->"
+    (BinaryExpr
+      (IdentLit
+        " "
+        "a")
+      " "
+      "*"
+      (IdentLit
+        " "
+        "b"))))"#
+  );
 }
 
-// AST node tests for ClosureExpr and ParamListExpr
+/* bare identifier param closures */
+
+// Bare identifier as closure param produces ClosureExpr with IdentLit param
 #[test]
-fn ast_closure_expr_and_param_list() {
+fn parse_expr_should_produce_closure_expr_with_bare_ident_param() {
+  let tree = parse_expr("x -> x + 1");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    (IdentLit
+      " "
+      "x")
+    " "
+    "->"
+    (BinaryExpr
+      (IdentLit
+        " "
+        "x")
+      " "
+      "+"
+      (NumberLit
+        " "
+        "1"))))"#
+  );
+}
+
+/* nested and compound closures */
+
+// Nested closure produces ClosureExpr containing ClosureExpr
+#[test]
+fn parse_expr_should_produce_nested_closure_expr() {
+  let tree = parse_expr("-> -> 1");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (ClosureExpr
+    " "
+    "->"
+    (ClosureExpr
+      " "
+      "->"
+      (NumberLit
+        " "
+        "1"))))"#
+  );
+}
+
+// Closure as right operand of binary expression produces BinaryExpr with ClosureExpr rhs
+#[test]
+fn parse_expr_should_produce_closure_expr_as_rhs_of_binary_expr() {
+  let tree = parse_expr("a + -> b");
+  assert_eq!(
+    tree,
+    r#"(YamlMappingEntryValue
+  (BinaryExpr
+    (IdentLit
+      " "
+      "a")
+    " "
+    "+"
+    (ClosureExpr
+      " "
+      "->"
+      (IdentLit
+        " "
+        "b"))))"#
+  );
+}
+
+/* AST node tests */
+
+// ClosureExpr and ParamListExpr AST nodes expose correct params and body
+#[test]
+fn parse_expr_should_expose_correct_ast_nodes_for_closure_with_param_list_and_bare_ident() {
   let (root_syntax, _) = parse(
     r#"---
 key: (a, b) -> a + b

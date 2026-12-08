@@ -1,0 +1,3 @@
+mod comparison_operators_should_evaluate_numeric_operands;
+mod logical_operators_should_evaluate_boolean_operands;
+mod string_comparison_should_evaluate_correctly;

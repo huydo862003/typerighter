@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "typerighter",
-  "version": "0.74.0",
+  "version": "0.74.3",
   "description": "Typedown: A typed content framework.",
   "repository": {
     "type": "git",
@@ -65,13 +65,13 @@
     "@clack/prompts": "^1.9.0",
     "@floating-ui/vue": "^2.0.1",
     "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@lucide/vue": "^1.47.0",
     "@shikijs/transformers": "^4.6.0",
     "@tailwindcss/vite": "^4.3.5",
     "@typerighter/rpc-client": "workspace:*",
     "@typerighter/rpc-server": "workspace:*",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.1.1",
     "cac": "^7.1.0",
     "katex": "^0.19.1",
     "picocolors": "^1.1.1",
@@ -79,17 +79,17 @@
     "striptags": "^3.2.0",
     "tailwindcss": "^4.3.3",
     "vite": "^8.4.1",
-    "vue": "^3.5.44",
+    "vue": "^3.5.47",
     "vue-component-meta": "^3.3.13"
   },
   "peerDependencies": {
     "typescript": "^6.0.3"
   },
   "devDependencies": {
-    "@hdnax/nuclint": "^0.17.5",
+    "@hdnax/nuclint": "^0.18.1",
     "@playwright/test": "^1.65.0",
     "@types/katex": "^0.16.8",
-    "@types/node": "^26.4.1",
+    "@types/node": "^26.6.11",
     "@unhead/vue": "^3.4.3",
     "minisearch": "^7.2.0",
     "playwright": "^1.65.0",

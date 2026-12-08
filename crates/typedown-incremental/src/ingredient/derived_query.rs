@@ -33,11 +33,11 @@ pub struct Dependency {
 /// A memoized derived query result
 // TIL: verified_at is AtomicU32 so green_check can bump it via get() instead of get_mut()
 pub struct StampedDerivedQuery<K, V: Id + From<u32> + Into<u32>> {
-  pub key: K,                        // The original key, for re-execution
-  pub value: V,                      // The derived struct ID
-  pub changed_at: Revision,          // Revision when the value last actually changed
-  pub verified_at: AtomicU32,        // Revision when last confirmed valid
-  pub dependencies: Vec<Dependency>, // What this query read during execution
+  pub key: K,                             // The original key, for re-execution
+  pub value: V,                           // The derived struct ID
+  pub changed_at: Revision,               // Revision when the value last actually changed
+  pub verified_at: AtomicU32,             // Revision when last confirmed valid
+  pub dependencies: Arc<Vec<Dependency>>, // What this query read during execution
   pub key_fingerprint: LazyFingerprint,
   pub value_fingerprint: LazyFingerprint,
   // (name_fingerprint, identity_hash, disambiguator, entry_id) for derived structs created in this execution
@@ -351,7 +351,7 @@ impl<
         value: value.clone(),
         changed_at,
         verified_at: AtomicU32::new(current_revision),
-        dependencies,
+        dependencies: Arc::new(dependencies),
         key_fingerprint: LazyFingerprint::new(),
         value_fingerprint: if self.no_hash_flag {
           LazyFingerprint::from_stored(Fingerprint::SKIPPED)
@@ -477,7 +477,7 @@ impl<
       return;
     }
     // Sort by verified_at ascending (oldest first)
-    entries.sort_unstable_by_key(|&(_, rev)| rev);
+    entries.sort_unstable_by_key(|&(_, revision)| revision);
     let evict_count = entries.len() - LRU_CAPACITY;
     for &(entry_id, _) in entries.iter().take(evict_count) {
       self.data.remove(&entry_id);
@@ -506,10 +506,10 @@ impl<
             return memo.changed_at <= last_changed_at;
           }
           // Stale memo: walk deps & re-execute any that appear red so they can backdate
-          let deps = memo.dependencies.clone();
+          let deps = Arc::clone(&memo.dependencies);
           drop(entry);
 
-          for dep in &deps {
+          for dep in deps.as_ref() {
             if !storage.green_check_dep(db, dep) {
               // Dep reports changed, force it to re-execute so it can backdate itself
               storage.re_execute_dep(db, dep);

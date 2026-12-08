@@ -43,6 +43,6 @@ const {
   active?: number;
 }>();
 
-const activeTab = ref(active !== undefined ? Number(active) : 0);
+const activeTab = ref(active === undefined ? 0 : Number(active));
 const tabLabels = computed(() => labels.split(',').map((item) => item.trim()));
 </script>

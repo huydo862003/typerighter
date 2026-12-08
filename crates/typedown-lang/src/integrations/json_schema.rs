@@ -246,8 +246,11 @@ mod tests {
     }
   }
 
+  /* primitive types */
+
+  // Required primitive types map to their corresponding td types
   #[test]
-  fn primitive_required() {
+  fn json_schema_primitive_required_should_map_to_td_types() {
     let db = make_db();
     let typ = parse_json_schema(&db, &serde_json::json!({ "type": "string" })).unwrap();
     assert!(
@@ -255,16 +258,15 @@ mod tests {
       "expected string, got {}",
       typ.display_name(&db)
     );
-
     let typ = parse_json_schema(&db, &serde_json::json!({ "type": "number" })).unwrap();
     assert!(typ.is_td_number_typ());
-
     let typ = parse_json_schema(&db, &serde_json::json!({ "type": "boolean" })).unwrap();
     assert!(typ.is_td_bool_typ());
   }
 
+  // ["string", "null"] produces an optional string
   #[test]
-  fn primitive_optional_null() {
+  fn json_schema_primitive_optional_null_should_produce_sum_with_null() {
     let db = make_db();
     let typ = parse_json_schema(&db, &serde_json::json!({ "type": ["string", "null"] })).unwrap();
     assert!(is_optional(&db, &typ));
@@ -272,8 +274,9 @@ mod tests {
     assert!(inner.is_td_string_typ());
   }
 
+  // ["number", "undefined"] is treated the same as ["number", "null"]
   #[test]
-  fn primitive_optional_undefined() {
+  fn json_schema_primitive_optional_undefined_should_produce_sum_with_null() {
     let db = make_db();
     let typ =
       parse_json_schema(&db, &serde_json::json!({ "type": ["number", "undefined"] })).unwrap();
@@ -282,8 +285,11 @@ mod tests {
     assert!(inner.is_td_number_typ());
   }
 
+  /* array types */
+
+  // { type: "array", items: ... } maps to list type
   #[test]
-  fn array_of_strings() {
+  fn json_schema_array_of_strings_should_map_to_list_typ() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -297,8 +303,9 @@ mod tests {
     );
   }
 
+  // ["array", "null"] produces an optional list
   #[test]
-  fn optional_array() {
+  fn json_schema_optional_array_should_produce_sum_with_null() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -310,8 +317,11 @@ mod tests {
     assert!(inner.is_td_list_typ());
   }
 
+  /* object types */
+
+  // additionalProperties schema maps to dict type
   #[test]
-  fn dict_object() {
+  fn json_schema_dict_object_should_map_to_dict_typ() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -325,8 +335,9 @@ mod tests {
     );
   }
 
+  // Named properties schema maps to product type
   #[test]
-  fn product_object() {
+  fn json_schema_product_object_should_map_to_product_typ() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -347,8 +358,11 @@ mod tests {
     assert!(display.contains("age"), "{display}");
   }
 
+  /* enum types */
+
+  // Multiple string enum members produce a sum type
   #[test]
-  fn enum_of_strings() {
+  fn json_schema_enum_of_strings_should_produce_sum_typ() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -363,16 +377,18 @@ mod tests {
     assert!(!is_optional(&db, &typ));
   }
 
+  // Single member enum still produces a sum type
   #[test]
-  fn enum_single_member() {
+  fn json_schema_enum_single_member_should_produce_sum_typ() {
     let db = make_db();
     let typ = parse_json_schema(&db, &serde_json::json!({ "enum": ["only"] })).unwrap();
     assert!(typ.is_td_sum_typ());
     assert!(!is_optional(&db, &typ));
   }
 
+  // Enum with null member is optional
   #[test]
-  fn enum_nullable() {
+  fn json_schema_enum_nullable_should_be_optional() {
     let db = make_db();
     let typ = parse_json_schema(&db, &serde_json::json!({ "enum": ["a", "b", null] })).unwrap();
     assert!(
@@ -383,29 +399,35 @@ mod tests {
     assert!(is_optional(&db, &typ));
   }
 
+  // Empty enum returns None
   #[test]
-  fn enum_empty_returns_none() {
+  fn json_schema_enum_empty_should_return_none() {
     let db = make_db();
     assert!(parse_json_schema(&db, &serde_json::json!({ "enum": [] })).is_none());
   }
 
+  // Mixed-type enum members produce a sum type
   #[test]
-  fn enum_mixed_typs() {
+  fn json_schema_enum_mixed_types_should_produce_sum_typ() {
     let db = make_db();
     let typ = parse_json_schema(&db, &serde_json::json!({ "enum": ["yes", true, 1] })).unwrap();
     assert!(typ.is_td_sum_typ());
   }
 
+  /* multi-type arrays */
+
+  // Multiple non-null types produce a sum type
   #[test]
-  fn multi_typ_array() {
+  fn json_schema_multi_typ_array_should_produce_sum_typ() {
     let db = make_db();
     let typ = parse_json_schema(&db, &serde_json::json!({ "type": ["string", "number"] })).unwrap();
     assert!(typ.is_td_sum_typ());
     assert!(!is_optional(&db, &typ));
   }
 
+  // Multiple types with null produce an optional sum
   #[test]
-  fn multi_typ_array_nullable() {
+  fn json_schema_multi_typ_array_nullable_should_be_optional() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -416,8 +438,11 @@ mod tests {
     assert!(is_optional(&db, &typ));
   }
 
+  /* oneOf / anyOf */
+
+  // oneOf with multiple schemas produces a sum type
   #[test]
-  fn one_of_schema() {
+  fn json_schema_one_of_schema_should_produce_sum_typ() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -427,8 +452,9 @@ mod tests {
     assert!(typ.is_td_sum_typ());
   }
 
+  // anyOf with multiple schemas produces a sum type
   #[test]
-  fn any_of_schema() {
+  fn json_schema_any_of_schema_should_produce_sum_typ() {
     let db = make_db();
     let typ = parse_json_schema(
       &db,
@@ -438,28 +464,34 @@ mod tests {
     assert!(typ.is_td_sum_typ());
   }
 
+  // oneOf with a single schema passes through to that type
   #[test]
-  fn one_of_single_passthrough() {
+  fn json_schema_one_of_single_should_pass_through() {
     let db = make_db();
     let typ =
       parse_json_schema(&db, &serde_json::json!({ "oneOf": [{ "type": "string" }] })).unwrap();
     assert!(typ.is_td_string_typ());
   }
 
+  // oneOf with no members returns None
   #[test]
-  fn one_of_empty_returns_none() {
+  fn json_schema_one_of_empty_should_return_none() {
     let db = make_db();
     assert!(parse_json_schema(&db, &serde_json::json!({ "oneOf": [] })).is_none());
   }
 
+  /* error cases */
+
+  // Unrecognized type string returns None
   #[test]
-  fn unknown_typ_returns_none() {
+  fn json_schema_unknown_typ_should_return_none() {
     let db = make_db();
     assert!(parse_json_schema(&db, &serde_json::json!({ "type": "integer" })).is_none());
   }
 
+  // Schema with no type key returns None
   #[test]
-  fn missing_typ_returns_none() {
+  fn json_schema_missing_typ_should_return_none() {
     let db = make_db();
     assert!(
       parse_json_schema(&db, &serde_json::json!({ "items": { "type": "string" } })).is_none()

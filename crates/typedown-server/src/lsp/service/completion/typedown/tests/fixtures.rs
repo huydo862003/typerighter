@@ -1,8 +1,8 @@
 use crate::core::analysis::Analysis;
 use crate::core::utils::uri::path_to_uri;
 use lsp_types::{
-  CompletionItem, CompletionItemKind, CompletionParams, PartialResultParams, Position,
-  TextDocumentIdentifier, TextDocumentPositionParams, Uri, WorkDoneProgressParams,
+  CompletionParams, PartialResultParams, Position, TextDocumentIdentifier,
+  TextDocumentPositionParams, Uri, WorkDoneProgressParams,
 };
 use ropey::Rope;
 use std::collections::HashMap;
@@ -345,18 +345,6 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
   );
 
   (analysis, uri)
-}
-
-pub(super) fn assert_no_reference_items(items: &[CompletionItem], context: &str) {
-  let found: Vec<&str> = items
-    .iter()
-    .filter(|item| item.kind == Some(CompletionItemKind::REFERENCE))
-    .map(|item| item.label.as_str())
-    .collect();
-  assert!(
-    found.is_empty(),
-    "{context}: unexpected resource items: {found:?}"
-  );
 }
 
 pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analysis, Uri) {

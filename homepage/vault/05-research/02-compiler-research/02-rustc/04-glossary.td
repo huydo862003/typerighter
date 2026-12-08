@@ -1,6 +1,8 @@
 ---
 _label: "Glossary"
 _icon: icon.book
+_ssg:
+  crawlable: false
 ---
 
 Rustc-specific terms used across the rustc research docs.

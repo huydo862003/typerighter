@@ -1,0 +1,12 @@
+# Normalize line endings to LF on all platforms
+* text=auto eol=lf
+
+# Binaries - no line ending conversion
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.svg binary
+*.ico binary
+*.wasm binary
+*.vsix binary

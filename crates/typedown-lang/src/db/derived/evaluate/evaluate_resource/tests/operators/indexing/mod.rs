@@ -1,0 +1,3 @@
+mod index_out_of_bounds_should_emit_diagnostic;
+mod list_index_should_evaluate_correctly;
+mod string_index_should_evaluate_correctly;

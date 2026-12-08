@@ -1,6 +1,6 @@
 //! Evaluate an AST node into a typed object
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::utils::construct_from_node;

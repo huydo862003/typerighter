@@ -6,7 +6,7 @@ use identity::{Database as IdDb, QueryStorage};
 
 // Compute upstream and downstream in the same session, bump an unrelated input, then verify downstream stays cached without re-executing
 #[test]
-fn downstream_cached_when_upstream_unchanged_after_revision_bump() {
+fn backdating_should_keep_downstream_cached_after_unrelated_revision_bump() {
   let mut db = IdDb {
     storage: QueryStorage::default(),
   };
@@ -30,7 +30,7 @@ fn downstream_cached_when_upstream_unchanged_after_revision_bump() {
 
 // Upstream value changes, so downstream must re-execute and log with the new value
 #[test]
-fn changed_upstream_propagates_to_downstream() {
+fn backdating_should_recompute_downstream_when_upstream_value_changes() {
   let mut db = IdDb {
     storage: QueryStorage::default(),
   };
@@ -54,7 +54,7 @@ fn changed_upstream_propagates_to_downstream() {
 
 // Multiple unrelated revision bumps must not accumulate into a recomputation
 #[test]
-fn downstream_stays_cached_across_multiple_revision_bumps() {
+fn backdating_should_keep_downstream_cached_across_multiple_unrelated_bumps() {
   let mut db = IdDb {
     storage: QueryStorage::default(),
   };
@@ -80,7 +80,7 @@ fn downstream_stays_cached_across_multiple_revision_bumps() {
 // Calling downstream twice in the same revision after an upstream mutation
 // Must execute downstream exactly once
 #[test]
-fn downstream_executes_once_per_revision_after_upstream_change() {
+fn backdating_should_execute_downstream_once_per_revision_after_upstream_change() {
   let mut db = IdDb {
     storage: QueryStorage::default(),
   };
@@ -97,7 +97,7 @@ fn downstream_executes_once_per_revision_after_upstream_change() {
 
   // Downstream logs v + 1000 on execution so exactly one entry of 1003
   assert_eq!(
-    log.iter().filter(|&&x| x == 1003).count(),
+    log.iter().filter(|&&entry| entry == 1003).count(),
     1,
     "downstream must execute exactly once per revision: {log:?}"
   );

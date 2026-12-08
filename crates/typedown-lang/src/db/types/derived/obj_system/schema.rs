@@ -1,8 +1,8 @@
 use hashbrown::HashMap;
 use std::collections::BTreeMap;
 use std::hash::Hasher;
+use typedown_incremental::query_derived;
 use typedown_incremental::{Fingerprint, QueryDatabase, StableHash, StableHasher};
-use typedown_macros::query_derived;
 
 use super::base::{
   BUILTIN_TO_STRING, PROTOCOL_CALL, PROTOCOL_INDEX, TdRuntimeObj, TdStaticTyp, TdTypTyp,

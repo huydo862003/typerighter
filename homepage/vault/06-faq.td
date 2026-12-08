@@ -1,7 +1,7 @@
 ---
 _label: "FAQ"
 _icon: icon.info
-description: "Common questions about Typedown: schemas, file formats, deployment, and editor support."
+description: "Common questions about Typedown: how it compares to Obsidian and Notion, schema setup, typed file references, deployment, and editor support for Neovim, VS Code, and Zed."
 ---
 
 ## Can I use my existing markdown files?

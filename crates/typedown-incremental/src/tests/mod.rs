@@ -8,5 +8,6 @@ mod cache_promote;
 mod cache_stats;
 mod derived_identity;
 mod fixtures;
+mod input;
 mod specialize;
 mod utils;

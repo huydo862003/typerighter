@@ -1,4 +1,5 @@
-use typedown_macros::{Decodable, Encodable, StableCompare, StableHash, typedown_diagnostic_kind};
+use typedown_incremental::{Decodable, Encodable, StableCompare, StableHash};
+use typedown_macros::typedown_diagnostic_kind;
 
 use crate::syntax::syntax_kind::SyntaxKind;
 

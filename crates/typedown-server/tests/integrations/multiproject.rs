@@ -5,56 +5,13 @@ use tempfile::TempDir;
 use typedown_server::core::multiproject::Multiproject;
 
 use super::server_simulation::{run_lsp_queries, run_rpc_queries};
-use super::utils::{copy_dir_recursive, example_vault, setup_db_fresh};
-
-// Create a temp directory with two independent vault projects
-fn setup_two_projects() -> TempDir {
-  let tmp = TempDir::new().unwrap();
-
-  // Project A
-  let project_a = tmp.path().join("project_a");
-  copy_dir_recursive(&example_vault(), &project_a);
-
-  // Project B: a minimal vault
-  let project_b = tmp.path().join("project_b");
-  std::fs::create_dir_all(project_b.join("_types")).unwrap();
-  std::fs::write(
-    project_b.join("typedown.yaml"),
-    r#"version: "1.0.0"
-vault:
-  root_dir: "."
-"#,
-  )
-  .unwrap();
-  std::fs::write(
-    project_b.join("_types/Note.td"),
-    r#"---
-_type: schema
-properties:
-  title:
-    type: string
----
-"#,
-  )
-  .unwrap();
-  std::fs::write(
-    project_b.join("hello.td"),
-    r#"---
-_type: Note
-title: "Hello"
----
-"#,
-  )
-  .unwrap();
-
-  tmp
-}
+use super::utils::{copy_dir_recursive, get_example_vault, setup_db_fresh, setup_two_projects};
 
 // load_nearest_project finds the vault root by walking up from a nested path
 #[test]
-fn load_nearest_project_from_nested_dir() {
+fn multiproject_should_find_nearest_root_from_nested_directory() {
   let tmp = TempDir::new().unwrap();
-  copy_dir_recursive(&example_vault(), &tmp.path().join("vault"));
+  copy_dir_recursive(&get_example_vault(), &tmp.path().join("vault"));
 
   let multiproject = Multiproject::default();
   let nested = tmp.path().join("vault/tasks");
@@ -68,9 +25,9 @@ fn load_nearest_project_from_nested_dir() {
 
 // Calling load_nearest_project twice for the same vault returns the same entry
 #[test]
-fn load_nearest_project_returns_cached_entry() {
+fn multiproject_should_return_cached_entry_on_repeated_load() {
   let tmp = TempDir::new().unwrap();
-  copy_dir_recursive(&example_vault(), &tmp.path().join("vault"));
+  copy_dir_recursive(&get_example_vault(), &tmp.path().join("vault"));
 
   let multiproject = Multiproject::default();
   let root = tmp.path().join("vault");
@@ -83,12 +40,12 @@ fn load_nearest_project_returns_cached_entry() {
     .expect("second load should succeed");
 
   // Same Arc means same project entry, not a duplicate load
-  assert!(std::sync::Arc::ptr_eq(&first, &second));
+  assert!(Arc::ptr_eq(&first, &second));
 }
 
 // Two different vaults get separate project entries
 #[test]
-fn separate_projects_for_different_vaults() {
+fn multiproject_should_isolate_entries_for_different_vaults() {
   let tmp = setup_two_projects();
   let multiproject = Multiproject::default();
 
@@ -100,12 +57,12 @@ fn separate_projects_for_different_vaults() {
     .expect("project B should load");
 
   assert_ne!(entry_a.root_dir, entry_b.root_dir);
-  assert!(!std::sync::Arc::ptr_eq(&entry_a, &entry_b));
+  assert!(!Arc::ptr_eq(&entry_a, &entry_b));
 }
 
 // Nested paths within different vaults route to the correct project
 #[test]
-fn nested_paths_route_to_correct_project() {
+fn multiproject_should_route_nested_paths_to_matching_project() {
   let tmp = setup_two_projects();
   let multiproject = Multiproject::default();
 
@@ -122,7 +79,7 @@ fn nested_paths_route_to_correct_project() {
 
 // load_nearest_project errors when no typedown.yaml exists in any ancestor
 #[test]
-fn load_nearest_project_errors_without_config() {
+fn multiproject_should_error_when_no_config_exists() {
   let tmp = TempDir::new().unwrap();
   std::fs::create_dir_all(tmp.path().join("no_vault/deep/nested")).unwrap();
 
@@ -139,7 +96,7 @@ fn load_nearest_project_errors_without_config() {
 
 // The projects() iterator lists all loaded projects
 #[test]
-fn projects_iterator_lists_loaded() {
+fn multiproject_should_list_all_loaded_projects() {
   let tmp = setup_two_projects();
   let multiproject = Multiproject::default();
 
@@ -161,7 +118,7 @@ fn projects_iterator_lists_loaded() {
 
 // Concurrent queries on two separate databases should not crash
 #[test]
-fn concurrent_queries_on_two_projects() {
+fn multiproject_should_run_queries_concurrently_on_separate_databases() {
   let tmp = setup_two_projects();
   let path_a = tmp.path().join("project_a");
   let path_b = tmp.path().join("project_b");
@@ -184,7 +141,7 @@ fn concurrent_queries_on_two_projects() {
 
 // Loading two projects via Multiproject concurrently should not crash
 #[test]
-fn multiproject_concurrent_load() {
+fn multiproject_should_load_multiple_vaults_concurrently() {
   let tmp = setup_two_projects();
   let multiproject = Arc::new(Multiproject::default());
 
@@ -216,9 +173,9 @@ fn multiproject_concurrent_load() {
 
 // save() consumes the multiproject and does not panic
 #[test]
-fn save_does_not_panic() {
+fn multiproject_should_save_without_panicking() {
   let tmp = TempDir::new().unwrap();
-  copy_dir_recursive(&example_vault(), &tmp.path().join("vault"));
+  copy_dir_recursive(&get_example_vault(), &tmp.path().join("vault"));
 
   let multiproject = Multiproject::default();
   multiproject

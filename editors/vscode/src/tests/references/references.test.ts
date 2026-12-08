@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Find References', () => {
-  suiteSetup(async () => {
+describe('Find References', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('schema type references found in content files', async () => {
+  it('should find schema type references across content files', async () => {
     // Query from alice.td at the "Person" identifier position (line 1, char 7)
     const document = await openDocument('alice.td');
 
@@ -37,7 +37,7 @@ suite('Find References', () => {
     ok(paths.some((path) => path.endsWith('with-fref.td')), 'with-fref.td should reference Person');
   });
 
-  test('content file references found via fref', async () => {
+  it('should find content file references via fref', async () => {
     // Query from with-fref.td at the fref("alice.td") argument position (line 4, char 14)
     const document = await openDocument('with-fref.td');
 

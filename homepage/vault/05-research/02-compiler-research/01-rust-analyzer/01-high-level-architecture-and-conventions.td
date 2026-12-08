@@ -1,6 +1,8 @@
 ---
 _label: "High-Level Architecture & Conventions"
 _icon: icon.document
+_ssg:
+  crawlable: false
 ---
 
 This section describes the architecture of `rust-analyzer`.

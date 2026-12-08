@@ -143,11 +143,11 @@ export async function createHighlighter (): Promise<ShikiHighlightFn> {
       defaultColor: false,
       colorReplacements: SHIKI_COLOR_REPLACEMENTS,
       transformers,
-      meta: meta !== undefined
-        ? {
+      meta: meta === undefined
+        ? undefined
+        : {
           __raw: meta,
-        }
-        : undefined,
+        },
     });
   }
 

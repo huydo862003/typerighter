@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Snippets', () => {
-  suiteSetup(async () => {
+describe('Snippets', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('code block snippet with ``` prefix is available in markdown body', async () => {
+  it('should offer code block snippet in markdown body', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);
@@ -51,7 +51,7 @@ suite('Snippets', () => {
     }
   });
 
-  test('math block snippet with $$ prefix is available', async () => {
+  it('should offer math block snippet in markdown body', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);

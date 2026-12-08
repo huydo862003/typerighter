@@ -56,37 +56,37 @@ export function renderHtmlDocument (options: HtmlTemplateOptions): string {
   // canonicalUrl already includes origin when present
   const absoluteCanonical = options.canonicalUrl;
 
-  const canonical = absoluteCanonical !== undefined
-    ? `\n    <link rel="canonical" href="${escapeHtml(absoluteCanonical)}">`
-    : '';
+  const canonical = absoluteCanonical === undefined
+    ? ''
+    : `\n    <link rel="canonical" href="${escapeHtml(absoluteCanonical)}">`;
 
-  const ogUrl = absoluteCanonical !== undefined
-    ? `\n    <meta property="og:url" content="${escapeHtml(absoluteCanonical)}">`
-    : '';
+  const ogUrl = absoluteCanonical === undefined
+    ? ''
+    : `\n    <meta property="og:url" content="${escapeHtml(absoluteCanonical)}">`;
 
-  const ogImageSrc = options.ogImagePath !== undefined
-    ? `${origin}${options.ogImagePath}`
-    : `${origin}${options.base}og-image.png`;
+  const ogImageSrc = options.ogImagePath === undefined
+    ? `${origin}${options.base}og-image.png`
+    : `${origin}${options.ogImagePath}`;
 
-  const authorMeta = options.author !== undefined
-    ? `\n    <meta name="author" content="${escapeHtml(options.author)}">`
-    : '';
+  const authorMeta = options.author === undefined
+    ? ''
+    : `\n    <meta name="author" content="${escapeHtml(options.author)}">`;
 
-  const ogSiteName = options.siteTitle !== undefined
-    ? `\n    <meta property="og:site_name" content="${escapeHtml(options.siteTitle)}">`
-    : '';
+  const ogSiteName = options.siteTitle === undefined
+    ? ''
+    : `\n    <meta property="og:site_name" content="${escapeHtml(options.siteTitle)}">`;
 
-  const rssFeed = origin !== ''
-    ? `\n    <link rel="alternate" type="application/rss+xml" title="${options.siteTitle !== undefined ? escapeHtml(options.siteTitle) : 'RSS Feed'}" href="${origin}${options.base}feed.xml">`
-    : '';
+  const rssFeed = origin === ''
+    ? ''
+    : `\n    <link rel="alternate" type="application/rss+xml" title="${options.siteTitle === undefined ? 'RSS Feed' : escapeHtml(options.siteTitle)}" href="${origin}${options.base}feed.xml">`;
 
   const jsonLdTags = (options.jsonLdBlocks ?? [])
     .map((block) => `\n    <script type="application/ld+json">${block}</script>`)
     .join('');
 
-  const headExtra = options.headExtra !== undefined
-    ? options.headExtra + '\n'
-    : '';
+  const headExtra = options.headExtra === undefined
+    ? ''
+    : options.headExtra + '\n';
 
   return `<!DOCTYPE html>
 <html lang="${options.lang ?? 'en'}">

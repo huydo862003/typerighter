@@ -126,11 +126,11 @@ function flattenTree (tree: ContentTree, siteTitle: string): PreviousNextLink[] 
 }
 
 function getItemLink (item: ContentSummary, siteTitle?: string): PreviousNextLink {
-  const title = item.label !== undefined
-    ? item.label
-    : siteTitle !== undefined
-      ? getTdIndexTitle(item.filepath, siteTitle)
-      : getTdResourceTitle(item.filepath);
+  const title = item.label === undefined
+    ? siteTitle === undefined
+      ? getTdResourceTitle(item.filepath)
+      : getTdIndexTitle(item.filepath, siteTitle)
+    : item.label;
 
   return {
     url: getTdContentUrl(item.filepath),

@@ -1,8 +1,8 @@
 use super::super::export_component_resources;
-use crate::db::fixtures::load_vault_fixture;
+use crate::tests::utils::fixture::load_vault_fixture;
 
 #[test]
-fn export_extracts_component_resources_from_flashcard_container() {
+fn export_should_extracts_component_resources_from_flashcard_container() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "flashcard_resource.td");
   let resources = export_component_resources(&db, project, file);
   assert_eq!(resources.len(), 1, "should extract one flashcard resource");
@@ -19,7 +19,7 @@ fn export_extracts_component_resources_from_flashcard_container() {
 }
 
 #[test]
-fn export_resource_slot_fields_contain_html() {
+fn export_should_resource_slot_fields_contain_html() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "flashcard_with_markdown.td");
   let resources = export_component_resources(&db, project, file);
   assert_eq!(resources.len(), 1);
@@ -46,7 +46,7 @@ fn export_resource_slot_fields_contain_html() {
 }
 
 #[test]
-fn export_resource_plain_text_fields_still_work() {
+fn export_should_resource_plain_text_fields_still_work() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "flashcard_resource.td");
   let resources = export_component_resources(&db, project, file);
   assert_eq!(resources.len(), 1);
@@ -70,7 +70,7 @@ fn export_resource_plain_text_fields_still_work() {
 }
 
 #[test]
-fn export_extracts_deck_prop_from_flashcard_container() {
+fn export_should_extracts_deck_prop_from_flashcard_container() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "flashcard_with_deck.td");
   let resources = export_component_resources(&db, project, file);
   assert_eq!(resources.len(), 1);

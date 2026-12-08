@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use typedown_macros::query_interned;
+use typedown_incremental::query_interned;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::bound_variable::TdBoundVariableTyp;
@@ -94,12 +94,15 @@ mod tests {
   use super::*;
   use crate::db::derived::get_builtin_typs::{get_obj_typ, get_string_typ};
   use crate::db::derived::parse_file::parse_file;
-  use crate::db::fixtures::load_vault_fixture;
   use crate::db::types::derived::obj_system::TdProductTyp;
   use crate::db::types::{Binder, BuiltinSchemaKind, TdBoundVariableTyp, Variance};
+  use crate::tests::utils::fixture::load_vault_fixture;
 
+  /* field lookup delegation */
+
+  // free variable delegates field lookup to its upper bound type
   #[test]
-  fn check_free_variable_delegates_to_upper_bound() {
+  fn free_variable_should_delegate_field_lookup_to_upper_bound() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let site = parse_file(&db, project, file).ast(&db);
 
@@ -124,8 +127,11 @@ mod tests {
     assert_eq!(free_variable.lookup_field_typ(&db, "nonexistent"), None);
   }
 
+  /* instantiation site identity */
+
+  // same bound at different instantiation sites must produce distinct free variables
   #[test]
-  fn check_different_sites_produce_distinct_variables() {
+  fn free_variable_should_be_distinct_across_instantiation_sites() {
     let (db, project, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let files: Vec<_> = project.files(&db).values().copied().collect();
     let upper_bound = LazyTyp::eager(get_obj_typ(&db).into());
@@ -150,7 +156,6 @@ mod tests {
     );
     let variable_b = TdFreeVariableTyp::new(&db, bound_b, site_b);
 
-    // Same index and upper bound, different sites - must be distinct
     let typ_a: TdTypEnum = variable_a.into();
     let typ_b: TdTypEnum = variable_b.into();
     assert_ne!(typ_a, typ_b);

@@ -1,10 +1,10 @@
-use expect_test::expect;
+use super::super::utils::*;
 
-use super::super::helpers::*;
+/* frontmatter structure */
 
 // Parses YAML frontmatter with nested mappings and sequences followed by rich markdown body
 #[test]
-fn parse_typedown_yaml_then_markdown() {
+fn parse_frontmatter_should_produce_correct_tree_with_nested_yaml_and_md_body() {
   let input = r#"---
 title: test
 tags:
@@ -28,145 +28,146 @@ A paragraph with **bold** and *italic*.
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r##"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
+  assert_eq!(
+    tree,
+    r##"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "title")
+        ":"
+        (YamlMappingEntryValue
+          (IdentLit
+            " "
+            "test")))
+      "\n"
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "tags")
+        ":"
+        (YamlMappingEntryValue
+          (YamlSequence
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (IdentLit
+                " "
+                "rust"))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (IdentLit
+                " "
+                "parser")))))
+      "\n"
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "config")
+        ":"
+        (YamlMappingEntryValue
           (YamlMapping
-            ""
+            "\n"
+            "  "
             (YamlMappingEntry
               (YamlMappingEntryKey
-                "title")
+                "debug")
               ":"
               (YamlMappingEntryValue
                 (IdentLit
                   " "
-                  "test")))
-            "\n"
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "tags")
-              ":"
-              (YamlMappingEntryValue
-                (YamlSequence
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (IdentLit
-                      " "
-                      "rust"))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (IdentLit
-                      " "
-                      "parser")))))
-            "\n"
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "config")
-              ":"
-              (YamlMappingEntryValue
-                (YamlMapping
-                  "\n"
-                  "  "
-                  (YamlMappingEntry
-                    (YamlMappingEntryKey
-                      "debug")
-                    ":"
-                    (YamlMappingEntryValue
-                      (IdentLit
-                        " "
-                        "true"))))))
-            "\n"
-            "")
-          "---"
-          "\n")
-        (MdBody
-          (MdHeading
-            "#"
+                  "true"))))))
+      "\n"
+      "")
+    "---"
+    "\n")
+  (MdBody
+    (MdHeading
+      "#"
+      " "
+      (MdText
+        "Title"))
+    "\n"
+    "\n"
+    (MdParagraph
+      (MdText
+        "A"
+        " "
+        "paragraph"
+        " "
+        "with"
+        " ")
+      (MdBold
+        "**"
+        (MdText
+          "bold")
+        "**")
+      (MdText
+        " "
+        "and"
+        " ")
+      (MdItalic
+        "*"
+        (MdText
+          "italic")
+        "*")
+      (MdText
+        "."))
+    "\n"
+    "\n"
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"
             " "
+            "with"
+            " ")
+          (MdLink
+            "["
             (MdText
-              "Title"))
-          "\n"
-          "\n"
-          (MdParagraph
+              "link")
+            "]"
+            "("
             (MdText
-              "A"
-              " "
-              "paragraph"
-              " "
-              "with"
-              " ")
-            (MdBold
-              "**"
-              (MdText
-                "bold")
-              "**")
-            (MdText
-              " "
-              "and"
-              " ")
-            (MdItalic
-              "*"
-              (MdText
-                "italic")
-              "*")
-            (MdText
-              "."))
-          "\n"
-          "\n"
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "with"
-                  " ")
-                (MdLink
-                  "["
-                  (MdText
-                    "link")
-                  "]"
-                  "("
-                  (MdText
-                    "url")
-                  ")")))
-            "\n"
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "plain"
-                  " "
-                  "item"))))
-          "\n"
-          "\n"
-          (MdBlockquote
-            ">"
+              "url")
+            ")")))
+      "\n"
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "plain"
             " "
-            (MdParagraph
-              (MdText
-                "A"
-                " "
-                "blockquote")))
-          "\n"))"##]]
-  .assert_eq(&tree);
+            "item"))))
+    "\n"
+    "\n"
+    (MdBlockquote
+      ">"
+      " "
+      (MdParagraph
+        (MdText
+          "A"
+          " "
+          "blockquote")))
+    "\n"))"##
+  );
 }
 
 // Parses frontmatter with function call (fref) followed by markdown body
 #[test]
-fn parse_typedown_fref_in_frontmatter_then_markdown() {
+fn parse_frontmatter_should_support_fref_values() {
   let input = r#"---
 _type: Task
 title: "Design mockups"
@@ -187,7 +188,7 @@ Completed **ahead of schedule**.
 
 // Interpolation with function call in markdown body
 #[test]
-fn parse_typedown_interpolation_with_fref() {
+fn parse_body_should_support_interpolation_with_fref() {
   let input = r#"---
 _type: Person
 name: "Alice"
@@ -207,7 +208,7 @@ Inline formula reference: ${fref("/tasks/implement-auth.td")}
 
 // Parses YAML frontmatter with folded block scalar followed by markdown body
 #[test]
-fn parse_typedown_folded_block_then_markdown() {
+fn parse_frontmatter_should_support_folded_block_scalar() {
   let input = r#"---
 desc: >
   folded
@@ -224,61 +225,64 @@ world
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r##"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          (YamlMapping
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "desc")
-              ":"
-              (YamlMappingEntryValue
-                (StringLit
-                  (YamlFoldedBlockStrLit
-                    " "
-                    ">"
-                    "\n"
-                    "  "
-                    "folded"
-                    "\n"
-                    "  "
-                    "text"
-                    "\n"))))
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "title")
-              ":"
-              (YamlMappingEntryValue
-                (IdentLit
-                  " "
-                  "hi")))
-            "\n"
-            "")
-          "---"
-          "\n")
-        (MdBody
-          (MdHeading
-            "#"
+  assert_eq!(
+    tree,
+    r##"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "desc")
+        ":"
+        (YamlMappingEntryValue
+          (StringLit
+            (YamlFoldedBlockStrLit
+              " "
+              ">"
+              "\n"
+              "  "
+              "folded"
+              "\n"
+              "  "
+              "text"
+              "\n"))))
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "title")
+        ":"
+        (YamlMappingEntryValue
+          (IdentLit
             " "
-            (MdText
-              "Hello"))
-          "\n"
-          "\n"
-          (MdParagraph
-            (MdText
-              "world"))
-          "\n"))"##]]
-  .assert_eq(&tree);
+            "hi")))
+      "\n"
+      "")
+    "---"
+    "\n")
+  (MdBody
+    (MdHeading
+      "#"
+      " "
+      (MdText
+        "Hello"))
+    "\n"
+    "\n"
+    (MdParagraph
+      (MdText
+        "world"))
+    "\n"))"##
+  );
 }
+
+/* no-frontmatter cases */
 
 // File with no frontmatter parses as empty frontmatter + markdown body
 #[test]
-fn parse_typedown_no_frontmatter() {
+fn parse_file_without_frontmatter_should_produce_empty_frontmatter_node() {
   let input = r#"# Hello
 
 paragraph here
@@ -290,42 +294,44 @@ paragraph here
     diagnostics
   );
   let tree = render_tree(&ast);
-  expect![[r##"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdHeading
-            "#"
-            " "
-            (MdText
-              "Hello"))
-          "\n"
-          "\n"
-          (MdParagraph
-            (MdText
-              "paragraph"
-              " "
-              "here"))
-          "\n"))"##]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r##"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdHeading
+      "#"
+      " "
+      (MdText
+        "Hello"))
+    "\n"
+    "\n"
+    (MdParagraph
+      (MdText
+        "paragraph"
+        " "
+        "here"))
+    "\n"))"##
+  );
 }
 
 // Empty file produces empty frontmatter and empty body
 #[test]
-fn parse_typedown_empty_file() {
+fn parse_empty_file_should_produce_empty_frontmatter_and_body() {
   let (ast, diagnostics) = parse("");
   assert!(diagnostics.is_empty());
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody))"#
+  );
 }
 
 // Single dash is not a frontmatter opener
 #[test]
-fn parse_typedown_single_dash_no_frontmatter() {
+fn parse_single_dash_should_not_open_frontmatter() {
   let input = "- list item
 ";
   let (ast, diagnostics) = parse(input);
@@ -344,7 +350,7 @@ fn parse_typedown_single_dash_no_frontmatter() {
 
 // Double dash is not a frontmatter opener
 #[test]
-fn parse_typedown_double_dash_no_frontmatter() {
+fn parse_double_dash_should_not_open_frontmatter() {
   let input = r"-- not frontmatter
 ";
   let (ast, diagnostics) = parse(input);
@@ -359,7 +365,7 @@ fn parse_typedown_double_dash_no_frontmatter() {
 
 // Four dashes is not a frontmatter opener
 #[test]
-fn parse_typedown_four_dashes_no_frontmatter() {
+fn parse_four_dashes_should_not_open_frontmatter() {
   let input = "---- not frontmatter
 ";
   let (ast, diagnostics) = parse(input);
@@ -372,9 +378,11 @@ fn parse_typedown_four_dashes_no_frontmatter() {
   assert!(tree.contains("MdBody"), "should have markdown body");
 }
 
+/* simple frontmatter + body */
+
 // Parses simple frontmatter and markdown body
 #[test]
-fn parse_typedown_simple_frontmatter_and_body() {
+fn parse_frontmatter_should_produce_correct_tree_with_simple_mapping_and_body() {
   let input = r#"---
 title: hello
 ---
@@ -388,46 +396,47 @@ paragraph here
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r##"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          (YamlMapping
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "title")
-              ":"
-              (YamlMappingEntryValue
-                (IdentLit
-                  " "
-                  "hello")))
-            "\n"
-            "")
-          "---"
-          "\n")
-        (MdBody
-          (MdHeading
-            "#"
+  assert_eq!(
+    tree,
+    r##"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "title")
+        ":"
+        (YamlMappingEntryValue
+          (IdentLit
             " "
-            (MdText
-              "Welcome"))
-          "\n"
-          "\n"
-          (MdParagraph
-            (MdText
-              "paragraph"
-              " "
-              "here"))
-          "\n"))"##]]
-  .assert_eq(&tree);
+            "hello")))
+      "\n"
+      "")
+    "---"
+    "\n")
+  (MdBody
+    (MdHeading
+      "#"
+      " "
+      (MdText
+        "Welcome"))
+    "\n"
+    "\n"
+    (MdParagraph
+      (MdText
+        "paragraph"
+        " "
+        "here"))
+    "\n"))"##
+  );
 }
 
 // Parses frontmatter with nested YAML and markdown body
 #[test]
-fn parse_typedown_complex_frontmatter_and_body() {
+fn parse_frontmatter_should_produce_correct_tree_with_nested_yaml_mapping_and_body() {
   let input = r#"---
 title: hello
 tags:
@@ -444,65 +453,66 @@ tags:
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r##"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          (YamlMapping
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "title")
-              ":"
-              (YamlMappingEntryValue
-                (IdentLit
-                  " "
-                  "hello")))
-            "\n"
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "tags")
-              ":"
-              (YamlMappingEntryValue
-                (YamlSequence
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (IdentLit
-                      " "
-                      "a"))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (IdentLit
-                      " "
-                      "b")))))
-            "\n"
-            "")
-          "---"
-          "\n")
-        (MdBody
-          (MdHeading
-            "#"
+  assert_eq!(
+    tree,
+    r##"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "title")
+        ":"
+        (YamlMappingEntryValue
+          (IdentLit
             " "
-            (MdText
-              "Heading"))
-          "\n"
-          "\n"
-          (MdBulletList
-            (MdBulletListItem
+            "hello")))
+      "\n"
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "tags")
+        ":"
+        (YamlMappingEntryValue
+          (YamlSequence
+            "\n"
+            "  "
+            (YamlSequenceItem
               "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "list"
-                  " "
-                  "item"))))
-          "\n"))"##]]
-  .assert_eq(&tree);
+              (IdentLit
+                " "
+                "a"))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (IdentLit
+                " "
+                "b")))))
+      "\n"
+      "")
+    "---"
+    "\n")
+  (MdBody
+    (MdHeading
+      "#"
+      " "
+      (MdText
+        "Heading"))
+    "\n"
+    "\n"
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "list"
+            " "
+            "item"))))
+    "\n"))"##
+  );
 }

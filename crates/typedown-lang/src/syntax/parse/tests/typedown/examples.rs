@@ -6,11 +6,11 @@ use crate::db::derived::parse_file::parse_file;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
 use crate::db::{QueryStorage, TypedownDatabase};
 
-use super::super::helpers::*;
+use super::super::utils::*;
 
 // Parse all files from the project_tracker example through the query engine
 #[test]
-fn parse_all_project_tracker_files() {
+fn parse_project_tracker_example_files_should_produce_no_panic() {
   let project_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
     .parent()
     .unwrap()
@@ -26,29 +26,8 @@ fn parse_all_project_tracker_files() {
   };
 
   let mut file_map = HashMap::new();
-  fn collect_files(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).unwrap().flatten() {
-      let path = entry.path();
-      let name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("");
-      if name == "node_modules" || name == ".typedown" {
-        continue;
-      }
-      if path.is_dir() {
-        collect_files(&path, out);
-      } else {
-        let extension = path.extension().and_then(|extension| extension.to_str());
-        let name = path.file_name().and_then(|name| name.to_str());
-        if extension == Some("td") || matches!(name, Some("typedown.yaml") | Some("typedown.yml")) {
-          out.push(path);
-        }
-      }
-    }
-  }
   let mut paths = Vec::new();
-  collect_files(&project_dir, &mut paths);
+  collect_project_files(&project_dir, &mut paths);
 
   for path in &paths {
     let meta = std::fs::metadata(path).ok();
@@ -79,7 +58,7 @@ fn parse_all_project_tracker_files() {
 
 // Exact content from write-tests.td
 #[test]
-fn parse_typedown_write_tests_file() {
+fn parse_write_tests_file_should_produce_no_diagnostics() {
   let input = r#"---
 _type: Task
 title: "Write integration tests for auth"

@@ -114,12 +114,12 @@ function convertArrayElementsToSchema (
 
   const inner = convertPropertyMetaToSchema(elements[0]);
 
-  return inner !== undefined
-    ? {
+  return inner === undefined
+    ? undefined
+    : {
       type: 'array',
       items: inner,
-    }
-    : undefined;
+    };
 }
 
 // Named fields -> product schema, index signature -> dict schema
@@ -142,12 +142,12 @@ function convertObjectToSchema (
 
   const valueSchema = convertPrimitiveTypeToSchema((match[1] ?? match[2])!);
 
-  return valueSchema !== undefined
-    ? {
+  return valueSchema === undefined
+    ? undefined
+    : {
       type: 'object',
       additionalProperties: valueSchema,
-    }
-    : undefined;
+    };
 }
 
 // Map TS primitive name to JSON Schema leaf

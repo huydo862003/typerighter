@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::name_resolver::resolution_index::resolution_index;
@@ -14,7 +15,8 @@ pub fn collect_edges(
   visible: &HashMap<String, File>,
   visible_paths: &HashSet<String>,
 ) -> Vec<Edge> {
-  let def_id_to_path: HashMap<String, String> = visible
+  /* Build definition_id -> path map sequentially before the parallel phase */
+  let definition_id_to_path: HashMap<String, String> = visible
     .iter()
     .filter_map(|(relative, file)| {
       let sym = file_symbol(db, project, *file).value(db)?;
@@ -22,24 +24,31 @@ pub fn collect_edges(
     })
     .collect();
 
-  let mut result = Vec::new();
+  let entries: Vec<_> = visible
+    .iter()
+    .map(|(relative, file)| (relative.clone(), *file))
+    .collect();
 
-  for (relative, file) in visible {
-    let index = resolution_index(db, project, *file);
-
-    for def_id in index.definition_ids(db) {
-      if let Some(target) = def_id_to_path.get(&def_id)
-        && *target != *relative
-        && visible_paths.contains(target)
-      {
-        result.push(Edge {
-          source: relative.clone(),
-          target: target.clone(),
-          kind: "reference",
-        });
-      }
-    }
-  }
-
-  result
+  /* Resolve outbound references per file in parallel */
+  entries
+    .into_par_iter()
+    .flat_map(|(relative, file)| {
+      let index = resolution_index(db, project, file);
+      index
+        .definition_ids(db)
+        .into_iter()
+        .filter_map(|definition_id| {
+          let target = definition_id_to_path.get(&definition_id)?;
+          if *target == relative || !visible_paths.contains(target) {
+            return None;
+          }
+          Some(Edge {
+            source: relative.clone(),
+            target: target.clone(),
+            kind: "reference",
+          })
+        })
+        .collect::<Vec<_>>()
+    })
+    .collect()
 }

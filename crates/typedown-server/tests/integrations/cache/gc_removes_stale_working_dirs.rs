@@ -2,7 +2,7 @@ use tempfile::TempDir;
 use typedown_incremental::CacheSession;
 
 #[test]
-fn gc_removes_stale_working_dirs() {
+fn cache_garbage_collection_should_remove_stale_working_directories() {
   let tmp = TempDir::new().unwrap();
   let cache_dir = tmp.path().join("cache");
   std::fs::create_dir_all(&cache_dir).unwrap();

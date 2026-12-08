@@ -176,7 +176,9 @@ export function typedown (options: TypedownPluginOptions = {}): Plugin[] {
       await virtualSiteData.fetchSync(vaultContext);
       await virtualLinkGraph.fetchSync(vaultContext);
 
-      const report = await vaultContext.checkVault();
+      const report = await vaultContext.checkVault({
+        includeLint: false,
+      });
 
       printDiagnostics(report.diagnostics);
 
@@ -212,38 +214,45 @@ ${lines.join('\n')}`,
 
     // Serve virtual modules
     async load (id) {
-      if (virtualPageData.isResolved(id)) {
-        return virtualPageData.load(id, await resolveTdContext());
+      try {
+        if (virtualPageData.isResolved(id)) {
+          return await virtualPageData.load(id, await resolveTdContext());
+        }
+
+        if (id.startsWith(RESOLVED_COMPONENT_RESOURCES_PREFIX)) {
+          const componentType = id.slice(RESOLVED_COMPONENT_RESOURCES_PREFIX.length);
+
+          await virtualResources.fetch(await resolveTdContext(), componentType);
+
+          return virtualResources.load(componentType);
+        }
+
+        if (
+          id !== RESOLVED_SEARCH_INDEX_ID
+          && id !== RESOLVED_LINK_GRAPH_ID
+          && id !== RESOLVED_SITE_DATA_ID
+          && id !== RESOLVED_PAGES_ID
+          && id !== RESOLVED_VIRTUAL_APP_ID
+          && id !== RESOLVED_THEME_ID
+        )
+          return;
+
+        const vaultContext = await resolveTdContext();
+
+        if (id === RESOLVED_SEARCH_INDEX_ID)
+          return virtualSearchIndex.load();
+        if (id === RESOLVED_LINK_GRAPH_ID)
+          return virtualLinkGraph.load();
+        if (id === RESOLVED_SITE_DATA_ID) return virtualSiteData.load();
+        if (id === RESOLVED_PAGES_ID) return virtualPages.load(vaultContext);
+        if (id === RESOLVED_VIRTUAL_APP_ID) return virtualApp.load(context!);
+        if (id === RESOLVED_THEME_ID) return virtualTheme.load(context!);
+      } catch (error) {
+        if (!isRpcCancelled(error)) {
+          this.error(error instanceof Error ? error : String(error));
+        }
+        throw error;
       }
-
-      if (id.startsWith(RESOLVED_COMPONENT_RESOURCES_PREFIX)) {
-        const componentType = id.slice(RESOLVED_COMPONENT_RESOURCES_PREFIX.length);
-
-        await virtualResources.fetch(await resolveTdContext(), componentType);
-
-        return virtualResources.load(componentType);
-      }
-
-      if (
-        id !== RESOLVED_SEARCH_INDEX_ID
-        && id !== RESOLVED_LINK_GRAPH_ID
-        && id !== RESOLVED_SITE_DATA_ID
-        && id !== RESOLVED_PAGES_ID
-        && id !== RESOLVED_VIRTUAL_APP_ID
-        && id !== RESOLVED_THEME_ID
-      )
-        return;
-
-      const vaultContext = await resolveTdContext();
-
-      if (id === RESOLVED_SEARCH_INDEX_ID)
-        return virtualSearchIndex.load();
-      if (id === RESOLVED_LINK_GRAPH_ID)
-        return virtualLinkGraph.load();
-      if (id === RESOLVED_SITE_DATA_ID) return virtualSiteData.load();
-      if (id === RESOLVED_PAGES_ID) return virtualPages.load(vaultContext);
-      if (id === RESOLVED_VIRTUAL_APP_ID) return virtualApp.load(context!);
-      if (id === RESOLVED_THEME_ID) return virtualTheme.load(context!);
     },
 
     async configureServer (devServer) {

@@ -1,0 +1,4 @@
+mod circular_fref_should_allow_lazy_field_access;
+mod circular_fref_should_not_panic;
+mod fref_prop_should_access_field_on_referenced_resource;
+mod self_ref_should_access_own_field;

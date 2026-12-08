@@ -1,6 +1,9 @@
-mod closures_and_computed;
-mod construct_and_unions;
-mod display_and_generics;
+mod closures;
+mod computed;
+mod construct;
+mod display;
 mod extends;
-mod helpers;
+mod generics;
 mod schemas;
+mod unions;
+mod utils;

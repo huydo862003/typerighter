@@ -1,5 +1,5 @@
 import {
-  buildArticleLd, buildBreadcrumbLd, buildWebSiteLd,
+  buildArticleLd, buildBreadcrumbLd, buildSoftwareApplicationLd, buildWebSiteLd,
 } from './jsonld';
 import type {
   OgType, PageData,
@@ -34,14 +34,21 @@ export function buildPageSeo (pageData: PageData, pageRoute: string, config: Pag
   const canonicalRoute = isIndexUrl(pageRoute) ? getParentUrl(pageRoute) + '/' : pageRoute;
   const isHomepage = canonicalRoute === '/';
   const canonicalUrl = (config.origin ?? '') + config.base + stripLeadingSlash(canonicalRoute);
-  const dateModified = pageData.fileMetadata?.mtimeSecs !== undefined
-    ? formatIsoDate(pageData.fileMetadata.mtimeSecs * 1000)
-    : undefined;
+  const dateModified = pageData.fileMetadata?.mtimeSecs === undefined
+    ? undefined
+    : formatIsoDate(pageData.fileMetadata.mtimeSecs * 1000);
 
   const jsonLdBlocks = [
     isHomepage
       ? buildWebSiteLd({
         title,
+        canonicalUrl,
+      })
+      : undefined,
+    isHomepage
+      ? buildSoftwareApplicationLd({
+        title,
+        description,
         canonicalUrl,
       })
       : buildArticleLd({

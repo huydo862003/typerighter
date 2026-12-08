@@ -6,7 +6,7 @@ import {
 } from './pdfLink';
 
 describe('parsePdfLink', () => {
-  it('parses plain pdf url without params', () => {
+  it('should parse plain pdf url without params', () => {
     expect(parsePdfLink('/assets/spec.pdf')).toEqual({
       baseUrl: '/assets/spec.pdf',
       page: undefined,
@@ -14,7 +14,7 @@ describe('parsePdfLink', () => {
     });
   });
 
-  it('parses Obsidian-style fragment page and selection', () => {
+  it('should parse Obsidian-style fragment page and selection', () => {
     expect(parsePdfLink('/assets/spec.pdf#page=3&selection=2,5,4,12')).toEqual({
       baseUrl: '/assets/spec.pdf',
       page: 3,
@@ -27,7 +27,7 @@ describe('parsePdfLink', () => {
     });
   });
 
-  it('parses query string page and selection while preserving other query params', () => {
+  it('should parse query string page and selection while preserving other query params', () => {
     expect(
       parsePdfLink('/assets/spec.pdf?token=abc&page=2&selection=0,1,0,9'),
     ).toEqual({
@@ -42,7 +42,7 @@ describe('parsePdfLink', () => {
     });
   });
 
-  it('ignores invalid page and selection parameters', () => {
+  it('should ignore invalid page and selection parameters', () => {
     expect(parsePdfLink('/assets/spec.pdf#page=0&selection=1,2,foo')).toEqual({
       baseUrl: '/assets/spec.pdf',
       page: undefined,
@@ -52,11 +52,11 @@ describe('parsePdfLink', () => {
 });
 
 describe('buildPdfLink', () => {
-  it('builds page-only fragment link', () => {
+  it('should build page-only fragment link', () => {
     expect(buildPdfLink('/assets/spec.pdf', 4)).toBe('/assets/spec.pdf#page=4');
   });
 
-  it('builds Obsidian-compatible selection fragment link', () => {
+  it('should build Obsidian-compatible selection fragment link', () => {
     expect(
       buildPdfLink('/assets/spec.pdf', 1, {
         beginIndex: 0,
@@ -67,7 +67,7 @@ describe('buildPdfLink', () => {
     ).toBe('/assets/spec.pdf#page=1&selection=0,13,0,17');
   });
 
-  it('returns baseUrl when page is omitted', () => {
+  it('should return base url without fragment when page is omitted', () => {
     expect(buildPdfLink('/assets/spec.pdf')).toBe('/assets/spec.pdf');
   });
 });

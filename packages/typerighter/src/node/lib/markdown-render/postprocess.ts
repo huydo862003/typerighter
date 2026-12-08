@@ -76,7 +76,7 @@ async function highlightCodeBlocks (html: string): Promise<string> {
       const code = unescapeHtml(match[2]);
 
       const lineNumberStart =
-        lineNumbers !== undefined ? parseInt(lineNumbers) || 1 : undefined;
+        lineNumbers === undefined ? undefined : parseInt(lineNumbers) || 1;
       const highlighted = await highlight(
         code,
         language,

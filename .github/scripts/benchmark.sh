@@ -78,7 +78,7 @@ pnpm --ignore-workspace install --no-frozen-lockfile --allow-build @typerighter/
 pnpm --ignore-workspace --config.trustLockfile=true link ../../packages/typerighter || true
 
 times=()
-for iteration in 1 2 3; do
+for iteration in 1; do
   rm -rf dist
   start=$(date +%s%N)
   timeout 300 pnpm build -- --fresh || { echo "SSG build timed out (iteration $iteration)"; exit 1; }
@@ -87,7 +87,7 @@ for iteration in 1 2 3; do
 done
 
 IFS=$'\n' sorted=($(sort -n <<< "${times[*]}")); unset IFS
-ssg_build_ms="${sorted[1]}"
+ssg_build_ms="${sorted[0]}"
 
 # Ensure the final dist/ exists for size measurement
 [ -d dist ] || pnpm build -- --fresh

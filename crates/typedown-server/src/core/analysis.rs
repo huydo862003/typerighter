@@ -5,7 +5,6 @@ use std::sync::{Arc, Condvar, Mutex};
 use ropey::Rope;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::types::Project;
-use typedown_types::stream::Utf8Result;
 
 pub struct Analysis {
   pub(crate) db: TypedownDatabase,
@@ -39,15 +38,7 @@ impl Analysis {
     }
     let files = self.project.files(&self.db);
     let file = files.get(path)?;
-    let mut reader = file.handle(&self.db).open().ok()?;
-    let mut content = String::new();
-    loop {
-      match reader.advance() {
-        Utf8Result::Char(ch) => content.push(ch),
-        Utf8Result::Invalid { .. } => {}
-        Utf8Result::Eof => break,
-      }
-    }
+    let content = file.handle(&self.db).read_to_string().ok()?;
     Some(Rope::from(content))
   }
 }

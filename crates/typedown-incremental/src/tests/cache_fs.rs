@@ -5,49 +5,23 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use crate::serial::format::fs::{CacheSession, session_sort_key};
 use crate::tests::fixtures::identity::VersionConfig;
-use crate::{QueryStorage, SerializableQueryDatabase};
 
 use super::fixtures::identity;
-use identity::{Database as IdDb, InputId, InternedId, QueryStorage as IdQueryStorage};
-
-fn make_db() -> IdDb {
-  IdDb {
-    storage: IdQueryStorage::default(),
-  }
-}
-
-fn open_session(dir: &std::path::Path) -> (CacheSession, Option<IdDb>) {
-  let (session, serialized) = CacheSession::open(dir).expect("open failed");
-  let db = serialized.map(|serialized_entry| {
-    let storage = QueryStorage::from_serialized(serialized_entry);
-    IdDb {
-      storage: Arc::try_unwrap(storage).unwrap_or_else(|arc| (*arc).clone()),
-    }
-  });
-  (session, db)
-}
-
-fn finalize(session: CacheSession, db: &IdDb) {
-  let serialized = db.dump();
-  let revision = serialized.dep_graph.header.revision;
-  session
-    .finalize(&serialized, revision)
-    .expect("finalize failed");
-}
+use super::utils::{finalize, make_db, open_session};
+use identity::{Database as IdDb, InputId, InternedId};
 
 // Basic open/finalize roundtrip through real files: cached entry must not recompute
 #[test]
-fn disk_roundtrip_basic() {
+fn cache_session_should_serve_cached_query_after_disk_roundtrip() {
   let dir = tempfile::tempdir().unwrap();
 
   // Session 1: compute identity(7), finalize
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     let input = identity::IdInput::new(&db, 7);
     identity::identity(&db, input);
     finalize(session, &db);
@@ -75,12 +49,12 @@ fn disk_roundtrip_basic() {
 
 // Three disk sessions with no mutations must never recompute
 #[test]
-fn disk_three_sessions_no_recomputation() {
+fn cache_session_should_not_recompute_across_three_unchanged_sessions() {
   let dir = tempfile::tempdir().unwrap();
 
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     let config = VersionConfig::new(&db, 1);
     identity::root_query_versioned_result(&db, config);
     finalize(session, &db);
@@ -107,12 +81,12 @@ fn disk_three_sessions_no_recomputation() {
 
 // Mutation in session 2 must recompute and be cached in session 3
 #[test]
-fn disk_mutation_then_cached_next_session() {
+fn cache_session_should_cache_recomputed_mutation_for_next_session() {
   let dir = tempfile::tempdir().unwrap();
 
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     let config = identity::VersionConfig::new(&db, 1);
     identity::root_query_versioned_result(&db, config);
     finalize(session, &db);
@@ -154,7 +128,7 @@ fn disk_mutation_then_cached_next_session() {
 
 // A stale working directory (no owner) must be cleaned up on the next open
 #[test]
-fn stale_working_dir_is_removed() {
+fn cache_session_should_remove_stale_working_directory_on_open() {
   let dir = tempfile::tempdir().unwrap();
   fs::create_dir_all(dir.path()).unwrap();
 
@@ -171,13 +145,13 @@ fn stale_working_dir_is_removed() {
 
 // Corrupt dep-graph file must cause open to start a clean session instead of panicking
 #[test]
-fn corrupt_dep_graph_starts_clean() {
+fn cache_session_should_start_clean_when_dependency_graph_is_corrupted() {
   let dir = tempfile::tempdir().unwrap();
 
   // Session 1: write a valid cache
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     identity::identity(&db, identity::IdInput::new(&db, 1));
     finalize(session, &db);
   }
@@ -208,13 +182,13 @@ fn corrupt_dep_graph_starts_clean() {
 // Old finalized session directories must be removed when a newer one exists
 // GC keeps only the most recent and deletes the rest
 #[test]
-fn old_finalized_sessions_are_removed() {
+fn cache_session_should_remove_older_finalized_directories_on_open() {
   let dir = tempfile::tempdir().unwrap();
 
   // Run three sessions so three finalized dirs accumulate
   for index in 0u8..3 {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     identity::identity(&db, identity::IdInput::new(&db, index as usize));
     finalize(session, &db);
   }
@@ -268,7 +242,7 @@ fn old_finalized_sessions_are_removed() {
 // A non-directory file named like a session dir must not be mistaken for a session
 // Must not cause GC or loading to crash
 #[test]
-fn non_directory_session_lookalike_is_ignored() {
+fn cache_session_should_ignore_non_directory_session_lookalike_file() {
   let dir = tempfile::tempdir().unwrap();
 
   // Place a regular file with a session-like name in the cache dir
@@ -285,7 +259,7 @@ fn non_directory_session_lookalike_is_ignored() {
 
 // Gitignore written on first open must not be overwritten if it already has custom content
 #[test]
-fn gitignore_not_overwritten_when_exists() {
+fn cache_session_should_preserve_existing_gitignore_on_open() {
   let parent = tempfile::tempdir().unwrap();
   let cache_dir = parent.path().join("cache");
   fs::create_dir_all(&cache_dir).unwrap();
@@ -313,15 +287,15 @@ fn gitignore_not_overwritten_when_exists() {
 // Values inside interned blobs must survive a disk roundtrip exactly
 // Catches parser offset bugs in read_interned_blobs / write_interned_blobs
 #[test]
-fn interned_blob_values_survive_disk_roundtrip() {
+fn cache_session_should_preserve_interned_blob_values_across_disk_roundtrip() {
   let dir = tempfile::tempdir().unwrap();
 
   // Session 1: intern several distinct values
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
-    for n in [0usize, 1, 100, 999] {
-      identity::IdInput::new(&db, n);
+    let db: IdDb = make_db();
+    for number in [0usize, 1, 100, 999] {
+      identity::IdInput::new(&db, number);
     }
     finalize(session, &db);
   }
@@ -330,11 +304,11 @@ fn interned_blob_values_survive_disk_roundtrip() {
   {
     let (session, db) = open_session(dir.path());
     let db = db.expect("session 2 must load previous session");
-    for n in [0usize, 1, 100, 999] {
+    for number in [0usize, 1, 100, 999] {
       let found = identity::IdInput::iter(&db)
         .into_iter()
-        .any(|input| input.n(&db) == n);
-      assert!(found, "IdInput(n={n}) must survive disk roundtrip");
+        .any(|input| input.n(&db) == number);
+      assert!(found, "IdInput(n={number}) must survive disk roundtrip");
     }
     finalize(session, &db);
   }
@@ -342,12 +316,12 @@ fn interned_blob_values_survive_disk_roundtrip() {
 
 // Corrupt interned-blobs file must cause open to start a clean session
 #[test]
-fn corrupt_interned_blobs_starts_clean() {
+fn cache_session_should_start_clean_when_interned_blobs_are_corrupted() {
   let dir = tempfile::tempdir().unwrap();
 
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     identity::identity(&db, identity::IdInput::new(&db, 42));
     finalize(session, &db);
   }
@@ -375,13 +349,13 @@ fn corrupt_interned_blobs_starts_clean() {
 
 // Two sessions can open concurrently: reader gets shared lock while writer holds working dir
 #[test]
-fn concurrent_read_sessions() {
+fn cache_session_should_allow_concurrent_read_sessions() {
   let dir = tempfile::tempdir().unwrap();
 
   // Write a valid session first
   {
     let (session, _) = open_session(dir.path());
-    let db = make_db();
+    let db: IdDb = make_db();
     identity::identity(&db, identity::IdInput::new(&db, 5));
     finalize(session, &db);
   }

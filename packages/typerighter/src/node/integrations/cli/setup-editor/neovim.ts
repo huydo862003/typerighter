@@ -157,7 +157,7 @@ export function resolveNeovimConfigDirectory (): string | undefined {
   return candidates.find((directory) => existsSync(directory));
 }
 
-// Tries to auto-configure and install; falls back to printing the config snippet
+// Tries to auto-configure and install, falling back to printing the config snippet
 export async function setupNeovim (): Promise<void> {
   const configDirectory = resolveNeovimConfigDirectory();
 

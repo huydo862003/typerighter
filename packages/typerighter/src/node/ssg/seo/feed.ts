@@ -25,7 +25,7 @@ export function buildRssFeed (
     const url = `${origin}${base}${pageRoute}`;
     const pubDate = new Date(item.fileMetadata.mtimeSecs * 1000).toUTCString();
     const itemTitle = escapeHtml(item.label ?? pageRoute);
-    const itemDescription = item.excerpt !== undefined ? `<![CDATA[${item.excerpt}]]>` : '';
+    const itemDescription = item.excerpt === undefined ? '' : `<![CDATA[${item.excerpt}]]>`;
 
     return `    <item>
       <title>${itemTitle}</title>

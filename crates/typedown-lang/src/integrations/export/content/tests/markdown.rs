@@ -1,8 +1,8 @@
 use super::super::export_page_resource_markdown;
-use crate::db::fixtures::load_vault_fixture;
+use crate::tests::utils::fixture::{load_vault_fixture, load_vault_fixture_at};
 
 #[test]
-fn export_content_body() {
+fn export_should_content_body() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_with_content.td");
   let result = export_page_resource_markdown(&db, project, file);
   let exported = result.expect("should export");
@@ -14,7 +14,7 @@ fn export_content_body() {
 }
 
 #[test]
-fn export_markdown_body() {
+fn export_should_markdown_body() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_with_content.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   assert_eq!(
@@ -25,7 +25,7 @@ fn export_markdown_body() {
 }
 
 #[test]
-fn export_all_markdown_elements() {
+fn export_should_all_markdown_elements() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -41,7 +41,7 @@ fn export_all_markdown_elements() {
 }
 
 #[test]
-fn export_container_shorthand() {
+fn export_should_container_shorthand() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_container_shorthand.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -72,7 +72,7 @@ fn export_container_shorthand() {
 }
 
 #[test]
-fn export_unresolved_interpolation_as_empty() {
+fn export_should_unresolved_interpolation_as_empty() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_unresolved_interp.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -90,7 +90,7 @@ fn export_unresolved_interpolation_as_empty() {
 }
 
 #[test]
-fn export_nested_blocks_without_extra_indentation() {
+fn export_should_nested_blocks_without_extra_indentation() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_nested_blocks.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -129,7 +129,7 @@ full content:
 }
 
 #[test]
-fn export_container_with_title() {
+fn export_should_container_with_title() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   assert!(
@@ -140,8 +140,11 @@ fn export_container_with_title() {
 }
 
 #[test]
-fn export_fref_uses_base_path() {
-  let (db, project, file) = load_vault_fixture("evaluate/base_path_vault", "with_fref.td");
+fn export_should_fref_uses_base_path() {
+  let (db, project, file) = load_vault_fixture_at(
+    "src/integrations/export/content/tests/fixtures/base_path_vault",
+    "with_fref.td",
+  );
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   assert!(
     exported.content.contains("[Alice](/blog/alice)"),
@@ -151,7 +154,7 @@ fn export_fref_uses_base_path() {
 }
 
 #[test]
-fn export_fref_resolves_image_asset_to_markdown_image() {
+fn export_should_fref_resolves_image_asset_to_markdown_image() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "with_asset_fref.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   assert!(
@@ -162,7 +165,7 @@ fn export_fref_resolves_image_asset_to_markdown_image() {
 }
 
 #[test]
-fn export_fref_default_base_path() {
+fn export_should_fref_default_base_path() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "with_fref.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   assert!(
@@ -173,7 +176,7 @@ fn export_fref_default_base_path() {
 }
 
 #[test]
-fn export_separates_blocks_with_blank_lines() {
+fn export_should_separates_blocks_with_blank_lines() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "md_with_content.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   let lines: Vec<&str> = exported.content.lines().collect();
@@ -197,7 +200,7 @@ fn export_separates_blocks_with_blank_lines() {
 }
 
 #[test]
-fn export_markdown_paragraph_continuation_joins_with_space() {
+fn export_should_markdown_paragraph_continuation_joins_with_space() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "paragraph_continuation.td");
   let exported = export_page_resource_markdown(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -244,7 +247,7 @@ fn export_markdown_paragraph_continuation_joins_with_space() {
 }
 
 #[test]
-fn export_markdown_body_only_file() {
+fn export_should_markdown_body_only_file() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "body_only.td");
   let exported =
     export_page_resource_markdown(&db, project, file).expect("body-only file should export");

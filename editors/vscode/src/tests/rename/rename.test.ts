@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Rename', () => {
-  suiteSetup(async () => {
+describe('Rename', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('prepare rename on _type value returns the type name range', async () => {
+  it('should return type name range from prepare rename on _type value', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(3000);
@@ -46,7 +46,7 @@ suite('Rename', () => {
   });
 
   // rename should produce cross-file edits
-  test('rename "Person" to "Human" produces edits with correct new text', async () => {
+  it('should produce cross-file workspace edits when renaming a type', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(3000);
@@ -90,7 +90,7 @@ suite('Rename', () => {
   });
 
   // non-renameable tokens should return null
-  test('prepare rename on plain string value returns null', async () => {
+  it('should disallow rename on plain string value', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(3000);
@@ -109,7 +109,7 @@ suite('Rename', () => {
     }
   });
 
-  test('prepare rename on number value returns null', async () => {
+  it('should disallow rename on number value', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(3000);

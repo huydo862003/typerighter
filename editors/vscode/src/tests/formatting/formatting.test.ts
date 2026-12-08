@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Formatting', () => {
-  suiteSetup(async () => {
+describe('Formatting', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('format provider responds for a typedown document', async () => {
+  it('should return formatting edits array for typedown document', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);

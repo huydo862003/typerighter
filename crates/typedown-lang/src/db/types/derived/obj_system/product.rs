@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use typedown_incremental::{
   Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
 };
-use typedown_macros::{StableCompare, query_derived};
+use typedown_incremental::{StableCompare, query_derived};
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::null::TdNullObj;

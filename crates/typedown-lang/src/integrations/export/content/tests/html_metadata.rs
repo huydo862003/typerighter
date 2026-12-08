@@ -1,8 +1,8 @@
 use super::super::export_page_resource_html;
-use crate::db::fixtures::load_vault_fixture;
+use crate::tests::utils::fixture::{load_vault_fixture, load_vault_fixture_at};
 
 #[test]
-fn export_html_blob_empty() {
+fn export_html_should_blob_empty() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "icon.svg");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert_eq!(exported.schema, Some("blob".to_string()));
@@ -12,7 +12,7 @@ fn export_html_blob_empty() {
 }
 
 #[test]
-fn export_html_schema_and_header() {
+fn export_html_should_schema_and_header() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert_eq!(exported.schema, Some("Person".to_string()));
@@ -23,7 +23,7 @@ fn export_html_schema_and_header() {
 }
 
 #[test]
-fn export_html_body_only_file() {
+fn export_html_should_body_only_file() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "body_only.td");
   let exported =
     export_page_resource_html(&db, project, file).expect("body-only file should export");
@@ -40,8 +40,11 @@ fn export_html_body_only_file() {
 }
 
 #[test]
-fn export_html_body_only_nested_vault() {
-  let (db, project, file) = load_vault_fixture("evaluate/nested_vault", "vault/body_only.td");
+fn export_html_should_body_only_nested_vault() {
+  let (db, project, file) = load_vault_fixture_at(
+    "src/integrations/export/content/tests/fixtures/nested_vault",
+    "vault/body_only.td",
+  );
   let exported = export_page_resource_html(&db, project, file);
   assert!(
     exported.is_some(),
@@ -57,7 +60,7 @@ fn export_html_body_only_nested_vault() {
 
 // vault query interpolation in body renders the evaluated count
 #[test]
-fn export_html_vault_query_interpolation() {
+fn export_html_should_vault_query_interpolation() {
   let (db, project, file) =
     load_vault_fixture("evaluate/graph_query_vault", "vault_query_interp.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");

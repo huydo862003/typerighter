@@ -1,7 +1,7 @@
 ---
 _label: "Getting Started"
 _icon: icon.rocket
-description: "Scaffold a project, write your first typed document, and deploy a static site in minutes."
+description: "Scaffold a typed knowledge graph vault, install editor plugins for Neovim, VS Code, or Zed, and deploy a searchable static site in minutes."
 ---
 
 Get from zero to a running site in under five minutes.
