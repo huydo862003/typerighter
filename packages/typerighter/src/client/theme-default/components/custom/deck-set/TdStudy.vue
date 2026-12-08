@@ -817,7 +817,7 @@ watch(() => cards, start);
 }
 
 /* Mobile */
-@media (width < 40rem) {
+@container td-main (width < 40rem) {
   .td-study-main {
     padding: 40px 20px 24px;
   }

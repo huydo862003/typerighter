@@ -6,18 +6,19 @@ use typedown_lang::db::derived::get_component_contract::get_component_contract;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::name_resolver::members::members;
+use typedown_lang::db::derived::name_resolver::referee::referee;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::derived::typechecker::actual_node_typ::actual_node_typ;
 use typedown_lang::db::derived::typechecker::expected_node_typ::expected_node_typ;
 use typedown_lang::db::derived::typechecker::get_symbol_typ::get_symbol_typ;
 use typedown_lang::db::types::derived::obj_system::TdStaticTyp;
 use typedown_lang::db::types::{
-  File, Project, ProjectRedNode, Scope, ScopeKind, Symbol, TdTypEnum,
+  File, Project, ProjectRedNode, Scope, ScopeKind, Symbol, SymbolKind, TdTypEnum,
 };
 use typedown_lang::db::utils::{is_external_url, kebab_to_pascal};
 use typedown_lang::syntax::ast::StringLit;
 use typedown_lang::syntax::ast::{
-  AstNode, Expr, MdContainerBlock, MdContainerShorthand, MdLink, MdMedia,
+  AstNode, Expr, MdContainerBlock, MdContainerShorthand, MdFootnoteDefinition, MdLink, MdMedia,
 };
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
@@ -62,6 +63,11 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
 
   // Container component name hover: show props and slots
   if let Some(text) = build_component_hover(db, project, &hovered_node) {
+    return Some(create_hover(text));
+  }
+
+  // Footnote ref hover: show the definition text
+  if let Some(text) = build_footnote_hover(db, project, file, &hovered_node) {
     return Some(create_hover(text));
   }
 
@@ -330,6 +336,35 @@ fn build_component_hover(
   }
 
   Some(lines.join("\n"))
+}
+
+fn build_footnote_hover(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  node: &RedNode,
+) -> Option<String> {
+  let ref_node = find_ancestor(node, SyntaxKind::MdFootnoteRef)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, ref_node)).value(db)?;
+
+  if let SymbolKind::DocumentFootnoteDefinition(_, _, ref definition_node, ref label) =
+    symbol.kind(db)
+  {
+    let definition_text = MdFootnoteDefinition::cast(definition_node.node.clone())
+      .map(|definition| {
+        definition
+          .inline_elements()
+          .map(|inline| inline.syntax().text())
+          .collect::<String>()
+          .trim()
+          .to_string()
+      })
+      .unwrap_or_default();
+
+    Some(format!("[^{label}]: {definition_text}"))
+  } else {
+    None
+  }
 }
 
 #[cfg(test)]

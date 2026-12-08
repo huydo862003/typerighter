@@ -67,7 +67,7 @@ function isActive (link: string): boolean {
   margin-right: 1rem;
 }
 
-@media (min-width: theme(--breakpoint-lg)) {
+@container td-main (min-width: 64rem) {
   .td-header-nav {
     display: flex;
   }

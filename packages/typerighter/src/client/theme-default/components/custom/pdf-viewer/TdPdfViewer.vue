@@ -5,7 +5,6 @@ import {
 import {
   onMounted, onUnmounted, ref, useTemplateRef, watch,
 } from 'vue';
-import 'pdfjs-dist/web/pdf_viewer.css';
 import TdTooltip from '@/client/theme-default/components/TdTooltip.vue';
 
 const {
@@ -14,6 +13,11 @@ const {
   /** PDF source URL */
   src?: string;
 }>();
+const PDFJS_VERSION = '6.5.438';
+const PDFJS_CDN = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}`;
+const PDFJS_CSS = `${PDFJS_CDN}/web/pdf_viewer.css`;
+const PDFJS_ESM = `${PDFJS_CDN}/+esm`;
+const PDFJS_WORKER = `${PDFJS_CDN}/build/pdf.worker.mjs`;
 
 const pagesRef = useTemplateRef<HTMLDivElement>('pages');
 const errorMessage = ref('');
@@ -50,6 +54,21 @@ async function copyLink () {
   }
 }
 
+function onKeydown (event: KeyboardEvent) {
+  if (!event.ctrlKey && !event.metaKey) return;
+
+  if (event.key === '=' || event.key === '+') {
+    event.preventDefault();
+    zoomIn();
+  } else if (event.key === '-') {
+    event.preventDefault();
+    zoomOut();
+  } else if (event.key === '0') {
+    event.preventDefault();
+    zoomReset();
+  }
+}
+
 function onWheel (event: WheelEvent) {
   if (!event.ctrlKey && !event.metaKey) return;
   event.preventDefault();
@@ -76,22 +95,30 @@ async function renderPdf (url: string) {
   errorMessage.value = '';
 
   try {
-    const [
-      pdfjs,
-      workerModule,
-    ] = await Promise.all([
-      import('pdfjs-dist'),
-      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-    ]);
+    // Load CSS and wait for it before rendering text layers
+    if (!document.querySelector(`link[href="${PDFJS_CSS}"]`)) {
+      await new Promise<void>((resolve) => {
+        const link = document.createElement('link');
 
-    pdfjs.GlobalWorkerOptions.workerSrc = workerModule.default;
+        link.rel = 'stylesheet';
+        link.href = PDFJS_CSS;
+        link.onload = () => resolve();
+        link.onerror = () => resolve();
+        document.head.appendChild(link);
+      });
+    }
+
+    const pdfjs = await import(/* @vite-ignore */ PDFJS_ESM) as any;
+
+    pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
 
     const pdf = await pdfjs.getDocument({
       url,
     }).promise;
     const outputScale = (window.devicePixelRatio || 1) * 2;
     const targetWidth = Math.max(container.clientWidth - 32, 300);
-    const fragment = document.createDocumentFragment();
+
+    container.innerHTML = '';
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
@@ -108,6 +135,10 @@ async function renderPdf (url: string) {
       pageWrapper.className = 'td-pdf-page';
       pageWrapper.style.width = `${Math.floor(viewport.width)}px`;
       pageWrapper.style.height = `${Math.floor(viewport.height)}px`;
+      pageWrapper.style.setProperty('--scale-factor', String(scale));
+      pageWrapper.style.setProperty('--user-unit', '1');
+      pageWrapper.style.setProperty('--scale-round-x', '1px');
+      pageWrapper.style.setProperty('--scale-round-y', '1px');
 
       const canvas = document.createElement('canvas');
 
@@ -122,7 +153,8 @@ async function renderPdf (url: string) {
 
       pageWrapper.appendChild(canvas);
       pageWrapper.appendChild(textLayerDiv);
-      fragment.appendChild(pageWrapper);
+      // Append to live DOM before rendering text layer so getComputedStyle works
+      container.appendChild(pageWrapper);
 
       const context = canvas.getContext('2d');
 
@@ -153,8 +185,6 @@ async function renderPdf (url: string) {
 
       await textLayer.render();
     }
-
-    container.replaceChildren(fragment);
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Failed to load PDF';
   }
@@ -187,7 +217,11 @@ watch(() => src, (nextSrc) => {
 </script>
 
 <template>
-  <div class="td-pdf-shell">
+  <div
+    class="td-pdf-shell"
+    tabindex="0"
+    @keydown="onKeydown"
+  >
     <div
       class="td-pdf-viewer"
       @contextmenu.prevent="openContextMenu"
@@ -332,12 +366,6 @@ watch(() => src, (nextSrc) => {
 
 .td-pdf-pages :deep(.td-pdf-page canvas) {
   display: block;
-}
-
-.td-pdf-pages :deep(.td-pdf-page .textLayer) {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
 }
 
 .td-pdf-status {

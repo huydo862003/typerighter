@@ -146,7 +146,7 @@ const {
 }
 
 /* Mobile: stacked full-width */
-@media (width < 56.25rem) {
+@container td-main (width < 56.25rem) {
   .td-prevnext {
     grid-template-columns: 1fr;
   }

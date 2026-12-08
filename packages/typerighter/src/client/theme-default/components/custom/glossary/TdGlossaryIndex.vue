@@ -340,13 +340,13 @@ function groupAlphabetically (items: DirectoryEntry[]): AlphaGroup[] {
   color: var(--color-td-accent-hi);
 }
 
-@media (width < 75rem) {
+@container td-main (width < 75rem) {
   .td-glossary-columns {
     column-count: 2;
   }
 }
 
-@media (width < 56.25rem) {
+@container td-main (width < 56.25rem) {
   .td-glossary-columns {
     column-count: 1;
   }

@@ -165,7 +165,7 @@ watch(() => route.path, () => {
   transition: color var(--duration-td-fast) var(--ease-td-out-quart);
 }
 
-@media (width < 64rem) {
+@container td-main (width < 64rem) {
   .td-breadcrumb-link,
   .td-breadcrumb-current {
     max-width: 12ch;

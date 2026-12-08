@@ -3,6 +3,7 @@
 mod code_block;
 mod container;
 mod field_key;
+mod footnote;
 mod fref;
 mod imports;
 mod interpolation;
@@ -41,6 +42,7 @@ pub(super) fn complete(
     CursorPosition::FieldKey => field_key::complete(ctx),
     CursorPosition::ReferenceLinkLabel => complete_reference_link_label(ctx),
     CursorPosition::ReferenceLinkDefinitionUrl => Some(imports::complete(ctx)),
+    CursorPosition::FootnoteLabel => footnote::complete_label(ctx),
     CursorPosition::WikiLinkTarget => wiki_link::complete_target(ctx),
   }
 }

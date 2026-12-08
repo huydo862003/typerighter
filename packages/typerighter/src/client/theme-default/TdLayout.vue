@@ -449,7 +449,7 @@ function shrinkSidebar () {
         <header class="td-header">
           <div class="td-header-left">
             <TdMenuButton
-              class="lg:hidden"
+              class="td-menu-button"
               @click="openMenu"
             />
             <a
@@ -770,6 +770,8 @@ function shrinkSidebar () {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
+  container-name: td-main;
 }
 
 /* Skip link */
@@ -1178,7 +1180,7 @@ function shrinkSidebar () {
 
 /* Below 900px: hide sidebar, show menu overlay */
 
-@media (width < 64rem) {
+@container td-main (width < 64rem) {
   .td-header {
     padding: 0 16px;
   }
@@ -1196,8 +1198,7 @@ function shrinkSidebar () {
   }
 }
 
-/* Very small screens: keep it readable, hide non-essential chrome */
-@media (width < 24rem) {
+@container td-main (width < 24rem) {
   .td-header {
     padding: 0 10px;
   }

@@ -19,6 +19,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
+import TdTooltip from './TdTooltip.vue';
 
 const {
   svg,
@@ -49,10 +50,6 @@ const ZOOM_OUT_FACTOR = 0.8;
 const DOUBLE_CLICK_FACTOR = 1.6;
 const COPY_FEEDBACK_MS = 1400;
 const GRID_BASE_SIZE = 20;
-
-const IS_MAC =
-  typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent);
-const MOD_KEY = IS_MAC ? '\u2318' : 'Ctrl';
 
 const stageRef = useTemplateRef<HTMLElement>('stage');
 const canvasRef = useTemplateRef<HTMLElement>('canvas');
@@ -744,71 +741,93 @@ class="td-diagram-code-row"
             Code
           </button>
         </div>
-        <button
-          type="button"
-          class="td-diagram-button"
-          :class="{
-            'is-copied': inlineCopyFeedback,
-          }"
-          aria-label="Copy source"
-          @click="copyInline"
+        <TdTooltip
+          :text="inlineCopyFeedback ? 'Copied' : 'Copy source'"
+          placement="top"
+          always
         >
-          <Check
-            v-if="inlineCopyFeedback"
-            :size="16"
-          />
-          <ClipboardCopy
-            v-else
-            :size="16"
-          />
-        </button>
-        <button
-          ref="expandButton"
-          type="button"
-          class="td-diagram-button"
-          aria-label="Open full-screen preview"
-          @click="openModal"
+          <button
+            type="button"
+            class="td-diagram-button"
+            :class="{
+              'is-copied': inlineCopyFeedback,
+            }"
+            aria-label="Copy source"
+            @click="copyInline"
+          >
+            <Check
+              v-if="inlineCopyFeedback"
+              :size="16"
+            />
+            <ClipboardCopy
+              v-else
+              :size="16"
+            />
+          </button>
+        </TdTooltip>
+        <TdTooltip
+          text="Open fullscreen"
+          placement="top"
+          always
         >
-          <Maximize :size="16" />
-        </button>
+          <button
+            ref="expandButton"
+            type="button"
+            class="td-diagram-button"
+            aria-label="Open fullscreen"
+            @click="openModal"
+          >
+            <Maximize :size="16" />
+          </button>
+        </TdTooltip>
       </div>
 
       <div
         v-show="!isCodeVisible"
         class="td-diagram-zoom"
       >
-        <button
-          type="button"
-          class="td-diagram-button"
-          aria-label="Zoom out"
-          @click="inlineZoomOut"
+        <TdTooltip
+          text="Zoom out"
+          placement="top"
+          always
         >
-          <Minus :size="16" />
-        </button>
-        <button
-          type="button"
-          class="td-diagram-button td-diagram-zoom-level"
-          aria-label="Reset zoom"
-          @click="fitInline"
+          <button
+            type="button"
+            class="td-diagram-button"
+            aria-label="Zoom out"
+            @click="inlineZoomOut"
+          >
+            <Minus :size="16" />
+          </button>
+        </TdTooltip>
+        <TdTooltip
+          text="Fit to view"
+          placement="top"
+          always
         >
-          {{ inlineZoomPercent }}
-        </button>
-        <button
-          type="button"
-          class="td-diagram-button"
-          aria-label="Zoom in"
-          @click="inlineZoomIn"
+          <button
+            type="button"
+            class="td-diagram-button td-diagram-zoom-level"
+            aria-label="Fit to view"
+            @click="fitInline"
+          >
+            {{ inlineZoomPercent }}
+          </button>
+        </TdTooltip>
+        <TdTooltip
+          text="Zoom in"
+          placement="top"
+          always
         >
-          <Plus :size="16" />
-        </button>
-      </div>
-
-      <div
-        v-show="!isCodeVisible"
-        class="td-diagram-hint"
-      >
-        Click to expand &middot; Drag to pan &middot; {{ MOD_KEY }} + scroll to
-        zoom
+          <button
+            type="button"
+            class="td-diagram-button"
+            aria-label="Zoom in"
+            @click="inlineZoomIn"
+          >
+            <Plus :size="16" />
+          </button>
+        </TdTooltip>
       </div>
     </div>
 
@@ -969,10 +988,6 @@ class="td-diagram-code-row"
                 :style="modalCanvasStyle"
                 v-html="svg"
               />
-              <div class="td-diagram-modal-hint">
-                Drag or scroll to pan &middot; {{ MOD_KEY }} + scroll or pinch
-                to zoom &middot; Double-click to zoom in &middot; Esc to close
-              </div>
             </div>
           </div>
         </div>
@@ -1064,7 +1079,7 @@ class="td-diagram-code-row"
   position: absolute;
   inset: 0;
   user-select: none;
-  cursor: zoom-in;
+  cursor: grab;
   touch-action: none;
 }
 
@@ -1079,6 +1094,18 @@ class="td-diagram-code-row"
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.td-diagram-canvas :deep(svg > rect:first-child) {
+  fill: transparent !important;
+}
+
+.td-diagram-canvas :deep(svg text) {
+  paint-order: stroke fill;
+  stroke: var(--color-td-surface);
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .td-diagram-code {
@@ -1364,6 +1391,18 @@ class="td-diagram-code-row"
 
 .td-diagram-modal-canvas :deep(svg) {
   display: block;
+}
+
+.td-diagram-modal-canvas :deep(svg > rect:first-child) {
+  fill: transparent !important;
+}
+
+.td-diagram-modal-canvas :deep(svg text) {
+  paint-order: stroke fill;
+  stroke: var(--color-td-bg);
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .td-diagram-modal-hint {

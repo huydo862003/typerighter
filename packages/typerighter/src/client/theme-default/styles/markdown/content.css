@@ -530,7 +530,7 @@
 }
 
 /* Very small screens */
-@media (width < 24rem) {
+@container td-main (width < 24rem) {
   .td-content h1 {
     font-size: 1.5rem;
   }
@@ -640,6 +640,11 @@
   background: rgba(255, 213, 79, 0.4);
   padding: 1px 3px;
   border-radius: 2px;
+  color: inherit;
+}
+
+.dark .td-content mark {
+  background: rgba(255, 213, 79, 0.2);
 }
 
 /* Footnotes */

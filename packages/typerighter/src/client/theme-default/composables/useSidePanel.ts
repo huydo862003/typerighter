@@ -3,7 +3,7 @@ import {
 } from 'vue';
 import {
   useCanSidePanel,
-} from './useBreakpoint';
+} from './useScreenBreakpoint';
 
 export interface SidePanelAction {
   label: string;

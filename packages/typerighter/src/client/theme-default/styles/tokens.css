@@ -88,6 +88,27 @@
 }
 
 :root {
+  /* Pele diagram theming */
+  --pele-bg: transparent;
+  --pele-fg: var(--color-td-ink);
+  --pele-muted: var(--color-td-ink-3);
+  --pele-line: var(--color-td-ink-2);
+  --pele-surface: #E8E3DC;
+  --pele-surface-alt: #DDD7CE;
+  --pele-border: var(--color-td-ink-4);
+  --pele-accent: var(--color-td-accent);
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-radius: 6px;
+  --pele-series-1: #D4886A;
+  --pele-series-2: #6B9EBF;
+  --pele-series-3: #8DB580;
+  --pele-series-4: #C4A265;
+  --pele-series-5: #9B85B5;
+  --pele-series-6: #CF8E8E;
+  --pele-series-7: #7BAFAF;
+  --pele-series-8: #B5A07B;
+
   --td-sidebar-width: 300px; /* must match SIDEBAR_DEFAULT_WIDTH in useSidebarConfig.ts */
   --td-toc-width: 216px;
   --td-content-max: 704px;
@@ -136,6 +157,19 @@
   --color-td-code-hl-bg: rgba(255, 255, 255, 0.06);
   --color-td-code-num-hl-bg: rgba(255, 255, 255, 0.09);
   --color-td-code-fg: #D4D0CE;
+
+  --pele-surface: #2E2A26;
+  --pele-surface-alt: #3A3634;
+  --pele-border: #5A5654;
+  --pele-line: #9B9797;
+  --pele-series-1: #C4886A;
+  --pele-series-2: #6B9EBF;
+  --pele-series-3: #8DB580;
+  --pele-series-4: #C4A265;
+  --pele-series-5: #9B85B5;
+  --pele-series-6: #CF8E8E;
+  --pele-series-7: #7BAFAF;
+  --pele-series-8: #B5A07B;
 }
 
 body {

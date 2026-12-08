@@ -350,13 +350,13 @@ function toggleRail () {
   min-width: 0;
 }
 
-@media (width < 64rem) {
+@container td-main (width < 64rem) {
   .td-fm-box-body {
     grid-template-columns: 100px 1fr;
   }
 }
 
-@media (width < 24rem) {
+@container td-main (width < 24rem) {
   .td-fm-box-body {
     grid-template-columns: 1fr;
   }

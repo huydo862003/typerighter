@@ -39,6 +39,8 @@ pub(super) enum CursorPosition {
   ReferenceLinkDefinitionUrl,
   /// Inside the target part of `[[<cursor>]]` or `[[<cursor>|display]]`
   WikiLinkTarget,
+  /// Inside `[^<cursor>]` footnote reference
+  FootnoteLabel,
 }
 
 /// `None` means there is nothing to complete here
@@ -60,6 +62,10 @@ pub(super) fn classify(ctx: &CursorContext) -> Option<CursorPosition> {
     SyntaxKind::InlineCode | SyntaxKind::InlineMath | SyntaxKind::MathBlock
   ) {
     return None;
+  }
+
+  if find_ancestor(node, SyntaxKind::MdFootnoteRef).is_some() {
+    return Some(CursorPosition::FootnoteLabel);
   }
 
   if find_ancestor(node, SyntaxKind::MdWikiLink).is_some() {

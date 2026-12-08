@@ -156,7 +156,7 @@ export function useGraphRenderer (
       .cooldownTicks(isLargeGraph ? 400 : 200)
       .d3AlphaDecay(isLargeGraph ? 0.04 : 0.028)
       .d3VelocityDecay(isLargeGraph ? 0.5 : 0.4)
-      .autoPauseRedraw(true)
+      .autoPauseRedraw(false)
       .minZoom(0.1)
       .maxZoom(10)
       .nodeLabel((node: GraphNode) => node.label)
@@ -359,10 +359,6 @@ export function useGraphRenderer (
   }
 
   watch(filteredData, updateData);
-
-  watch(() => route.path, () => {
-    graph?.refresh();
-  });
 
   onMounted(() => {
     // Defer init so the page paints first, then the graph loads in the background

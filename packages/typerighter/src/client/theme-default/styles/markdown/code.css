@@ -38,7 +38,7 @@
   overflow: hidden;
 }
 
-@media (min-width: 40rem) {
+@container td-main (min-width: 40rem) {
   .td-content figure.td-code-block {
     margin: 16px 0;
     border-radius: var(--radius-td-lg);
@@ -330,7 +330,7 @@
   background-color: var(--color-td-code-bg);
 }
 
-@media (min-width: 40rem) {
+@container td-main (min-width: 40rem) {
   .td-content div[class*="language-"] {
     margin: 16px 0;
     border-radius: var(--radius-td-lg);

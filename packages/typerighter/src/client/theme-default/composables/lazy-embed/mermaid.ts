@@ -8,14 +8,16 @@ import {
   mountDiagram,
 } from './mountDiagram';
 
-const CDN_URL =
-  'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const CDN_URL = 'https://cdn.jsdelivr.net/npm/pele@1/+esm';
 
-let mermaidModule: any;
+let peleModule: {
+  render: (source: string) => {
+    svg: string;
+  };
+} | undefined;
 let idCounter = 0;
 
 export function useMermaid (context: LazyEmbedContext): void {
-
   const options = {
     selector: '.td-mermaid-placeholder',
     onRender: renderPlaceholder,
@@ -32,23 +34,16 @@ export function useMermaid (context: LazyEmbedContext): void {
   onUnmounted(() => context.unregister(options));
 }
 
-async function loadMermaid () {
-  if (mermaidModule !== undefined) return mermaidModule;
+async function loadPele () {
+  if (peleModule) return peleModule;
 
   try {
-    mermaidModule = await import(/* @vite-ignore */ CDN_URL);
+    peleModule = await import(/* @vite-ignore */ CDN_URL) as typeof peleModule;
   } catch {
     return undefined;
   }
 
-  mermaidModule.default.initialize({
-    startOnLoad: false,
-    theme: document.documentElement.classList.contains('dark')
-      ? 'dark'
-      : 'default',
-  });
-
-  return mermaidModule;
+  return peleModule;
 }
 
 async function renderPlaceholder (element: Element) {
@@ -58,9 +53,9 @@ async function renderPlaceholder (element: Element) {
   if (!code) return;
 
   const source = code.textContent ?? '';
-  const module_ = await loadMermaid();
+  const pele = await loadPele();
 
-  if (module_ === undefined) return;
+  if (!pele) return;
 
   const id = `td-mermaid-${idCounter++}`;
   const title = placeholder.getAttribute('data-title');
@@ -68,7 +63,7 @@ async function renderPlaceholder (element: Element) {
   try {
     const {
       svg,
-    } = await module_.default.render(id, source);
+    } = pele.render(source);
 
     mountDiagram(placeholder, {
       svg,
