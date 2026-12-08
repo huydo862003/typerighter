@@ -184,7 +184,6 @@ onUnmounted(() => {
 watch(() => src, (nextSrc) => {
   void renderPdf(nextSrc);
 });
-
 </script>
 
 <template>
@@ -204,7 +203,9 @@ watch(() => src, (nextSrc) => {
       <div
         ref="pages"
         class="td-pdf-pages"
-        :style="{ '--td-pdf-zoom': zoom }"
+        :style="{
+          '--td-pdf-zoom': zoom,
+        }"
       />
     </div>
 

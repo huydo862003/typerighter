@@ -441,308 +441,307 @@ function shrinkSidebar () {
   <div>
     <slot name="layout-top" />
     <div class="td-layout-split">
-    <div class="td-layout-main">
-    <a
-      href="#td-content"
-      class="td-skip-link"
-    >Skip to content</a>
-    <header class="td-header">
-      <div class="td-header-left">
-        <TdMenuButton
-          class="lg:hidden"
-          @click="openMenu"
-        />
+      <div class="td-layout-main">
         <a
-          :href="withBase(getIndexUrl('/'))"
-          class="td-brand"
-        >
-          <TdBrandIcon />
-          <span class="td-brand-name">{{
-            siteConfig.title || "Typedown"
-          }}</span>
-        </a>
-        <TdBreadcrumb class="td-header-breadcrumb" />
-      </div>
-      <TdHeaderNavBar />
-      <slot name="nav-bar-after" />
-      <div class="td-header-right">
-        <TdTooltip
-          text="Commands"
-          placement="bottom"
-          :shortcut="[
-            TdKeyName.Meta,
-            TdKeyName.FSlash,
-          ]"
-          always
-        >
-          <button
-            class="td-header-commands-btn"
-            type="button"
-            aria-label="Open command palette"
-            @click="openPalette"
-          >
-            <Terminal :size="15" />
-          </button>
-        </TdTooltip>
-        <TdThemeToggle />
-        <a
-          v-if="siteConfig.repo"
-          :href="siteConfig.repo.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="td-header-icon-link"
-          aria-label="GitHub repository"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 98 96"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            fill="currentColor"
-          >
-            <path
-              fill-rule="evenodd"
-              clip-rule="evenodd"
-              d="M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59
+          href="#td-content"
+          class="td-skip-link"
+        >Skip to content</a>
+        <header class="td-header">
+          <div class="td-header-left">
+            <TdMenuButton
+              class="lg:hidden"
+              @click="openMenu"
+            />
+            <a
+              :href="withBase(getIndexUrl('/'))"
+              class="td-brand"
+            >
+              <TdBrandIcon />
+              <span class="td-brand-name">{{
+                siteConfig.title || "Typedown"
+              }}</span>
+            </a>
+            <TdBreadcrumb class="td-header-breadcrumb" />
+          </div>
+          <TdHeaderNavBar />
+          <slot name="nav-bar-after" />
+          <div class="td-header-right">
+            <TdTooltip
+              text="Commands"
+              placement="bottom"
+              :shortcut="[
+                TdKeyName.Meta,
+                TdKeyName.FSlash,
+              ]"
+              always
+            >
+              <button
+                class="td-header-commands-btn"
+                type="button"
+                aria-label="Open command palette"
+                @click="openPalette"
+              >
+                <Terminal :size="15" />
+              </button>
+            </TdTooltip>
+            <TdThemeToggle />
+            <a
+              v-if="siteConfig.repo"
+              :href="siteConfig.repo.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="td-header-icon-link"
+              aria-label="GitHub repository"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 98 96"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                fill="currentColor"
+              >
+                <path
+                  fill-rule="evenodd"
+                  clip-rule="evenodd"
+                  d="M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59
               2.934-16.42-5.867-16.42-5.867-2.184-5.704-5.42-7.17-5.42-7.17-4.448-3.015.324-3.015.324-3.015 4.934.326 7.523 5.052 7.523 5.052 4.367
               7.496 11.404 5.378 14.235 4.074.404-3.178 1.699-5.378 3.074-6.6-10.839-1.141-22.243-5.378-22.243-24.283 0-5.378 1.94-9.778
               5.014-13.2-.485-1.222-2.184-6.275.486-13.038 0 0 4.125-1.304 13.426 5.052a46.97 46.97 0 0 1 12.214-1.63c4.125
               0 8.33.571 12.213 1.63 9.302-6.356 13.427-5.052 13.427-5.052 2.67 6.763.97 11.816.485 13.038 3.155 3.422 5.015 7.822 5.015 13.2
               0 18.905-11.404 23.06-22.324 24.283 1.78 1.548 3.316 4.481 3.316 9.126 0 6.6-.08 11.897-.08 13.526 0 1.304.89 2.853 3.316 2.364
               19.412-6.52 33.405-24.935 33.405-46.691C97.707 22 75.788 0 48.854 0z"
-            />
-          </svg>
-        </a>
-      </div>
-    </header>
-
-    <Transition name="td-drawer-scrim">
-      <div
-        v-if="isDrawerMounted"
-        class="td-drawer-scrim"
-        :class="{
-          'is-open': isOpen,
-        }"
-        @click="closeMenu"
-      />
-    </Transition>
-    <Transition name="td-drawer-panel">
-      <aside
-        v-if="isDrawerMounted"
-        class="td-drawer"
-        :class="{
-          'is-open': isOpen,
-        }"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Navigation menu"
-      >
-        <header class="td-drawer-header">
-          <a
-            :href="withBase(getIndexUrl('/'))"
-            class="td-brand"
-          >
-            <TdBrandIcon />
-            <span class="td-brand-name">{{
-              siteConfig.title || "Typedown"
-            }}</span>
-          </a>
-          <TdButton
-            label="Close menu"
-            @click="closeMenu"
-          >
-            <X :size="20" />
-          </TdButton>
-        </header>
-        <TdHeaderNavMenu />
-        <TdSiteSearch
-          ref="menuSearch"
-          v-model:query="searchQuery"
-          v-model:active="menuSearchActive"
-          @select="closeMenu"
-        />
-        <nav
-          v-if="!menuSearchActive"
-          class="pt-4"
-          aria-label="Site navigation"
-        >
-          <TdSkeleton v-if="!siteDataReady" />
-          <TdContentNav
-            v-else
-            :tree="siteData.contentTree"
-          />
-        </nav>
-      </aside>
-    </Transition>
-
-    <div class="td-page">
-      <nav
-        class="td-sidebar-left"
-        :class="{
-          'is-resizing': isSidebarResizing,
-          'is-collapsed': isSidebarCollapsed,
-        }"
-        data-testid="sidebar"
-        aria-label="Site navigation"
-        :style="sidebarWidthStyle"
-      >
-        <!-- Do not use v-if-else to avoid flashes on first render -->
-        <div
-          class="td-sidebar-scroll"
-          :style="expandedSidebarVisibilityStyle"
-        >
-          <slot name="sidebar-top" />
-          <TdSiteSearch
-            ref="sidebarSearch"
-            v-model:query="searchQuery"
-            v-model:active="sidebarSearchActive"
-            class="td-sidebar-search"
-            @open-palette="openPalette"
-          />
-          <TdSidebarNav
-            :tree="siteData.contentTree"
-            :search-active="sidebarSearchActive"
-            :ready="siteDataReady"
-          />
-          <slot name="sidebar-bottom" />
-        </div>
-        <!-- Do not use v-if-else to avoid flashes on first render -->
-        <div
-          :style="collapsedSidebarVisibilityStyle"
-          class="flex-1"
-        >
-          <TdSidebarIcons
-            :tree="siteData.contentTree"
-            @search="expandAndFocusSearch"
-          />
-        </div>
-        <button
-          class="td-sidebar-collapse-btn"
-          type="button"
-          :aria-label="
-            isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
-          "
-          @click="toggleSidebar"
-        >
-          <ChevronsLeft
-            :style="expandedSidebarVisibilityStyle"
-            :size="14"
-          />
-          <ChevronsRight
-            :style="collapsedSidebarVisibilityStyle"
-            :size="14"
-          />
-          <span
-            :style="expandedSidebarVisibilityStyle"
-            class="td-sidebar-collapse-label"
-          >Collapse sidebar</span>
-          <div :style="expandedSidebarVisibilityStyle">
-            <TdKbdShortcut
-              :keys="[
-                TdKeyName.Meta,
-                TdKeyName.Backslash,
-              ]"
-            />
+                />
+              </svg>
+            </a>
           </div>
-        </button>
-        <div
-          :style="expandedSidebarVisibilityStyle"
-          class="td-resize-handle"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize sidebar"
-          tabindex="0"
-          @pointerdown.prevent="onResizeStart"
-          @keydown.left.prevent="shrinkSidebar"
-          @keydown.right.prevent="growSidebar"
-        />
-      </nav>
+        </header>
 
-      <div class="td-main-and-rail">
-        <main class="td-main">
-          <article
-            id="td-content"
-            class="td-content"
-            data-testid="content"
+        <Transition name="td-drawer-scrim">
+          <div
+            v-if="isDrawerMounted"
+            class="td-drawer-scrim"
+            :class="{
+              'is-open': isOpen,
+            }"
+            @click="closeMenu"
+          />
+        </Transition>
+        <Transition name="td-drawer-panel">
+          <aside
+            v-if="isDrawerMounted"
+            class="td-drawer"
+            :class="{
+              'is-open': isOpen,
+            }"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
           >
-            <slot name="doc-before" />
-            <div
-              v-if="page.schema"
-              class="td-page-eyebrow"
+            <header class="td-drawer-header">
+              <a
+                :href="withBase(getIndexUrl('/'))"
+                class="td-brand"
+              >
+                <TdBrandIcon />
+                <span class="td-brand-name">{{
+                  siteConfig.title || "Typedown"
+                }}</span>
+              </a>
+              <TdButton
+                label="Close menu"
+                @click="closeMenu"
+              >
+                <X :size="20" />
+              </TdButton>
+            </header>
+            <TdHeaderNavMenu />
+            <TdSiteSearch
+              ref="menuSearch"
+              v-model:query="searchQuery"
+              v-model:active="menuSearchActive"
+              @select="closeMenu"
+            />
+            <nav
+              v-if="!menuSearchActive"
+              class="pt-4"
+              aria-label="Site navigation"
             >
-              {{ page.schemaLabel ?? page.schema }}
+              <TdSkeleton v-if="!siteDataReady" />
+              <TdContentNav
+                v-else
+                :tree="siteData.contentTree"
+              />
+            </nav>
+          </aside>
+        </Transition>
+
+        <div class="td-page">
+          <nav
+            class="td-sidebar-left"
+            :class="{
+              'is-resizing': isSidebarResizing,
+              'is-collapsed': isSidebarCollapsed,
+            }"
+            data-testid="sidebar"
+            aria-label="Site navigation"
+            :style="sidebarWidthStyle"
+          >
+            <!-- Do not use v-if-else to avoid flashes on first render -->
+            <div
+              class="td-sidebar-scroll"
+              :style="expandedSidebarVisibilityStyle"
+            >
+              <slot name="sidebar-top" />
+              <TdSiteSearch
+                ref="sidebarSearch"
+                v-model:query="searchQuery"
+                v-model:active="sidebarSearchActive"
+                class="td-sidebar-search"
+                @open-palette="openPalette"
+              />
+              <TdSidebarNav
+                :tree="siteData.contentTree"
+                :search-active="sidebarSearchActive"
+                :ready="siteDataReady"
+              />
+              <slot name="sidebar-bottom" />
             </div>
+            <!-- Do not use v-if-else to avoid flashes on first render -->
             <div
-              v-if="pageIcon"
-              class="td-page-icon"
+              :style="collapsedSidebarVisibilityStyle"
+              class="flex-1"
             >
-              <component
-                :is="pageIcon"
-                :size="32"
+              <TdSidebarIcons
+                :tree="siteData.contentTree"
+                @search="expandAndFocusSearch"
               />
             </div>
-            <h1
-              v-if="title"
-              class="td-page-title"
-              v-html="page.titleHtml"
-            />
-            <div
-              v-if="page.fileMetadata"
-              class="td-page-meta"
+            <button
+              class="td-sidebar-collapse-btn"
+              type="button"
+              :aria-label="
+                isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
+              "
+              @click="toggleSidebar"
             >
-              <span>{{
-                formatEditTime(page.fileMetadata.mtimeSecs, "Modified")
-              }}</span>
+              <ChevronsLeft
+                :style="expandedSidebarVisibilityStyle"
+                :size="14"
+              />
+              <ChevronsRight
+                :style="collapsedSidebarVisibilityStyle"
+                :size="14"
+              />
               <span
-                v-if="
-                  page.fileMetadata.ctimeSecs !== page.fileMetadata.mtimeSecs
-                "
+                :style="expandedSidebarVisibilityStyle"
+                class="td-sidebar-collapse-label"
+              >Collapse sidebar</span>
+              <div :style="expandedSidebarVisibilityStyle">
+                <TdKbdShortcut
+                  :keys="[
+                    TdKeyName.Meta,
+                    TdKeyName.Backslash,
+                  ]"
+                />
+              </div>
+            </button>
+            <div
+              :style="expandedSidebarVisibilityStyle"
+              class="td-resize-handle"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              tabindex="0"
+              @pointerdown.prevent="onResizeStart"
+              @keydown.left.prevent="shrinkSidebar"
+              @keydown.right.prevent="growSidebar"
+            />
+          </nav>
+
+          <div class="td-main-and-rail">
+            <main class="td-main">
+              <article
+                id="td-content"
+                class="td-content"
+                data-testid="content"
               >
-                ·
-                {{
-                  formatEditTime(page.fileMetadata.ctimeSecs, "Created")
-                }}</span>
-            </div>
-            <TdFrontmatter
-              class="td-frontmatter-inline"
-              :schema="page.schema"
-              :frontmatter="page.frontmatter"
-            />
-            <TdToc
-              v-if="page.headings.length > 1"
-              class="td-toc-inline"
-              :headings="page.headings"
-              inline
-            />
-            <slot name="doc-content-before" />
-            <div class="td-content-body">
-              <Content />
-            </div>
-            <slot name="doc-content-after" />
-            <div class="td-content-footer">
-              <TdPreviousNext />
-              <a
-                v-if="siteConfig.repo && page.filepath"
-                :href="editPageUrl(page.filepath)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="td-page-edit"
-              >Edit this page</a>
-            </div>
-            <slot name="doc-after" />
-          </article>
-        </main>
+                <slot name="doc-before" />
+                <div
+                  v-if="page.schema"
+                  class="td-page-eyebrow"
+                >
+                  {{ page.schemaLabel ?? page.schema }}
+                </div>
+                <div
+                  v-if="pageIcon"
+                  class="td-page-icon"
+                >
+                  <component
+                    :is="pageIcon"
+                    :size="32"
+                  />
+                </div>
+                <h1
+                  v-if="title"
+                  class="td-page-title"
+                  v-html="page.titleHtml"
+                />
+                <div
+                  v-if="page.fileMetadata"
+                  class="td-page-meta"
+                >
+                  <span>{{
+                    formatEditTime(page.fileMetadata.mtimeSecs, "Modified")
+                  }}</span>
+                  <span
+                    v-if="
+                      page.fileMetadata.ctimeSecs !== page.fileMetadata.mtimeSecs
+                    "
+                  >
+                    ·
+                    {{
+                      formatEditTime(page.fileMetadata.ctimeSecs, "Created")
+                    }}</span>
+                </div>
+                <TdFrontmatter
+                  class="td-frontmatter-inline"
+                  :schema="page.schema"
+                  :frontmatter="page.frontmatter"
+                />
+                <TdToc
+                  v-if="page.headings.length > 1"
+                  class="td-toc-inline"
+                  :headings="page.headings"
+                  inline
+                />
+                <slot name="doc-content-before" />
+                <div class="td-content-body">
+                  <Content />
+                </div>
+                <slot name="doc-content-after" />
+                <div class="td-content-footer">
+                  <TdPreviousNext />
+                  <a
+                    v-if="siteConfig.repo && page.filepath"
+                    :href="editPageUrl(page.filepath)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="td-page-edit"
+                  >Edit this page</a>
+                </div>
+                <slot name="doc-after" />
+              </article>
+            </main>
 
-        <TdRail class="td-rail" />
+            <TdRail class="td-rail" />
+          </div>
+        </div>
+
+        <TdFooter />
+        <slot name="layout-bottom" />
       </div>
-
-    </div>
-
-    <TdFooter />
-    <slot name="layout-bottom" />
-    </div>
-    <TdSidePanel />
+      <TdSidePanel />
     </div>
 
     <TdCommandPalette
