@@ -7,7 +7,7 @@ import {
 } from 'vue';
 import {
   parsePdfLink,
-} from './utils/pdfLink';
+} from './composables/utils/pdfLink';
 import {
   useSidePanel,
 } from '@/client/theme-default/composables/useSidePanel';
