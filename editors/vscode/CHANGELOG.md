@@ -1,6 +1,37 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.73.2] - 2026-12-08
+
+### Added
+
+- crates/typedown-server
+  - Footnote hover (shows definition text on `[^label]`)
+  - Footnote completion (suggests existing labels when typing `[^`)
+- packages/typerighter
+  - Pele replaces Mermaid for diagram rendering (CSS-variable-themed SVG)
+  - Container queries for side-panel-aware responsive layout
+  - Diagram tooltips on toolbar buttons
+  - `<mark>` dark theme styling
+
+### Changed
+
+- packages/typerighter
+  - Diagram click no longer opens overlay (button only)
+  - Diagram wheel pans without Ctrl (Ctrl+wheel zooms)
+  - Diagram cursor changed from zoom to grab
+  - PDF viewer loads pdfjs from CDN instead of bundling
+  - Viewport media queries converted to container queries (9 files)
+
+### Fixed
+
+- packages/typerighter
+  - PDF text layer selection alignment
+  - Knowledge graph repaints on page navigation
+  - D2 diagrams use transparent background
+  - Edge label text halo prevents overlap with lines
+  - Image dimension resolution for relative paths
+
 ## [0.73.1] - 2026-12-08
 
 ### Fixed
