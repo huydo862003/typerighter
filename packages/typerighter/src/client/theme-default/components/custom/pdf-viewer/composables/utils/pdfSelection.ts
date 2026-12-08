@@ -3,8 +3,7 @@ import type {
 } from './pdfLink';
 
 /**
- * Compute Obsidian-compatible `selection` coordinates (`beginIndex,beginOffset,endIndex,endOffset`)
- * from the active browser DOM selection inside a rendered PDF page's `textLayer.textDivs`.
+ * Compute Obsidian-compatible `selection` coordinates (`beginIndex,beginOffset,endIndex,endOffset`) from the active browser DOM selection inside a rendered PDF page's `textLayer.textDivs`
  * Returns `undefined` when nothing is selected or the selection crosses outside a single PDF page
  */
 export function extractSelectionFromPage (
@@ -58,8 +57,7 @@ export function extractSelectionFromPage (
 }
 
 /**
- * Render highlight overlay boxes on a PDF page for an Obsidian-compatible selection
- * and return the first highlight element so callers can scroll it into view
+ * Render highlight overlay boxes on a PDF page for an Obsidian-compatible selection and return the first highlight element so callers can scroll it into view
  */
 export function highlightSelectionOnPage (
   pageWrapper: HTMLElement,
@@ -127,16 +125,14 @@ function findContainingTextDiv (node: Node, textDivs: HTMLElement[]): number {
 }
 
 /**
- * Return `node` itself when it is already an `HTMLElement`, or its `parentElement`
- * when it is a `Text` (or other non-element) node from a DOM `Range` boundary
+ * Return `node` itself when it is already an `HTMLElement`, or its `parentElement` when it is a `Text` (or other non-element) node from a DOM `Range` boundary
  */
 function getContainingElement (node: Node): HTMLElement | null {
   return node instanceof HTMLElement ? node : node.parentElement;
 }
 
 /**
- * Locate the first descendant `Text` node inside a PDF.js `textLayer` span so `Range.setStart`/`setEnd`
- * can address character offsets directly (fast-pathing `firstChild` before walking deeper wrappers)
+ * Locate the first descendant `Text` node inside a PDF.js `textLayer` span so `Range.setStart`/`setEnd` can address character offsets directly (fast-pathing `firstChild` before walking deeper wrappers)
  */
 function resolveTextNode (element: HTMLElement): Text | undefined {
   if (element.firstChild instanceof Text) {

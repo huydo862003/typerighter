@@ -1,6 +1,5 @@
 import {
-  computed,
-  ref,
+  computed, ref,
 } from 'vue';
 
 const MIN_ZOOM = 0.5;
@@ -18,14 +17,20 @@ export function usePdfZoom () {
    * Increase zoom by one step (`10%`), clamped to `MAX_ZOOM`
    */
   function zoomIn () {
-    zoom.value = Math.min(MAX_ZOOM, Number((zoom.value + ZOOM_STEP).toFixed(2)));
+    zoom.value = Math.min(
+      MAX_ZOOM,
+      Number((zoom.value + ZOOM_STEP).toFixed(2)),
+    );
   }
 
   /**
    * Decrease zoom by one step (`10%`), clamped to `MIN_ZOOM`
    */
   function zoomOut () {
-    zoom.value = Math.max(MIN_ZOOM, Number((zoom.value - ZOOM_STEP).toFixed(2)));
+    zoom.value = Math.max(
+      MIN_ZOOM,
+      Number((zoom.value - ZOOM_STEP).toFixed(2)),
+    );
   }
 
   /**

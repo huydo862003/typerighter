@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
-  ExternalLink,
-  Link,
+  ExternalLink, Link,
 } from '@lucide/vue';
 import {
   usePdfContextMenu,

@@ -47,9 +47,10 @@ export function buildPdfLink (
 }
 
 /**
- * Parse Obsidian-compatible `page` and `selection` parameters from either the URL fragment
- * (`#page=2&selection=...`) or query string (`?page=2&selection=...`), returning a clean `baseUrl`
- * ready to pass to PDF.js `getDocument()`
+ * Parse Obsidian-compatible `page` and `selection` parameters from either:
+ * - The URL fragment (`#page=2&selection=...`)
+ * - Query string (`?page=2&selection=...`)
+ * returning a clean `baseUrl` ready to pass to PDF.js `getDocument()`
  */
 export function parsePdfLink (rawSrc: string): ParsedPdfLink {
   // 1. Split off the `#fragment` part

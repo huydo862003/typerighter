@@ -1,16 +1,15 @@
-import {
-  onMounted,
-  onUnmounted,
-  ref,
+import type {
+  MaybeRefOrGetter,
 } from 'vue';
 import {
-  type PdfSelection,
-  buildPdfLink,
-  parsePdfLink,
-} from '../utils/pdfLink';
+  onMounted, onUnmounted, ref, toValue,
+} from 'vue';
+import {
+  type PdfSelection, buildPdfLink, parsePdfLink,
+} from './utils/pdfLink';
 import {
   extractSelectionFromPage,
-} from '../utils/pdfSelection';
+} from './utils/pdfSelection';
 
 const TOAST_DURATION_MS = 1500;
 
@@ -26,7 +25,7 @@ export interface PdfContextMenuState {
  * Manage right-click context menu state and clipboard actions (selection link, page link)
  */
 export function usePdfContextMenu (
-  getSrc: () => string,
+  src: MaybeRefOrGetter<string>,
   pageTextDivs: Map<number, HTMLElement[]>,
 ) {
   const contextMenu = ref<PdfContextMenuState>({
@@ -69,7 +68,8 @@ export function usePdfContextMenu (
       x: event.clientX,
       y: event.clientY,
       pageNumber:
-        extracted?.page ?? (Number.isNaN(clickedPage) ? undefined : clickedPage),
+        extracted?.page
+        ?? (Number.isNaN(clickedPage) ? undefined : clickedPage),
       selection: extracted?.selection,
     };
   }
@@ -79,8 +79,7 @@ export function usePdfContextMenu (
    */
   function copySelectionLink () {
     const {
-      pageNumber,
-      selection,
+      pageNumber, selection,
     } = contextMenu.value;
 
     if (!pageNumber || !selection) return;
@@ -109,7 +108,7 @@ export function usePdfContextMenu (
    * Return the clean PDF URL stripped of any existing `page` / `selection` parameters
    */
   function getBaseUrl (): string {
-    return parsePdfLink(getSrc()).baseUrl;
+    return parsePdfLink(toValue(src)).baseUrl;
   }
 
   /**

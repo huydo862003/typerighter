@@ -98,15 +98,17 @@ test('init: skips existing files on re-run', async () => {
   }
 });
 
-test('setup-editor neovim: appends config snippet to init.lua', async () => {
+test('setup-editor neovim: creates lua/plugins/typerighter.lua for lazy.nvim', async () => {
   const xdgDirectory = await mkdtemp(path.join(tmpdir(), 'typerighter-xdg-'));
   const nvimDirectory = path.join(xdgDirectory, 'nvim');
+  const pluginsDirectory = path.join(nvimDirectory, 'lua', 'plugins');
+  const initialConfig = 'require("lazy").setup("plugins")';
 
   try {
-    await mkdir(nvimDirectory, {
+    await mkdir(pluginsDirectory, {
       recursive: true,
     });
-    await writeFile(path.join(nvimDirectory, 'init.lua'), ['require("lazy").setup({})'].join('\n'));
+    await writeFile(path.join(nvimDirectory, 'init.lua'), initialConfig);
 
     execFileSync('node', [
       BIN,
@@ -116,14 +118,19 @@ test('setup-editor neovim: appends config snippet to init.lua', async () => {
       env: {
         ...process.env,
         XDG_CONFIG_HOME: xdgDirectory,
+        XDG_DATA_HOME: xdgDirectory,
+        XDG_STATE_HOME: xdgDirectory,
       },
       stdio: 'pipe',
       timeout: 30_000,
     });
 
+    const pluginSpec = await readFile(path.join(pluginsDirectory, 'typerighter.lua'), 'utf-8');
     const initializeLua = await readFile(path.join(nvimDirectory, 'init.lua'), 'utf-8');
 
-    expect(initializeLua).toContain('huydo862003/typerighter');
+    expect(pluginSpec).toContain('return {');
+    expect(pluginSpec).toContain('huydo862003/typerighter');
+    expect(initializeLua).toBe(initialConfig);
   } finally {
     await rm(xdgDirectory, {
       force: true,
@@ -132,7 +139,7 @@ test('setup-editor neovim: appends config snippet to init.lua', async () => {
   }
 });
 
-test('setup-editor neovim: does not duplicate config on re-run', async () => {
+test('setup-editor neovim: appends snippet to init.lua for mini.deps without duplicating on re-run', async () => {
   const xdgDirectory = await mkdtemp(path.join(tmpdir(), 'typerighter-xdg-'));
   const nvimDirectory = path.join(xdgDirectory, 'nvim');
   const args = [
@@ -143,13 +150,15 @@ test('setup-editor neovim: does not duplicate config on re-run', async () => {
   const env = {
     ...process.env,
     XDG_CONFIG_HOME: xdgDirectory,
+    XDG_DATA_HOME: xdgDirectory,
+    XDG_STATE_HOME: xdgDirectory,
   };
 
   try {
     await mkdir(nvimDirectory, {
       recursive: true,
     });
-    await writeFile(path.join(nvimDirectory, 'init.lua'), 'require("lazy").setup({})');
+    await writeFile(path.join(nvimDirectory, 'init.lua'), 'require("mini.deps").setup()');
 
     execFileSync('node', args, {
       env,

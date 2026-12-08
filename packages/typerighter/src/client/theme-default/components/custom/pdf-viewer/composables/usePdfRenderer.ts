@@ -1,30 +1,21 @@
 import {
-  onMounted,
-  ref,
-  watch,
-  type ShallowRef,
+  onMounted, ref, watch, type ShallowRef,
 } from 'vue';
 import {
   parsePdfLink,
-} from '../utils/pdfLink';
+} from './utils/pdfLink';
 import {
   highlightSelectionOnPage,
-} from '../utils/pdfSelection';
-
-const PDFJS_VERSION = '6.5.438';
-const PDFJS_CDN = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}`;
-const PDFJS_CSS = `${PDFJS_CDN}/web/pdf_viewer.css`;
-const PDFJS_ESM = `${PDFJS_CDN}/+esm`;
-const PDFJS_WORKER = `${PDFJS_CDN}/build/pdf.worker.mjs`;
+} from './utils/pdfSelection';
+import {
+  type PdfJsModule, type PdfPage, loadPdfJs,
+} from './vendor/pdfjs-dist';
 
 const PAGE_HORIZONTAL_PADDING = 32;
 const MIN_PAGE_WIDTH = 300;
 
-let pdfJsPromise: Promise<PdfJsModule> | undefined;
-
 /**
- * Load PDF.js from CDN and render supersampled page canvases + selectable text layers
- * into `containerRef`, scrolling to and highlighting any deep-linked page/selection
+ * Load PDF.js from CDN and render supersampled page canvases + selectable text layers into `containerRef`, scrolling to and highlighting any deep-linked page/selection
  */
 export function usePdfRenderer (
   containerRef: Readonly<ShallowRef<HTMLDivElement | null>>,
@@ -67,13 +58,16 @@ export function usePdfRenderer (
       container.innerHTML = '';
 
       // 3. Render each page sequentially and scroll/highlight the target page if specified
-      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
+      for (
+        let pageNumber = 1;
+        pageNumber <= pdfDocument.numPages;
+        pageNumber++
+      ) {
         if (renderId !== activeRenderId) return;
 
         const page = await pdfDocument.getPage(pageNumber);
         const {
-          pageWrapper,
-          textDivs,
+          pageWrapper, textDivs,
         } = await renderPage(
           pdfjs,
           page,
@@ -87,7 +81,11 @@ export function usePdfRenderer (
 
         if (parsedLink.page === pageNumber) {
           const highlightTarget = parsedLink.selection
-            ? highlightSelectionOnPage(pageWrapper, textDivs, parsedLink.selection)
+            ? highlightSelectionOnPage(
+              pageWrapper,
+              textDivs,
+              parsedLink.selection,
+            )
             : undefined;
 
           (highlightTarget ?? pageWrapper).scrollIntoView({
@@ -116,79 +114,6 @@ export function usePdfRenderer (
     errorMessage,
     pageTextDivs,
   };
-}
-
-interface PdfDocument {
-  numPages: number;
-  getPage: (pageNumber: number) => Promise<PdfPage>;
-}
-
-interface PdfJsModule {
-  GlobalWorkerOptions: {
-    workerSrc: string;
-  };
-  getDocument: (params: {
-    url: string;
-  }) => {
-    promise: Promise<PdfDocument>;
-  };
-  TextLayer: new (params: {
-    textContentSource: unknown;
-    container: HTMLElement;
-    viewport: PdfViewport;
-  }) => {
-    textDivs: HTMLElement[];
-    render: () => Promise<void>;
-  };
-}
-
-interface PdfPage {
-  getViewport: (params: {
-    scale: number;
-  }) => PdfViewport;
-  render: (params: {
-    canvas: HTMLCanvasElement;
-    canvasContext: CanvasRenderingContext2D;
-    transform?: number[];
-    viewport: PdfViewport;
-  }) => {
-    promise: Promise<void>;
-  };
-  getTextContent: () => Promise<unknown>;
-}
-
-interface PdfViewport {
-  width: number;
-  height: number;
-}
-
-/**
- * Load `pdf_viewer.css` and the PDF.js ESM bundle from jsDelivr once, caching the shared promise
- */
-function loadPdfJs (): Promise<PdfJsModule> {
-  pdfJsPromise ??= (async () => {
-    // 1. Wait for `pdf_viewer.css` before any `TextLayer` measures font styles
-    if (!document.querySelector(`link[href="${PDFJS_CSS}"]`)) {
-      await new Promise<void>((resolve) => {
-        const link = document.createElement('link');
-
-        link.rel = 'stylesheet';
-        link.href = PDFJS_CSS;
-        link.onload = () => resolve();
-        link.onerror = () => resolve();
-        document.head.appendChild(link);
-      });
-    }
-
-    // 2. Import PDF.js and point `GlobalWorkerOptions` at the matching CDN worker
-    const pdfjs = (await import(/* @vite-ignore */ PDFJS_ESM)) as PdfJsModule;
-
-    pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-
-    return pdfjs;
-  })();
-
-  return pdfJsPromise;
 }
 
 /**
