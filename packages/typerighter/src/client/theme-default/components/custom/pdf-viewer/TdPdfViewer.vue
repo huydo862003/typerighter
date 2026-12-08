@@ -136,6 +136,7 @@ async function renderPdf (url: string) {
       pageWrapper.style.width = `${Math.floor(viewport.width)}px`;
       pageWrapper.style.height = `${Math.floor(viewport.height)}px`;
       pageWrapper.style.setProperty('--scale-factor', String(scale));
+      pageWrapper.style.setProperty('--total-scale-factor', String(scale));
       pageWrapper.style.setProperty('--user-unit', '1');
       pageWrapper.style.setProperty('--scale-round-x', '1px');
       pageWrapper.style.setProperty('--scale-round-y', '1px');
