@@ -76,6 +76,7 @@ interface ForceGraphInstance {
   d3VelocityDecay: (decay: number) => ForceGraphInstance;
   d3Force: (name: string, force?: unknown) => ForceGraphInstance;
   autoPauseRedraw: (enable: boolean) => ForceGraphInstance;
+  refresh: () => ForceGraphInstance;
   minZoom: (zoom: number) => ForceGraphInstance;
   maxZoom: (zoom: number) => ForceGraphInstance;
   width: (width: number) => ForceGraphInstance;
@@ -358,6 +359,10 @@ export function useGraphRenderer (
   }
 
   watch(filteredData, updateData);
+
+  watch(() => route.path, () => {
+    graph?.refresh();
+  });
 
   onMounted(() => {
     // Defer init so the page paints first, then the graph loads in the background

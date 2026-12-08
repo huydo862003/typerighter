@@ -453,19 +453,36 @@ const modalDrag = {
 
 function attachInlineWheel (stage: HTMLElement): () => void {
   function handleWheel (event: WheelEvent) {
-    if (!event.ctrlKey && !event.metaKey) return; // let page scroll
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl+wheel: zoom
+      event.preventDefault();
 
+      const position = getPointerInStage(event, stage);
+      const factor = Math.exp(-event.deltaY * 0.01);
+
+      inlineTransform.value = zoomAtPoint(
+        inlineTransform.value,
+        position.x,
+        position.y,
+        factor,
+      );
+
+      return;
+    }
+
+    // Regular wheel: pan
     event.preventDefault();
 
-    const position = getPointerInStage(event, stage);
-    const factor = Math.exp(-event.deltaY * 0.01);
+    const rectScale =
+      (stage.offsetWidth
+        ? stage.getBoundingClientRect().width / stage.offsetWidth
+        : 1) || 1;
 
-    inlineTransform.value = zoomAtPoint(
-      inlineTransform.value,
-      position.x,
-      position.y,
-      factor,
-    );
+    inlineTransform.value = {
+      x: inlineTransform.value.x - event.deltaX / rectScale,
+      y: inlineTransform.value.y - event.deltaY / rectScale,
+      scale: inlineTransform.value.scale,
+    };
   }
 
   stage.addEventListener('wheel', handleWheel, {
@@ -591,7 +608,7 @@ function onInlinePointerDown (event: PointerEvent): void {
 function onInlinePointerEnd (event: PointerEvent): void {
   const stage = stageRef.value;
 
-  if (stage) handlePointerEnd(event, inlineDrag, stage, openModal);
+  if (stage) handlePointerEnd(event, inlineDrag, stage);
 }
 
 function onInlinePointerMove (event: PointerEvent): void {
