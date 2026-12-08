@@ -440,6 +440,8 @@ function shrinkSidebar () {
 <template>
   <div>
     <slot name="layout-top" />
+    <div class="td-layout-split">
+    <div class="td-layout-main">
     <a
       href="#td-content"
       class="td-skip-link"
@@ -735,11 +737,13 @@ function shrinkSidebar () {
         <TdRail class="td-rail" />
       </div>
 
-      <TdSidePanel />
     </div>
 
     <TdFooter />
     <slot name="layout-bottom" />
+    </div>
+    <TdSidePanel />
+    </div>
 
     <TdCommandPalette
       ref="palette"
@@ -755,6 +759,20 @@ function shrinkSidebar () {
 </template>
 
 <style scoped>
+/* Layout split: side panel splits the entire page including header and footer */
+
+.td-layout-split {
+  display: flex;
+  min-height: 100vh;
+}
+
+.td-layout-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 /* Skip link */
 
 .td-skip-link {

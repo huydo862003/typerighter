@@ -320,18 +320,17 @@ useGlobalHotkey([TdKeyName.Escape], () => {
 
 /* Side panel mode */
 .td-side-panel {
-  position: relative;
+  position: sticky;
+  top: 0;
   width: 50vw;
   max-width: 720px;
   min-width: 360px;
+  height: 100vh;
   border-left: 1px solid var(--color-td-line);
   background: var(--color-td-bg);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  height: calc(100vh - var(--td-header-height));
-  position: sticky;
-  top: var(--td-header-height);
 }
 
 .td-side-panel-header {
