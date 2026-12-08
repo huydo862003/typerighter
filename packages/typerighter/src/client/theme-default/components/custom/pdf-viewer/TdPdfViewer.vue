@@ -98,7 +98,7 @@ async function renderPdf (url: string) {
       const baseViewport = page.getViewport({
         scale: 1,
       });
-      const scale = (targetWidth / baseViewport.width) * zoom.value;
+      const scale = targetWidth / baseViewport.width;
       const viewport = page.getViewport({
         scale,
       });
@@ -184,6 +184,7 @@ onUnmounted(() => {
 watch(() => src, (nextSrc) => {
   void renderPdf(nextSrc);
 });
+
 </script>
 
 <template>
@@ -203,9 +204,7 @@ watch(() => src, (nextSrc) => {
       <div
         ref="pages"
         class="td-pdf-pages"
-        :style="{
-          zoom,
-        }"
+        :style="{ '--td-pdf-zoom': zoom }"
       />
     </div>
 
@@ -327,6 +326,17 @@ watch(() => src, (nextSrc) => {
   position: relative;
   background: #fff;
   box-shadow: 0 2px 8px rgba(15, 15, 15, 0.08);
+  zoom: var(--td-pdf-zoom, 1);
+}
+
+.td-pdf-pages :deep(.td-pdf-page canvas) {
+  display: block;
+}
+
+.td-pdf-pages :deep(.td-pdf-page .textLayer) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .td-pdf-status {
