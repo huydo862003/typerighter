@@ -509,6 +509,25 @@
   color: var(--color-td-ink);
 }
 
+.td-content .td-pdf-card-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-td-sm);
+  background: var(--color-td-hover);
+  color: var(--color-td-ink-3);
+  font-size: var(--font-size-td-xs);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.td-content .td-pdf-card-page.is-selection {
+  background: var(--color-td-accent-bg);
+  color: var(--color-td-accent);
+}
+
 .td-content .td-pdf-card-btn {
   display: inline-flex;
   align-items: center;

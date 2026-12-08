@@ -65,28 +65,31 @@ pub fn normalize_joined_path(base: &Path, relative: &str) -> PathBuf {
 /// - Paths starting with `/` are resolved relative to `vault_root`
 /// - Paths starting with `./` or `../` are resolved relative to `source_file_dir`
 pub fn resolve_fref_path(path: &str, source_file_dir: &Path, vault_root: &Path) -> Option<PathBuf> {
-  if path.starts_with("./") || path.starts_with("../") {
-    Some(normalize_joined_path(source_file_dir, path))
-  } else if path.starts_with("/") {
+  let cleaned_path = path.split(['?', '#']).next().unwrap_or(path);
+
+  if cleaned_path.starts_with("./") || cleaned_path.starts_with("../") {
+    Some(normalize_joined_path(source_file_dir, cleaned_path))
+  } else if cleaned_path.starts_with("/") {
     // Handles absolute paths starting with `/` (strip leading slash before joining)
-    Some(vault_root.join(path.trim_start_matches('/')))
+    Some(vault_root.join(cleaned_path.trim_start_matches('/')))
   } else {
     None
   }
 }
 
 /// Resolve a markdown link/media URL to a vault file path
-/// Handles relative paths, absolute paths from vault root, and base_path stripping
 pub fn resolve_md_link_path(
   url: &str,
   source_file_dir: &Path,
   vault_root: &Path,
   base_path: &str,
 ) -> PathBuf {
-  if url.starts_with("./") || url.starts_with("../") {
-    normalize_joined_path(source_file_dir, url)
-  } else if url.starts_with('/') {
-    let stripped = url.trim_start_matches('/');
+  let cleaned_url = url.split(['?', '#']).next().unwrap_or(url);
+
+  if cleaned_url.starts_with("./") || cleaned_url.starts_with("../") {
+    normalize_joined_path(source_file_dir, cleaned_url)
+  } else if cleaned_url.starts_with('/') {
+    let stripped = cleaned_url.trim_start_matches('/');
     let normalized_base = base_path.trim_start_matches('/').trim_end_matches('/');
     let vault_relative = if !normalized_base.is_empty() && stripped.starts_with(normalized_base) {
       stripped[normalized_base.len()..].trim_start_matches('/')
@@ -95,7 +98,7 @@ pub fn resolve_md_link_path(
     };
     vault_root.join(vault_relative)
   } else {
-    source_file_dir.join(url)
+    source_file_dir.join(cleaned_url)
   }
 }
 

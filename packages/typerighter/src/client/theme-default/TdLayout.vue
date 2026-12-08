@@ -89,63 +89,27 @@ import {
   formatEditTime, getIndexUrl, stripTrailingSlash,
 } from '@/shared';
 import './styles/main.css';
-import './styles/markdown/content.css';
-import './styles/markdown/code.css';
-import './styles/markdown/containers.css';
 
+/* Page & site context */
 const {
   title, page,
 } = useTdContent();
-const pageIcon = computed(() => {
+
+const pageIconComponent = computed(() => {
   const icon = page.value.icon;
 
   return icon ? getPageIcon(icon.name) : undefined;
 });
+
 const siteConfig = useSiteConfig();
 const {
   withBase,
 } = siteConfig;
+
 const router = useRouter();
+const route = useRoute();
 const siteData = useSiteData();
 const siteDataReady = computed(() => siteData.value.ready);
-
-const {
-  isOpen, isDrawerMounted, open: openMenu, close: closeMenu,
-} = useMenu();
-
-const searchQuery = ref('');
-const sidebarSearchActive = ref(false);
-const menuSearchActive = ref(false);
-const route = useRoute();
-const shortcutsOpen = ref(false);
-
-watch(
-  () => route.path,
-  () => closeMenu(),
-);
-
-useCopyCode();
-useCopyHeadingAnchor();
-useLazyEmbeds();
-
-const sidebarSearch =
-  useTemplateRef<InstanceType<typeof TdSiteSearch>>('sidebarSearch');
-const menuSearch =
-  useTemplateRef<InstanceType<typeof TdSiteSearch>>('menuSearch');
-const palette =
-  useTemplateRef<InstanceType<typeof TdCommandPalette>>('palette');
-
-const {
-  previous, next,
-} = usePreviousNext();
-const {
-  goBack,
-  goNext,
-} = providePageHistory();
-
-function closeShortcuts () {
-  shortcutsOpen.value = false;
-}
 
 function editPageUrl (filepath: string): string {
   const repo = siteConfig.repo!;
@@ -159,118 +123,32 @@ function editPageUrl (filepath: string): string {
   return `${base}/edit/main/${segments.join('/')}`;
 }
 
-function expandAndFocusSearch () {
-  isSidebarCollapsed.value = false;
-  nextTick(() => sidebarSearch.value?.focus());
-}
+watchEffect(() => {
+  if (typeof document === 'undefined') return;
+  const pageTitle = title.value;
+  const siteName = siteConfig.title;
 
-function focusSearch () {
-  if (sidebarSearch.value?.isVisible) {
-    sidebarSearch.value.focus();
-  } else if (isSidebarCollapsed.value) {
-    expandAndFocusSearch();
-  } else {
-    openMenu();
-    menuSearch.value?.focus();
+  document.title =
+    pageTitle && pageTitle !== siteName
+      ? `${pageTitle} - ${siteName}`
+      : siteName;
+
+  const description =
+    page.value.frontmatter?.description !== undefined
+      ? String(page.value.frontmatter.description)
+      : (siteConfig.description ?? '');
+  const metaDescription = document.querySelector('meta[name="description"]');
+
+  if (metaDescription) {
+    metaDescription.setAttribute('content', description);
   }
-}
+});
 
-function openPalette () {
-  palette.value?.open();
-}
-
-function openShortcuts () {
-  shortcutsOpen.value = true;
-}
-
-// ⌘K / Ctrl+K - focus site search
-useGlobalHotkey([
-  TdKeyName.Control,
-  TdKeyName.k,
-], focusSearch);
-useGlobalHotkey([
-  TdKeyName.Meta,
-  TdKeyName.k,
-], focusSearch);
-
-// Ctrl+/ / ⌘/ - open command palette
-useGlobalHotkey([
-  TdKeyName.Control,
-  TdKeyName.FSlash,
-], openPalette);
-useGlobalHotkey([
-  TdKeyName.Meta,
-  TdKeyName.FSlash,
-], openPalette);
-
-// Ctrl+[ / ⌘[ - go back in page history (across sessions)
-useGlobalHotkey(
-  [
-    TdKeyName.Control,
-    TdKeyName.BracketLeft,
-  ],
-  goBack,
-  {
-    ignoreWhenTyping: true,
-  },
-);
-useGlobalHotkey(
-  [
-    TdKeyName.Meta,
-    TdKeyName.BracketLeft,
-  ],
-  goBack,
-  {
-    ignoreWhenTyping: true,
-  },
-);
-// Ctrl+] / ⌘] - go next in page history (across sessions)
-useGlobalHotkey(
-  [
-    TdKeyName.Control,
-    TdKeyName.BracketRight,
-  ],
-  goNext,
-  {
-    ignoreWhenTyping: true,
-  },
-);
-useGlobalHotkey(
-  [
-    TdKeyName.Meta,
-    TdKeyName.BracketRight,
-  ],
-  goNext,
-  {
-    ignoreWhenTyping: true,
-  },
-);
-
-// Ctrl+Left / Ctrl+Right - previous / next page (ignored when typing)
-useGlobalHotkey(
-  [
-    TdKeyName.Control,
-    TdKeyName.ArrowLeft,
-  ],
-  () => {
-    if (previous.value) router.go(previous.value.url);
-  },
-  {
-    ignoreWhenTyping: true,
-  },
-);
-useGlobalHotkey(
-  [
-    TdKeyName.Control,
-    TdKeyName.ArrowRight,
-  ],
-  () => {
-    if (next.value) router.go(next.value.url);
-  },
-  {
-    ignoreWhenTyping: true,
-  },
-);
+/* Markdown content enhancements */
+useCopyCode();
+useCopyHeadingAnchor();
+useLazyEmbeds();
+useResizableTable();
 
 // Ctrl+A / ⌘A - select only the page content, not sidebar/header
 function selectContent () {
@@ -302,62 +180,78 @@ useGlobalHotkey([
   ignoreWhenTyping: true,
 });
 
-// Side panel (shared between knowledge graph, PDF viewer, etc.)
-const sidePanel = provideSidePanel();
+/* Navigation & history */
+const {
+  previous, next,
+} = usePreviousNext();
+const {
+  goBack, goNext,
+} = providePageHistory();
 
-function openGraph () {
-  sidePanel.open(TdKnowledgeGraph, {
-    title: 'Knowledge graph',
-    props: {
-      hideExpand: true,
-    },
-  });
-}
-
-function toggleGraph () {
-  if (sidePanel.isOpen.value) {
-    sidePanel.close();
-  } else {
-    openGraph();
-  }
-}
-
-provide('openGraphOverlay', openGraph);
-
+// Ctrl+[ / ⌘[ - go back in page history (across sessions)
 useGlobalHotkey([
   TdKeyName.Control,
-  TdKeyName.g,
-], toggleGraph, {
+  TdKeyName.BracketLeft,
+], goBack, {
   ignoreWhenTyping: true,
 });
 useGlobalHotkey([
   TdKeyName.Meta,
-  TdKeyName.g,
-], toggleGraph, {
+  TdKeyName.BracketLeft,
+], goBack, {
   ignoreWhenTyping: true,
 });
 
-watchEffect(() => {
-  if (typeof document === 'undefined') return;
-  const pageTitle = title.value;
-  const siteName = siteConfig.title;
-
-  document.title =
-    pageTitle && pageTitle !== siteName
-      ? `${pageTitle} - ${siteName}`
-      : siteName;
-
-  const description =
-    page.value.frontmatter?.description !== undefined
-      ? String(page.value.frontmatter.description)
-      : (siteConfig.description ?? '');
-  const metaDescription = document.querySelector('meta[name="description"]');
-
-  if (metaDescription) {
-    metaDescription.setAttribute('content', description);
-  }
+// Ctrl+] / ⌘] - go next in page history (across sessions)
+useGlobalHotkey([
+  TdKeyName.Control,
+  TdKeyName.BracketRight,
+], goNext, {
+  ignoreWhenTyping: true,
 });
-useResizableTable();
+useGlobalHotkey([
+  TdKeyName.Meta,
+  TdKeyName.BracketRight,
+], goNext, {
+  ignoreWhenTyping: true,
+});
+
+// Ctrl+Left / Ctrl+Right - previous / next page (ignored when typing)
+useGlobalHotkey(
+  [
+    TdKeyName.Control,
+    TdKeyName.ArrowLeft,
+  ],
+  () => {
+    if (previous.value) router.go(previous.value.url);
+  },
+  {
+    ignoreWhenTyping: true,
+  },
+);
+
+useGlobalHotkey(
+  [
+    TdKeyName.Control,
+    TdKeyName.ArrowRight,
+  ],
+  () => {
+    if (next.value) router.go(next.value.url);
+  },
+  {
+    ignoreWhenTyping: true,
+  },
+);
+
+/* Sidebar & mobile menu */
+const {
+  isOpen, isDrawerMounted, open: openMenu, close: closeMenu,
+} = useMenu();
+
+watch(
+  () => route.path,
+  () => closeMenu(),
+);
 
 const {
   sidebarWidth,
@@ -410,11 +304,11 @@ function onResizeStart (event: PointerEvent) {
   isSidebarResizing.value = true;
   target.setPointerCapture(event.pointerId);
 
-  function onMove (event: PointerEvent) {
+  function onMove (moveEvent: PointerEvent) {
     const maxWidth = Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth * 0.85);
     const width = Math.min(
       maxWidth,
-      Math.max(SIDEBAR_MIN_WIDTH, startWidth + event.clientX - startX),
+      Math.max(SIDEBAR_MIN_WIDTH, startWidth + moveEvent.clientX - startX),
     );
 
     sidebarWidth.value = width;
@@ -435,6 +329,102 @@ function onResizeStart (event: PointerEvent) {
 function shrinkSidebar () {
   sidebarWidth.value = Math.max(SIDEBAR_MIN_WIDTH, sidebarWidth.value - 20);
 }
+
+/* Search, command palette & shortcuts dialog */
+const searchQuery = ref('');
+const sidebarSearchActive = ref(false);
+const menuSearchActive = ref(false);
+const shortcutsDialogOpen = ref(false);
+
+const sidebarSearch =
+  useTemplateRef<InstanceType<typeof TdSiteSearch>>('sidebarSearch');
+const menuSearch =
+  useTemplateRef<InstanceType<typeof TdSiteSearch>>('menuSearch');
+const palette =
+  useTemplateRef<InstanceType<typeof TdCommandPalette>>('palette');
+
+function closeShortcuts () {
+  shortcutsDialogOpen.value = false;
+}
+
+function expandAndFocusSearch () {
+  isSidebarCollapsed.value = false;
+  nextTick(() => sidebarSearch.value?.focus());
+}
+
+function focusSearch () {
+  if (sidebarSearch.value?.isVisible) {
+    sidebarSearch.value.focus();
+  } else if (isSidebarCollapsed.value) {
+    expandAndFocusSearch();
+  } else {
+    openMenu();
+    menuSearch.value?.focus();
+  }
+}
+
+function openPalette () {
+  palette.value?.open();
+}
+
+function openShortcutsDialog () {
+  shortcutsDialogOpen.value = true;
+}
+
+// ⌘K / Ctrl+K - focus site search
+useGlobalHotkey([
+  TdKeyName.Control,
+  TdKeyName.k,
+], focusSearch);
+useGlobalHotkey([
+  TdKeyName.Meta,
+  TdKeyName.k,
+], focusSearch);
+
+// Ctrl+/ / ⌘/ - open command palette
+useGlobalHotkey([
+  TdKeyName.Control,
+  TdKeyName.FSlash,
+], openPalette);
+useGlobalHotkey([
+  TdKeyName.Meta,
+  TdKeyName.FSlash,
+], openPalette);
+
+/* Side panel & knowledge graph */
+const sidePanel = provideSidePanel();
+
+function openGraph () {
+  sidePanel.open(TdKnowledgeGraph, {
+    title: 'Knowledge graph',
+    props: {
+      hideExpand: true,
+    },
+  });
+}
+
+function toggleGraph () {
+  if (sidePanel.isOpen.value) {
+    sidePanel.close();
+  } else {
+    openGraph();
+  }
+}
+
+provide('openGraphOverlay', openGraph);
+
+useGlobalHotkey([
+  TdKeyName.Control,
+  TdKeyName.g,
+], toggleGraph, {
+  ignoreWhenTyping: true,
+});
+useGlobalHotkey([
+  TdKeyName.Meta,
+  TdKeyName.g,
+], toggleGraph, {
+  ignoreWhenTyping: true,
+});
 </script>
 
 <template>
@@ -674,11 +664,11 @@ function shrinkSidebar () {
                   {{ page.schemaLabel ?? page.schema }}
                 </div>
                 <div
-                  v-if="pageIcon"
+                  v-if="pageIconComponent"
                   class="td-page-icon"
                 >
                   <component
-                    :is="pageIcon"
+                    :is="pageIconComponent"
                     :size="32"
                   />
                 </div>
@@ -696,7 +686,8 @@ function shrinkSidebar () {
                   }}</span>
                   <span
                     v-if="
-                      page.fileMetadata.ctimeSecs !== page.fileMetadata.mtimeSecs
+                      page.fileMetadata.ctimeSecs
+                        !== page.fileMetadata.mtimeSecs
                     "
                   >
                     ·
@@ -747,11 +738,11 @@ function shrinkSidebar () {
     <TdCommandPalette
       ref="palette"
       @toggle-sidebar="toggleSidebar"
-      @show-shortcuts="openShortcuts"
+      @show-shortcuts="openShortcutsDialog"
       @toggle-graph="toggleGraph"
     />
     <TdShortcutsDialog
-      :open="shortcutsOpen"
+      :open="shortcutsDialogOpen"
       @close="closeShortcuts"
     />
   </div>

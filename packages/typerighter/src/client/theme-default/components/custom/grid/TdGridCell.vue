@@ -4,7 +4,7 @@ import {
 } from 'vue';
 import {
   tdGridContextKey,
-} from '../../utils/injectionKeys';
+} from './injectionKeys';
 
 const {
   // eslint-disable-next-line unicorn/name-replacements

@@ -352,11 +352,18 @@ Here is a YouTube embed:
 
 ### PDF files
 
-Files with a `.pdf` extension render as a file card with download and open-in-new-tab buttons:
+Files with a `.pdf` extension render as an interactive file card with download and open-in-new-tab buttons. Clicking the card opens the document in the built-in **side-panel PDF viewer** (which supports zoom controls, side/overlay panel toggle, and text selection):
 
 ```markdown
 ![](spec.pdf)
+![](spec.pdf#page=2)
+![](spec.pdf#page=2&selection=2,20,2,54)
 ```
+
+You can deep-link to a specific location using Obsidian-compatible fragment (or query) parameters:
+
+- **`#page=N`**: Displays a `p. N` badge on the card and scrolls directly to page `N` when opened.
+- **`#page=N&selection=beginIndex,beginOffset,endIndex,endOffset`**: Scrolls directly to the passage and highlights it on page `N`. To copy a page or selection link without writing coordinates by hand, select text in the side-panel PDF viewer and right-click to choose **Copy link to selection** or **Copy link to page N**.
 
 ### Generic iframes
 

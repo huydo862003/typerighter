@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import {
-  Download, ExternalLink, FileText,
+  Download, ExternalLink, FileText, TextSelect,
 } from '@lucide/vue';
 import {
-  defineAsyncComponent,
+  computed, defineAsyncComponent,
 } from 'vue';
+import {
+  parsePdfLink,
+} from './utils/pdfLink';
 import {
   useSidePanel,
 } from '@/client/theme-default/composables/useSidePanel';
 
 const {
-  src = '',
-  label = '',
+  src = '', label = '',
 } = defineProps<{
   /** PDF source URL */
   src?: string;
@@ -19,15 +21,14 @@ const {
   label?: string;
 }>();
 
-const TdPdfViewer = defineAsyncComponent(
-  () => import('./TdPdfViewer.vue'),
-);
+const TdPdfViewer = defineAsyncComponent(() => import('./TdPdfViewer.vue'));
 
 const panel = useSidePanel();
+const parsedLink = computed(() => parsePdfLink(src));
 
 function openInPanel () {
   panel.open(TdPdfViewer, {
-    title: label || src.split('/').pop() || 'PDF',
+    title: label || parsedLink.value.baseUrl.split('/').pop() || 'PDF',
     titleIcon: FileText,
     actions: [
       {
@@ -36,7 +37,7 @@ function openInPanel () {
         onClick: () => {
           const anchor = document.createElement('a');
 
-          anchor.href = src;
+          anchor.href = parsedLink.value.baseUrl;
           anchor.download = '';
           anchor.click();
         },
@@ -67,9 +68,24 @@ function openInPanel () {
     <span class="td-pdf-card-icon">
       <FileText :size="20" />
     </span>
-    <span class="td-pdf-card-label">{{ label }}</span>
+    <span class="td-pdf-card-label">
+      {{ label }}
+      <span
+        v-if="parsedLink.page"
+        class="td-pdf-card-page"
+        :class="{
+          'is-selection': Boolean(parsedLink.selection),
+        }"
+      >
+        <TextSelect
+          v-if="parsedLink.selection"
+          :size="12"
+        />
+        p. {{ parsedLink.page }}
+      </span>
+    </span>
     <a
-      :href="src"
+      :href="parsedLink.baseUrl"
       download
       class="td-pdf-card-btn"
       aria-label="Download"

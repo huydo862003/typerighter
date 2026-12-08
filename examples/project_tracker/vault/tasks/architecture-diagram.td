@@ -105,14 +105,24 @@ export const ERROR_CODES = {
 
 ### PDF
 
+Full document:
+
 ![Architecture spec](_assets/architecture-spec.pdf)
+
+Jump to page 2:
+
+![Architecture spec — Page 2](_assets/architecture-spec.pdf#page=2)
+
+Jump to highlighted selection on page 2:
+
+![Redis session TTL](_assets/architecture-spec.pdf#page=2&selection=2,20,2,54)
 
 Attachments:
 
 - First attachment
 
   ![Architecture spec](_assets/architecture-spec.pdf)
-- ![Architecture spec](_assets/architecture-spec.pdf)
+- ![Architecture spec](_assets/architecture-spec.pdf#page=2)
 
 ## Logo
 
