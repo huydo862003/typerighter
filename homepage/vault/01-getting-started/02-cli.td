@@ -39,7 +39,7 @@ For VS Code, downloads and installs the `.vsix` extension.
 
 For Zed, opens the extension marketplace.
 
-See [Editor setup](./01-editor-setup.td) for manual instructions.
+See [Editor setup](./01-editor-setup) for manual instructions.
 
 ## `typerighter dev`
 

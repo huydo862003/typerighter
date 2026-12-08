@@ -32,7 +32,7 @@ my-project/
       bob.td
     tasks/
       setup-ci.td
-    index.td             # landing page
+    index.td             # site home page (shows as "Overview")
 ```
 
 Three kinds of things live in a vault:
@@ -75,7 +75,17 @@ Common internal directories:
 
 ## Index files and ordering
 
-A file named `index.td` in any directory serves as the landing page for that directory. `vault/people/index.td` renders at `/people/`.
+A file named `index.td` in any directory serves as the landing page for that directory. It appears as "Overview" at the top of the folder in the sidebar.
+
+- `vault/index.td` renders at `/` (the site home page)
+- `vault/people/index.td` renders at `/people/`
+- If a folder has no `index.td`, one is generated automatically with a directory listing of its children
+
+An index file is a regular `.td` file with frontmatter and a body like any other document. Common uses:
+
+- Introduce a section with a summary or overview
+- Embed `[[[directory-index]]]` for an auto-generated child listing
+- Add a `[[[deck-set]]]` to gather flashcards from the folder
 
 Files and directories sort alphabetically in the sidebar. Prefix a name with a number to control the order:
 
@@ -85,7 +95,7 @@ Files and directories sort alphabetically in the sidebar. Prefix a name with a n
 03-schemas.td
 ```
 
-The number prefix is stripped from the display name.
+The number prefix is stripped from the display name, so `01-getting-started.td` shows as "Getting started" in the sidebar.
 
 ## Anatomy of a `.td` file
 

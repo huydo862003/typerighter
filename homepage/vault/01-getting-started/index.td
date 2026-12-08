@@ -4,6 +4,8 @@ _icon: icon.rocket
 description: "Scaffold a project, write your first typed document, and deploy a static site in minutes."
 ---
 
+Get from zero to a running site in under five minutes.
+
 ## 1. Scaffold a project
 
 No global install needed. Run this in an empty directory:
@@ -14,7 +16,7 @@ npx typerighter init
 npm install
 ```
 
-The CLI prompts for a project name, site title, description, and origin URL. It then offers to install dependencies and set up your editor - say yes to both.
+The CLI prompts for a project name, site title, and description. It generates a starter vault with sample schemas and pages.
 
 You get a ready-to-run project:
 
@@ -26,15 +28,21 @@ my-site/
       Article.td
       Note.td
     notes/          # a sample section
-      index.td
+      index.td      # shows as "Overview" in the sidebar
       getting-started.td
       core-concepts.td
-    index.td        # home page
+    index.td        # site home page
     components.td   # component demos
   package.json
 ```
 
+- Every folder can have an `index.td` that serves as its landing page
+- It appears as "Overview" at the top of the folder in the sidebar
+- If a folder has no `index.td`, one is generated automatically with a directory listing of its children
+
 ## 2. Start the dev server
+
+Launch the development server:
 
 ```sh
 npm run dev
@@ -43,6 +51,8 @@ npm run dev
 Open `http://localhost:8686`. Your site is live with sidebar navigation, search, and syntax highlighting.
 
 ![Scaffold home page with sidebar, file structure, and commands table](assets/initial-page.png)
+
+Edits to any `.td` file are reflected in the browser instantly without a full page reload.
 
 ## 3. Write your first document
 
@@ -61,35 +71,17 @@ tags:
   - "intro"
 author: "You"
 ---
-
-This file uses `_type: Note`, defined in `_types/Note.td`.
-Try changing `author` to a number - the editor will flag it.
 ```
+
+The `_type: Note` line connects this file to the schema in `_types/Note.td`. Try changing `author` to a number and the editor will flag it as a type error.
 
 Save and see the result at `http://localhost:8686/notes/getting-started`:
 
 ![Getting started page showing typed frontmatter and body](assets/hello-page.png)
 
-Edits appear instantly in the browser without a full reload.
+## Next steps
 
-## 4. Set up your editor
+For autocompletion, inline type errors, and go-to-definition, [set up your editor](01-editor-setup). Extensions are available for VS Code, Neovim, and Zed.
 
-If you skipped editor setup during `init`:
-
-```sh
-npx typerighter setup-editor
-```
-
-This detects installed editors and configures the LSP, tree-sitter, and `.td` file type. Neovim, VS Code, and Zed are supported. See [Editor setup](01-editor-setup) for manual instructions.
-
-With the LSP running, you get:
-- Autocompletion for field names, types, and file paths
-- Inline type errors as you type
-- Go-to-definition, find references, and rename across the vault
-
-## What comes next
-
-- [Flashcards](03-flashcards) - built-in flashcards and spaced repetition decks
-- [Typedown syntax](../02-typedown-syntax/index) - schemas, frontmatter, markdown, and expressions
-- [Custom components](../02-typedown-syntax/05-custom-components) - flashcards, decks, grids, and the knowledge graph
+- [Typedown syntax](../02-typedown-syntax/index) - schemas, frontmatter, and markdown
 - [CLI reference](02-cli) - all commands and options

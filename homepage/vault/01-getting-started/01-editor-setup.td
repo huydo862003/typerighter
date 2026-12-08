@@ -30,7 +30,7 @@ The Neovim plugin registers the LSP, tree-sitter grammars, and file type detecti
 ```lua
 {
   "huydo862003/typerighter",
-  -- pin to a release tag, e.g. "v0.73.0"
+  -- pin to the latest release tag
   tag = "v0.73.0",
   lazy = false,
   submodules = false,
