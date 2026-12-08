@@ -1,6 +1,15 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.74.1] - 2026-12-08
+
+### Fixed
+
+- crates/typedown-lang
+  - Footnote refs and definitions with multi-token labels (e.g. `[^l2]`, `[^my-note]`) now parse correctly
+  - Formatter no longer drops footnote definitions
+  - Consecutive footnote definitions no longer require blank lines between them
+
 ## [0.74.0] - 2026-12-08
 
 - packages/typerighter, crates/typedown-lang
