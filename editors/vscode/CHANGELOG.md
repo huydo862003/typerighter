@@ -1,6 +1,11 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.73.3] - 2026-12-08
+
+- packages/typerighter
+  - Text selection should cover full text in pdf viewer
+
 ## [0.73.2] - 2026-12-08
 
 ### Added
