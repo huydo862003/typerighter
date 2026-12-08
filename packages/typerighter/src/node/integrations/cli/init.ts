@@ -526,22 +526,11 @@ async function scaffold (
   root: string,
   options: InitializeOptions,
 ): Promise<void> {
-  const vaultDirectory = path.join(root, 'vault');
-  const typeDirectory = path.join(root, 'vault', '_types');
-  const notesDirectory = path.join(root, 'vault', 'notes');
   const publicDirectory = path.join(root, 'public');
   const localDirectory = path.join(root, '.typedown', '.local');
+  const isExisting = CONFIG_FILE_NAMES.some((name) => existsSync(path.join(root, name)));
 
   await Promise.all([
-    fs.mkdir(vaultDirectory, {
-      recursive: true,
-    }),
-    fs.mkdir(typeDirectory, {
-      recursive: true,
-    }),
-    fs.mkdir(notesDirectory, {
-      recursive: true,
-    }),
     fs.mkdir(publicDirectory, {
       recursive: true,
     }),
@@ -554,6 +543,7 @@ async function scaffold (
     silent: true,
   });
 
+  // Always write project-level and public files
   await Promise.all([
     writeIfMissing(root, '.gitignore', 'node_modules/\ndist/\n', {
       silent: true,
@@ -568,6 +558,25 @@ async function scaffold (
     }),
     writeIfMissing(publicDirectory, 'robots.txt', generateRobotsText(), {
       silent: true,
+    }),
+  ]);
+
+  // Skip sample content when re-initializing an existing project
+  if (isExisting) return;
+
+  const vaultDirectory = path.join(root, 'vault');
+  const typeDirectory = path.join(root, 'vault', '_types');
+  const notesDirectory = path.join(root, 'vault', 'notes');
+
+  await Promise.all([
+    fs.mkdir(vaultDirectory, {
+      recursive: true,
+    }),
+    fs.mkdir(typeDirectory, {
+      recursive: true,
+    }),
+    fs.mkdir(notesDirectory, {
+      recursive: true,
     }),
   ]);
 

@@ -85,18 +85,18 @@ export function detectNvimBinary (): string | undefined {
 
 // Generates the Lua snippet the user should add to their config for the detected plugin manager
 export function generateNeovimSnippet (pluginManager: PluginManager): string {
-  if (pluginManager === 'mini.deps') {
-    return `MiniDeps.add("huydo862003/typerighter")
+  switch (pluginManager) {
+    case 'mini.deps':
+      return `MiniDeps.add("huydo862003/typerighter")
 local base = vim.fn.stdpath("data") .. "/site/pack/deps/opt/typerighter/editors/nvim"
 vim.opt.runtimepath:prepend(base)
 vim.filetype.add({ extension = { td = "typedown" } })
 for _, f in ipairs(vim.fn.glob(base .. "/plugin/*.lua", false, true)) do
   vim.cmd.source(f)
 end`;
-  }
 
-  if (pluginManager === 'packer.nvim') {
-    return `use {
+    case 'packer.nvim':
+      return `use {
   "huydo862003/typerighter",
   tag = "v${__VERSION__}",
   config = function()
@@ -108,10 +108,9 @@ end`;
     end
   end,
 }`;
-  }
 
-  if (pluginManager === 'vim-plug') {
-    return `" In your init.vim, inside plug#begin/plug#end:
+    case 'vim-plug':
+      return `" In your init.vim, inside plug#begin/plug#end:
 Plug 'huydo862003/typerighter', { 'tag': 'v${__VERSION__}' }
 
 " After plug#end, add:
@@ -123,10 +122,10 @@ for _, f in ipairs(vim.fn.glob(base .. "/plugin/*.lua", false, true)) do
   vim.cmd.source(f)
 end
 EOF`;
-  }
 
-  // Default: lazy.nvim
-  return `{
+    // lazy.nvim and unknown both use the lazy.nvim format
+    default:
+      return `{
   "huydo862003/typerighter",
   tag = "v${__VERSION__}",
   lazy = false,
@@ -140,6 +139,7 @@ EOF`;
     end
   end,
 }`;
+  }
 }
 
 // Resolves the Neovim config directory, checking XDG, standard, and Windows paths
@@ -175,12 +175,51 @@ export async function setupNeovim (): Promise<void> {
     `Plugin manager: ${pluginManager === 'unknown' ? 'not detected' : pluginManager}`,
   );
 
-  if (await autoInstallNeovim(configDirectory, pluginManager)) {
+  if (await isAlreadyConfigured(configDirectory)) {
+    log.info('typerighter already in Neovim config');
+    triggerHeadlessInstall(pluginManager);
     outro('Neovim plugin installed.');
 
     return;
   }
 
+  switch (pluginManager) {
+    case 'lazy.nvim':
+      // lazy.nvim users keep specs in lua/plugins/*.lua, never append to init.lua
+      if (await writeLazyPluginFile(configDirectory)) {
+        triggerHeadlessInstall(pluginManager);
+        outro('Neovim plugin installed.');
+
+        return;
+      }
+      break;
+
+    case 'mini.deps':
+      // mini.deps configs are inline in init.lua
+      if (await appendToInitializeLua(configDirectory, pluginManager)) {
+        log.info('Restart Neovim to load the plugin.');
+        outro('Neovim plugin configured.');
+
+        return;
+      }
+      break;
+
+    case 'packer.nvim':
+      if (await appendToInitializeLua(configDirectory, pluginManager)) {
+        triggerHeadlessInstall(pluginManager);
+        outro('Neovim plugin installed.');
+
+        return;
+      }
+      break;
+
+    case 'vim-plug':
+    case 'unknown':
+      // vim-plug uses init.vim (can't safely append Lua), unknown is too risky
+      break;
+  }
+
+  // Fallback: print the snippet for the user to paste manually
   const snippet = generateNeovimSnippet(pluginManager);
 
   log.step('Add this to your Neovim config:\n');
@@ -190,63 +229,82 @@ export async function setupNeovim (): Promise<void> {
   outro('Neovim setup instructions printed above.');
 }
 
-// Appends the config snippet to init.lua and triggers a headless install
-// For vim-plug (init.vim), only attempts headless install if already configured
-// Returns true if auto-install succeeded, false if the user should be shown the snippet
-async function autoInstallNeovim (
+// Append the config snippet to init.lua (safe for mini.deps and packer)
+async function appendToInitializeLua (
   configDirectory: string,
   pluginManager: PluginManager,
 ): Promise<boolean> {
-  if (pluginManager === 'vim-plug') {
-    return triggerNeovimHeadlessInstall(pluginManager);
-  }
-
   const initializeLuaPath = path.join(configDirectory, 'init.lua');
 
   try {
-    let existing = '';
+    const snippet = generateNeovimSnippet(pluginManager);
 
-    try {
-      existing = await fs.readFile(initializeLuaPath, 'utf-8');
-    } catch {
-      // File doesn't exist yet - will be created by appendFile
-    }
+    await fs.appendFile(initializeLuaPath, `
 
-    if (existing.includes('huydo862003/typerighter')) {
-      log.info('typerighter already in Neovim config');
-    } else {
-      const snippet = generateNeovimSnippet(pluginManager);
 
-      await fs.appendFile(initializeLuaPath, `\n\n-- typerighter\n${snippet}\n`);
-      log.success('Added typerighter to init.lua');
-    }
+-- typerighter
+${snippet}
+`);
+    log.success('Added typerighter to init.lua');
+
+    return true;
   } catch {
     return false;
   }
-
-  return triggerNeovimHeadlessInstall(pluginManager);
 }
 
-// Returns the headless nvim command to install the plugin, or undefined if not supported
-function neovimHeadlessInstallCommand (pluginManager: PluginManager): string | undefined {
+// Check if typerighter is already configured anywhere in the Neovim config
+async function isAlreadyConfigured (configDirectory: string): Promise<boolean> {
+  // Check init.lua and init.vim
+  for (const file of [
+    'init.lua',
+    'init.vim',
+  ]) {
+    try {
+      const content = await fs.readFile(path.join(configDirectory, file), 'utf-8');
+
+      if (content.includes('huydo862003/typerighter')) return true;
+    } catch {
+      // File doesn't exist
+    }
+  }
+
+  // Check lua/plugins/ directory (lazy.nvim convention)
+  try {
+    const pluginsDirectory = path.join(configDirectory, 'lua', 'plugins');
+    const files = await fs.readdir(pluginsDirectory);
+
+    for (const file of files) {
+      if (!file.endsWith('.lua')) continue;
+
+      const content = await fs.readFile(path.join(pluginsDirectory, file), 'utf-8');
+
+      if (content.includes('huydo862003/typerighter')) return true;
+    }
+  } catch {
+    // No lua/plugins/ directory
+  }
+
+  return false;
+}
+
+// Run headless nvim to sync plugins
+function triggerHeadlessInstall (pluginManager: PluginManager): void {
+  let command: string | undefined;
+
   switch (pluginManager) {
     case 'lazy.nvim':
-    case 'unknown':
-      return 'nvim --headless "+Lazy! sync" +qa';
+      command = 'nvim --headless "+Lazy! sync" +qa';
+      break;
     case 'packer.nvim':
-      return 'nvim --headless -c "autocmd User PackerComplete quitall" -c "PackerSync"';
+      command = 'nvim --headless -c "autocmd User PackerComplete quitall" -c "PackerSync"';
+      break;
     case 'vim-plug':
-      return 'nvim --headless +PlugInstall +qa';
+      command = 'nvim --headless +PlugInstall +qa';
+      break;
     default:
-      return undefined;
+      return;
   }
-}
-
-// Runs the headless nvim install command for the detected plugin manager
-function triggerNeovimHeadlessInstall (pluginManager: PluginManager): boolean {
-  const command = neovimHeadlessInstallCommand(pluginManager);
-
-  if (!command) return false;
 
   log.info('Running Neovim headless install...');
 
@@ -255,7 +313,25 @@ function triggerNeovimHeadlessInstall (pluginManager: PluginManager): boolean {
       stdio: 'inherit',
     });
 
-    log.success('Neovim plugin installed');
+    log.success('Neovim plugin synced');
+  } catch {
+    log.warn('Headless install failed. Open Neovim and sync manually.');
+  }
+}
+
+// Write a standalone plugin spec file for lazy.nvim (lua/plugins/typerighter.lua)
+async function writeLazyPluginFile (configDirectory: string): Promise<boolean> {
+  const pluginsDirectory = path.join(configDirectory, 'lua', 'plugins');
+  const targetPath = path.join(pluginsDirectory, 'typerighter.lua');
+
+  // Only write if the lua/plugins/ directory exists (standard lazy.nvim layout)
+  if (!existsSync(pluginsDirectory)) return false;
+
+  try {
+    const snippet = generateNeovimSnippet('lazy.nvim');
+
+    await fs.writeFile(targetPath, `return ${snippet}\n`);
+    log.success('Created lua/plugins/typerighter.lua');
 
     return true;
   } catch {
