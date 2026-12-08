@@ -1,6 +1,14 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.73.1] - 2026-12-08
+
+### Fixed
+
+- packages/typerighter
+  - Scaffolding of lazy.nvim plugin
+  - Skip sample content when scaffolding with typedown.yaml
+
 ## [0.73.0] - 2026-12-07
 
 ### Added
