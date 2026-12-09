@@ -1,3 +1,10 @@
+## [0.74.2] - 2026-12-09
+
+### Fixed
+
+- crates/typedown-lang
+  - Critical fix where evaluate_typ is reverted to a plain function
+
 ## [0.74.1] - 2026-12-08
 
 ### Fixed

@@ -3,7 +3,8 @@ resolver = "3"
 members = ["crates/*", "editors/zed"]
 
 [workspace.package]
-version = "0.74.1"
+version = "0.74.2"
 
 [profile.release]
 lto = "thin"
+debug-assertions = false
