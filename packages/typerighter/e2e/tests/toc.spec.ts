@@ -84,15 +84,20 @@ e2e.describe('table of contents', () => {
       hasText: 'Contributing',
     }).scrollIntoViewIfNeeded();
 
-    // Wait for the intersection observer to update the active TOC heading
-    await page.waitForTimeout(500);
+    // Wait for the intersection observer to mark a heading active before hovering
+    const toc = page.getByTestId('toc');
+
+    await expect(toc.locator('a.is-active')).toBeAttached({
+      timeout: 5_000,
+    });
 
     // Hover on the rail to reveal the TOC panel
     const rail = page.locator('.td-rail');
 
+    await expect(rail).toBeVisible({
+      timeout: 5_000,
+    });
     await rail.hover();
-
-    const toc = page.getByTestId('toc');
 
     await expect(toc).toBeVisible({
       timeout: 5_000,
