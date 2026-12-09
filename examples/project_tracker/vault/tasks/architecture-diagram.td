@@ -111,7 +111,7 @@ Full document:
 
 Jump to page 2:
 
-![Architecture spec — Page 2](_assets/architecture-spec.pdf#page=2)
+![Architecture spec - Page 2](_assets/architecture-spec.pdf#page=2)
 
 Jump to highlighted selection on page 2:
 
