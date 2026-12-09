@@ -62,7 +62,7 @@ struct FsEvent {
 pub struct RpcServer {
   connection: Connection,
   host: Arc<std::sync::RwLock<AnalysisHost>>,
-  thread_pool: ThreadPool,
+  request_thread_pool: ThreadPool,
   cache_session: CacheSession,
   cache_dir: PathBuf,
   // Held to keep the watcher alive
@@ -75,6 +75,7 @@ impl RpcServer {
     let cache_dir = get_cache_dir(&root_dir);
     log::debug!("root: {}", root_dir.display());
 
+    /* Open incremental cache from previous session */
     let fresh =
       std::env::var("TYPEDOWN_NO_CACHE").is_ok_and(|value| value == "1" || value == "true");
     let (cache_session, serialized) = if fresh {
@@ -84,6 +85,7 @@ impl RpcServer {
       CacheSession::open(&cache_dir).unwrap_or_else(|_| (CacheSession::empty(), None))
     };
 
+    /* Restore query storage from cache, or start fresh */
     let storage = match serialized {
       Some(data) => {
         log::debug!("restoring query storage from cache");
@@ -102,27 +104,30 @@ impl RpcServer {
       None => QueryStorage::default(),
     };
 
+    /* Initialize analysis host (loads vault files into the db) */
     let db = TypedownDatabase { storage };
     log::debug!("initializing analysis host");
     let host = AnalysisHost::new(db, root_dir.clone())?;
 
-    // Resolve the vault root so the watcher only monitors vault files
+    /* Resolve vault root so the watcher only monitors vault files */
     let vault_root = {
       let snapshot = host.snapshot();
       let config = get_vault_config(&snapshot.db, snapshot.project);
       config.root_dir(&snapshot.db)
     };
 
+    /* Start file watcher and fs event thread */
     let host = Arc::new(std::sync::RwLock::new(host));
     let sender = connection.sender.clone();
 
     let (fs_tx, fs_rx) = crossbeam_channel::unbounded::<FsEvent>();
     let watcher = Self::setup_watcher(&root_dir, &vault_root, fs_tx)?;
 
+    /* Build rayon thread pool for parallel request handling */
     let num_threads = std::thread::available_parallelism()
-      .map(|n| n.get())
+      .map(|count| count.get())
       .unwrap_or(4);
-    let thread_pool = rayon::ThreadPoolBuilder::new()
+    let request_thread_pool = rayon::ThreadPoolBuilder::new()
       .num_threads(num_threads)
       .build()?;
 
@@ -134,7 +139,7 @@ impl RpcServer {
     Ok(Self {
       connection,
       host,
-      thread_pool,
+      request_thread_pool,
       cache_session,
       cache_dir,
       _watcher: watcher,
@@ -143,8 +148,8 @@ impl RpcServer {
   }
 
   pub fn shutdown(self) {
-    // Drop thread pool first: waits for all in-flight requests to complete
-    drop(self.thread_pool);
+    /* Drain in-flight requests before touching shared state */
+    drop(self.request_thread_pool);
     drop(self._watcher);
     let _ = self.fs_thread.join();
 
@@ -155,40 +160,46 @@ impl RpcServer {
       return;
     }
 
-    match Arc::try_unwrap(self.host) {
-      Err(_) => log::warn!("Skipping cache save: host still referenced"),
-      Ok(host) => {
-        let db = host
-          .into_inner()
-          .expect("RwLock should not be poisoned at shutdown")
-          .into_db();
-        let revision = db
-          .storage
-          .revision
-          .load(std::sync::atomic::Ordering::Acquire) as u64;
+    /* Unwrap the host, only possible after thread pool is drained */
+    let host = match Arc::try_unwrap(self.host) {
+      Err(_) => {
+        log::warn!("Skipping cache save: host still referenced");
+        return;
+      }
+      Ok(host) => host,
+    };
 
-        let dump_timeout = std::time::Duration::from_secs(120);
-        let (tx, rx) = std::sync::mpsc::channel();
-        let dump_thread = std::thread::spawn(move || {
-          let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.dump()));
-          let _ = tx.send(result);
-        });
+    /* Serialize the query storage on a background thread with a timeout */
+    let db = host
+      .into_inner()
+      .expect("RwLock should not be poisoned at shutdown")
+      .into_db();
+    let revision = db
+      .storage
+      .revision
+      .load(std::sync::atomic::Ordering::Acquire) as u64;
 
-        match rx.recv_timeout(dump_timeout) {
-          Ok(Ok(serialized)) => {
-            if let Err(error) = self.cache_session.finalize(&serialized, revision) {
-              log::error!("Failed to save incremental cache: {error}");
-            }
-          }
-          Ok(Err(_)) => {
-            eprintln!("[typedown-rpc] Cache dump panicked, clearing stale cache");
-            let _ = std::fs::remove_dir_all(&self.cache_dir);
-          }
-          Err(_) => {
-            log::warn!("Cache dump timed out after {dump_timeout:?}, skipping save");
-            drop(dump_thread);
-          }
+    let dump_timeout = std::time::Duration::from_secs(120);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let dump_thread = std::thread::spawn(move || {
+      let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.dump()));
+      let _ = tx.send(result);
+    });
+
+    /* Write the cache file, or clear stale data on failure */
+    match rx.recv_timeout(dump_timeout) {
+      Ok(Ok(serialized)) => {
+        if let Err(error) = self.cache_session.finalize(&serialized, revision) {
+          log::error!("Failed to save incremental cache: {error}");
         }
+      }
+      Ok(Err(_)) => {
+        log::error!("Cache dump panicked, clearing stale cache");
+        let _ = std::fs::remove_dir_all(&self.cache_dir);
+      }
+      Err(_) => {
+        log::warn!("Cache dump timed out after {dump_timeout:?}, skipping save");
+        drop(dump_thread);
       }
     }
   }
@@ -214,12 +225,14 @@ impl RpcServer {
     let request_id = req.id.clone();
     let method = req.method.clone();
 
-    self.thread_pool.spawn(move || {
+    self.request_thread_pool.spawn(move || {
+      /* Take a read snapshot of the host, then dispatch off the lock */
       let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let analysis = host.read().unwrap().snapshot();
         dispatch_request(&method, req.params, &analysis)
       }));
 
+      /* Map the outcome to an RPC response, logging unexpected panics */
       let response = match result {
         Ok(Ok(value)) => Response::new_ok(request_id, value),
         Ok(Err(error)) => Response::new_err(request_id, error.code, error.message),
@@ -748,54 +761,67 @@ fn build_files(analysis: &Analysis, file_paths: &[String]) -> RpcResult<Vec<TdBu
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  let mut results = Vec::with_capacity(file_paths.len());
-  for entry in file_paths {
-    let path = root_dir.join(entry);
-    let file = files
-      .get(&path)
-      .ok_or_else(|| RpcError::invalid_params(format!("File not found: {entry}")))?;
+  /* Resolve file handles sequentially before the parallel phase */
+  let resolved: RpcResult<Vec<(usize, _)>> = file_paths
+    .iter()
+    .enumerate()
+    .map(|(index, entry)| {
+      let path = root_dir.join(entry.as_str());
+      let file = files
+        .get(&path)
+        .ok_or_else(|| RpcError::invalid_params(format!("File not found: {entry}")))?;
+      Ok((index, *file))
+    })
+    .collect();
+  let resolved = resolved?;
 
-    let exported = export_page_resource_html(db, project, *file)
-      .ok_or_else(|| RpcError::invalid_params(format!("File is not a resource: {entry}")))?;
+  /* Export and render each file in parallel */
+  let results: RpcResult<Vec<TdBuiltResource>> = resolved
+    .into_par_iter()
+    .map(|(index, file)| {
+      let entry = &file_paths[index];
+      let exported = export_page_resource_html(db, project, file)
+        .ok_or_else(|| RpcError::invalid_params(format!("File is not a resource: {entry}")))?;
 
-    let schema_label = get_schema_label(db, project, exported.schema.as_deref());
+      let schema_label = get_schema_label(db, project, exported.schema.as_deref());
 
-    results.push(TdBuiltResource {
-      schema: exported.schema,
-      schema_label,
-      label: exported.label,
-      icon: exported.icon.map(|icon| TdIcon { name: icon.name }),
-      header: exported.header,
-      content: exported.content,
-      headings: exported
-        .headings
-        .into_iter()
-        .map(|heading| TdHeading {
-          level: heading.level,
-          title: heading.title,
-          title_html: heading.title_html,
-          slug: heading.slug,
-        })
-        .collect(),
-      title: exported.title,
-      excerpt: exported.excerpt,
-      file_metadata: TdFileMetadata {
-        mtime_secs: exported.metadata.mtime_secs,
-        ctime_secs: exported.metadata.ctime_secs,
-      },
-      seo_metadata: exported.seo_metadata.map(|metadata| TdSeoMeta {
-        title: metadata.title,
-        description: metadata.description,
-        image: metadata.image,
-        lang: metadata.lang,
-      }),
-      show_in_sidebar: exported.ssg_flags.show_in_sidebar,
-      show_in_search: exported.ssg_flags.show_in_search,
-      crawlable: exported.ssg_flags.crawlable,
-    });
-  }
+      Ok(TdBuiltResource {
+        schema: exported.schema,
+        schema_label,
+        label: exported.label,
+        icon: exported.icon.map(|icon| TdIcon { name: icon.name }),
+        header: exported.header,
+        content: exported.content,
+        headings: exported
+          .headings
+          .into_iter()
+          .map(|heading| TdHeading {
+            level: heading.level,
+            title: heading.title,
+            title_html: heading.title_html,
+            slug: heading.slug,
+          })
+          .collect(),
+        title: exported.title,
+        excerpt: exported.excerpt,
+        file_metadata: TdFileMetadata {
+          mtime_secs: exported.metadata.mtime_secs,
+          ctime_secs: exported.metadata.ctime_secs,
+        },
+        seo_metadata: exported.seo_metadata.map(|metadata| TdSeoMeta {
+          title: metadata.title,
+          description: metadata.description,
+          image: metadata.image,
+          lang: metadata.lang,
+        }),
+        show_in_sidebar: exported.ssg_flags.show_in_sidebar,
+        show_in_search: exported.ssg_flags.show_in_search,
+        crawlable: exported.ssg_flags.crawlable,
+      })
+    })
+    .collect();
 
-  Ok(results)
+  results
 }
 
 fn list_vault(analysis: &Analysis) -> RpcResult<Vec<String>> {
@@ -831,32 +857,49 @@ fn list_files_grouped_by_schema(
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  let mut groups: BTreeMap<String, Vec<TdContentSummary>> = BTreeMap::new();
-  for (path, file) in files.iter() {
-    if !path.starts_with(&root_dir) {
-      continue;
-    }
-    if !is_content_file(path) || is_internal_file(path) {
-      continue;
-    }
-    let relative = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
-    if let Some(summary) = export_page_resource_summary(db, project, *file) {
+  /* Collect eligible files before the parallel phase */
+  let entries: Vec<_> = files
+    .iter()
+    .filter(|(path, _)| {
+      path.starts_with(&root_dir) && is_content_file(path) && !is_internal_file(path)
+    })
+    .map(|(path, file)| {
+      (
+        normalize_path(path.strip_prefix(&root_dir).unwrap_or(path)),
+        *file,
+      )
+    })
+    .collect();
+
+  /* Export summaries in parallel, then group sequentially */
+  let summaries: Vec<_> = entries
+    .into_par_iter()
+    .filter_map(|(relative, file)| {
+      let summary = export_page_resource_summary(db, project, file)?;
       let group_key = summary.schema.clone().unwrap_or_default();
       let schema_label = get_schema_label(db, project, summary.schema.as_deref());
-      groups.entry(group_key).or_default().push(TdContentSummary {
-        filepath: relative,
-        schema: summary.schema,
-        schema_label,
-        label: summary.label,
-        icon: summary.icon.map(|icon| TdIcon { name: icon.name }),
-        header: summary.header,
-        excerpt: summary.excerpt,
-        file_metadata: TdFileMetadata {
-          mtime_secs: summary.metadata.mtime_secs,
-          ctime_secs: summary.metadata.ctime_secs,
+      Some((
+        group_key,
+        TdContentSummary {
+          filepath: relative,
+          schema: summary.schema,
+          schema_label,
+          label: summary.label,
+          icon: summary.icon.map(|icon| TdIcon { name: icon.name }),
+          header: summary.header,
+          excerpt: summary.excerpt,
+          file_metadata: TdFileMetadata {
+            mtime_secs: summary.metadata.mtime_secs,
+            ctime_secs: summary.metadata.ctime_secs,
+          },
         },
-      });
-    }
+      ))
+    })
+    .collect();
+
+  let mut groups: BTreeMap<String, Vec<TdContentSummary>> = BTreeMap::new();
+  for (group_key, summary) in summaries {
+    groups.entry(group_key).or_default().push(summary);
   }
 
   Ok(groups)
@@ -870,15 +913,22 @@ fn list_sidebar(analysis: &Analysis) -> RpcResult<Vec<TdSidebarItem>> {
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  let mut items: Vec<TdSidebarItem> = files
+  /* Collect eligible files before the parallel phase */
+  let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| {
       path.starts_with(&root_dir) && is_content_file(path) && !is_internal_file(path)
     })
-    .filter_map(|(path, file)| {
+    .map(|(path, file)| {
       let relative = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
-      build_sidebar_item(db, project, *file, &relative)
+      (relative, *file)
     })
+    .collect();
+
+  /* Build sidebar items in parallel, then apply cascade sequentially */
+  let mut items: Vec<TdSidebarItem> = entries
+    .into_par_iter()
+    .filter_map(|(relative, file)| build_sidebar_item(db, project, file, &relative))
     .collect();
 
   apply_ssg_cascade(&mut items);
@@ -896,22 +946,35 @@ fn list_component_resources(
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  let mut result = Vec::new();
-  for (path, file) in files.iter() {
-    if !path.starts_with(&root_dir) || !is_content_file(path) {
-      continue;
-    }
-    let relative = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
-    for resource in export_component_resources(db, project, *file) {
-      if resource.component_type == component_type {
-        result.push(serde_json::json!({
-          "type": resource.component_type,
-          "filepath": relative,
-          "fields": resource.fields,
-        }));
-      }
-    }
-  }
+  /* Collect eligible files before the parallel phase */
+  let entries: Vec<_> = files
+    .iter()
+    .filter(|(path, _)| path.starts_with(&root_dir) && is_content_file(path))
+    .map(|(path, file)| {
+      (
+        normalize_path(path.strip_prefix(&root_dir).unwrap_or(path)),
+        *file,
+      )
+    })
+    .collect();
+
+  /* Export component resources in parallel */
+  let result: Vec<serde_json::Value> = entries
+    .into_par_iter()
+    .flat_map(|(relative, file)| {
+      export_component_resources(db, project, file)
+        .into_iter()
+        .filter(|resource| resource.component_type == component_type)
+        .map(|resource| {
+          serde_json::json!({
+            "type": resource.component_type,
+            "filepath": relative.clone(),
+            "fields": resource.fields,
+          })
+        })
+        .collect::<Vec<_>>()
+    })
+    .collect();
 
   Ok(result)
 }
@@ -983,20 +1046,24 @@ fn list_schemas(analysis: &Analysis) -> RpcResult<Vec<String>> {
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  let mut schemas = Vec::new();
-  for (path, file) in &*files {
-    if !path.starts_with(&*root_dir) || !is_typ_file(path) {
-      continue;
-    }
-    let Some(symbol) = file_symbol(db, project, *file).value(db) else {
-      continue;
-    };
-    if !matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(..)) {
-      continue;
-    }
-    schemas.push(symbol.name(db).to_string());
-  }
+  /* Collect .typ files before the parallel phase */
+  let entries: Vec<_> = files
+    .iter()
+    .filter(|(path, _)| path.starts_with(&*root_dir) && is_typ_file(path))
+    .map(|(_, file)| *file)
+    .collect();
 
+  /* Resolve schema symbols in parallel */
+  let mut schemas: Vec<String> = entries
+    .into_par_iter()
+    .filter_map(|file| {
+      let symbol = file_symbol(db, project, file).value(db)?;
+      matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(..))
+        .then(|| symbol.name(db).to_string())
+    })
+    .collect();
+
+  schemas.sort_unstable();
   Ok(schemas)
 }
 
@@ -1100,7 +1167,7 @@ fn check_vault(analysis: &Analysis) -> RpcResult<TdDiagnosticReport> {
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  // Collect eligible files with their text ropes before the parallel phase
+  /* Collect eligible files with their text ropes before the parallel phase */
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| path.starts_with(&*root_dir) && is_content_file(path) && !is_typ_file(path))
@@ -1113,7 +1180,7 @@ fn check_vault(analysis: &Analysis) -> RpcResult<TdDiagnosticReport> {
 
   let file_count = entries.len() as u32;
 
-  // Diagnose all content files in parallel
+  /* Diagnose all content files in parallel */
   let per_file: Vec<Vec<TdDiagnosticItem>> = entries
     .into_par_iter()
     .map(|(file, relative_path, rope)| {
