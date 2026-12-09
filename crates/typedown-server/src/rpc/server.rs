@@ -73,22 +73,27 @@ pub struct RpcServer {
 impl RpcServer {
   pub fn new(connection: Connection, root_dir: PathBuf) -> anyhow::Result<Self> {
     let cache_dir = get_cache_dir(&root_dir);
+    log::debug!("root: {}", root_dir.display());
+
     let fresh =
       std::env::var("TYPEDOWN_NO_CACHE").is_ok_and(|value| value == "1" || value == "true");
     let (cache_session, serialized) = if fresh {
       (CacheSession::empty(), None)
     } else {
+      log::debug!("loading incremental cache");
       CacheSession::open(&cache_dir).unwrap_or_else(|_| (CacheSession::empty(), None))
     };
 
     let storage = match serialized {
       Some(data) => {
+        log::debug!("restoring query storage from cache");
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
           let arc = QueryStorage::from_serialized(data);
           std::sync::Arc::try_unwrap(arc).unwrap_or_else(|arc| (*arc).clone())
         })) {
           Ok(storage) => storage,
           Err(_) => {
+            log::warn!("cache deserialization panicked, clearing stale cache");
             let _ = std::fs::remove_dir_all(&cache_dir);
             QueryStorage::default()
           }
@@ -98,6 +103,7 @@ impl RpcServer {
     };
 
     let db = TypedownDatabase { storage };
+    log::debug!("initializing analysis host");
     let host = AnalysisHost::new(db, root_dir.clone())?;
 
     // Resolve the vault root so the watcher only monitors vault files
@@ -225,10 +231,16 @@ impl RpcServer {
               "Request cancelled: content modified".into(),
             )
           } else {
+            let message = payload
+              .downcast_ref::<String>()
+              .map(|string| string.as_str())
+              .or_else(|| payload.downcast_ref::<&str>().copied())
+              .unwrap_or("(unknown panic payload)");
+            log::error!("[{method}] panic: {message}");
             Response::new_err(
               request_id,
               lsp_server::ErrorCode::InternalError as i32,
-              "Internal error".into(),
+              format!("Internal error: {message}"),
             )
           }
         }

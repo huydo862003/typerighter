@@ -99,9 +99,13 @@ pub fn main() -> anyhow::Result<()> {
     .ok();
   }
 
+  log::debug!("starting RpcServer");
   let server = RpcServer::new(connection, root_dir)?;
+  log::debug!("RpcServer ready, entering request loop");
   server.run()?;
+  log::debug!("request loop exited, shutting down");
   server.shutdown();
+  log::debug!("shutdown complete");
 
   if !interrupted.load(Ordering::Relaxed) {
     io_handle.join();
