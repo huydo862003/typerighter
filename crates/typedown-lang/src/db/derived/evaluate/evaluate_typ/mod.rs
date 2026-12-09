@@ -30,6 +30,7 @@ use std::collections::HashSet;
 use typedown_incremental::QueryDatabase;
 use typedown_types::either::Either;
 
+#[query_derived]
 pub fn evaluate_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResult<'db> {
   let base = evaluate_typ_unvalidated(db, symbol);
   let refinement = validate_subtype(db, symbol);
