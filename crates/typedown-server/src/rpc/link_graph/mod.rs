@@ -4,6 +4,7 @@ mod references;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::Serialize;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
@@ -68,21 +69,26 @@ fn collect_visible_files(
   root_dir: &Path,
 ) -> HashMap<String, File> {
   let files = project.files(db);
-  let mut result = HashMap::new();
 
-  for (path, file) in files.iter() {
-    if !path.starts_with(root_dir) || !is_content_file(path) || is_internal_file(path) {
-      continue;
-    }
-    if !export_ssg_flags(db, project, *file).show_in_sidebar {
-      continue;
-    }
+  /* Collect eligible files before the parallel phase */
+  let entries: Vec<_> = files
+    .iter()
+    .filter(|(path, _)| {
+      path.starts_with(root_dir) && is_content_file(path) && !is_internal_file(path)
+    })
+    .map(|(path, file)| {
+      (
+        normalize_path(path.strip_prefix(root_dir).unwrap_or(path)),
+        *file,
+      )
+    })
+    .collect();
 
-    let relative = normalize_path(path.strip_prefix(root_dir).unwrap_or(path));
-    result.insert(relative, *file);
-  }
-
-  result
+  /* Filter by sidebar visibility in parallel */
+  entries
+    .into_par_iter()
+    .filter(|(_, file)| export_ssg_flags(db, project, *file).show_in_sidebar)
+    .collect()
 }
 
 fn build_nodes(
@@ -90,16 +96,22 @@ fn build_nodes(
   project: Project,
   visible: &HashMap<String, File>,
 ) -> Vec<serde_json::Value> {
-  visible
+  let entries: Vec<_> = visible
     .iter()
+    .map(|(relative, file)| (relative.clone(), *file))
+    .collect();
+
+  /* Build graph nodes in parallel */
+  entries
+    .into_par_iter()
     .map(|(relative, file)| {
-      let nav = export_page_resource_nav(db, project, *file);
+      let nav = export_page_resource_nav(db, project, file);
       let label = nav
         .as_ref()
         .and_then(|nav| nav.label.clone())
-        .unwrap_or_else(|| get_fallback_label(relative));
+        .unwrap_or_else(|| get_fallback_label(&relative));
       let schema = nav.as_ref().and_then(|nav| nav.schema.clone());
-      let is_index = Path::new(relative)
+      let is_index = Path::new(&relative)
         .file_stem()
         .is_some_and(|stem| stem == "index");
       let node_type = if is_index { "index" } else { "page" };
