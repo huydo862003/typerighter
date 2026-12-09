@@ -78,8 +78,27 @@ pub fn run_lsp_queries(db: &TypedownDatabase) {
   assert!(file_count > 0, "at least one .td file should exist");
 }
 
+// Run parse and resource diagnostics across all .td files in the project
+pub fn run_diagnostics(db: &TypedownDatabase) {
+  let project = Project::iter(db)
+    .into_iter()
+    .next()
+    .expect("project should exist");
+  for (path, file) in &*project.files(db) {
+    if path.extension().and_then(|extension| extension.to_str()) != Some("td") {
+      continue;
+    }
+    let result = parse_file(db, project, *file);
+    let _ = result.diagnostics(db);
+    if let Some(symbol) = file_symbol(db, project, *file).value(db) {
+      let evaluated_result = evaluate_resource(db, symbol);
+      let _ = evaluated_result.diagnostics(db);
+    }
+  }
+}
+
 // Collect all type errors across all files
-pub fn collect_typ_errors(db: &TypedownDatabase) -> Vec<String> {
+pub fn collect_type_errors(db: &TypedownDatabase) -> Vec<String> {
   let project = Project::iter(db)
     .into_iter()
     .next()
@@ -101,18 +120,18 @@ pub fn collect_typ_errors(db: &TypedownDatabase) -> Vec<String> {
 }
 
 // Simulate a fresh server session: create db, run queries, dump cache
-pub fn fresh_session(project_dir: &Path, queries: fn(&TypedownDatabase)) {
+pub fn run_fresh_session(project_dir: &Path, queries: fn(&TypedownDatabase)) {
   let db = setup_db_fresh(project_dir);
   queries(&db);
   dump_cache(&db, project_dir);
 }
 
 // Simulate a cached server session that asserts zero type errors before dumping
-pub fn cached_session_assert_no_errors(project_dir: &Path, queries: fn(&TypedownDatabase)) {
+pub fn run_cached_session_assert_no_errors(project_dir: &Path, queries: fn(&TypedownDatabase)) {
   let cache_dir = get_cache_dir(project_dir);
   let db = setup_db_cached(&cache_dir, project_dir);
   queries(&db);
-  let errors = collect_typ_errors(&db);
+  let errors = collect_type_errors(&db);
   assert!(
     errors.is_empty(),
     "intermediate session should produce zero type errors, got:\n{}",
@@ -122,7 +141,7 @@ pub fn cached_session_assert_no_errors(project_dir: &Path, queries: fn(&Typedown
 }
 
 // Simulate a cached session that returns the db for assertions
-pub fn cached_session_db(project_dir: &Path) -> TypedownDatabase {
+pub fn open_cached_session_db(project_dir: &Path) -> TypedownDatabase {
   let cache_dir = get_cache_dir(project_dir);
   setup_db_cached(&cache_dir, project_dir)
 }

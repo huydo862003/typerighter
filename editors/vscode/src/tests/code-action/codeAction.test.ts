@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Code Actions', () => {
-  suiteSetup(async () => {
+describe('Code Actions', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('create linked resource action on schema-typed field', async () => {
+  it('should offer create linked resource action on schema-typed field', async () => {
     // empty-friend.td has `friend:` (empty Person? field)
     const document = await openDocument('empty-friend.td');
 
@@ -38,7 +38,7 @@ suite('Code Actions', () => {
     ok(actionWithCommand, 'at least one create action should have a command for the prompt flow');
   });
 
-  test('non-empty file does not offer initialization actions', async () => {
+  it('should not offer initialization actions for non-empty file', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);
@@ -54,7 +54,7 @@ suite('Code Actions', () => {
     strictEqual(initializeActions.length, 0, 'non-empty file should NOT offer initialization actions');
   });
 
-  test('no create-linked action on string field', async () => {
+  it('should not offer create-linked action on string field', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);

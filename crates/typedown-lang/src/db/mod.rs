@@ -1,7 +1,5 @@
 pub mod codec;
 pub mod derived;
-#[cfg(test)]
-pub(crate) mod fixtures;
 pub mod types;
 pub mod utils;
 

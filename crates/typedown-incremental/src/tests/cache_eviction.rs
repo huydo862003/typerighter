@@ -7,7 +7,7 @@ use crate::{LRU_CAPACITY, SerializableQueryDatabase};
 use super::fixtures::identity::*;
 
 #[test]
-fn evicted_memo_recomputes_after_revision_bump() {
+fn cache_eviction_should_recompute_evicted_query_after_revision_reset() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -29,7 +29,7 @@ fn evicted_memo_recomputes_after_revision_bump() {
 }
 
 #[test]
-fn serialize_after_lru_eviction() {
+fn cache_eviction_should_preserve_surviving_entries_across_roundtrip() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -53,7 +53,7 @@ fn serialize_after_lru_eviction() {
 }
 
 #[test]
-fn evicted_entry_recomputes_after_roundtrip() {
+fn cache_eviction_should_recompute_evicted_entry_after_roundtrip() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -84,7 +84,7 @@ fn evicted_entry_recomputes_after_roundtrip() {
 
 #[test]
 #[cfg(debug_assertions)]
-fn tombstone_entry_panics_on_access() {
+fn tombstone_entry_should_panic_on_field_access() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -105,7 +105,7 @@ fn tombstone_entry_panics_on_access() {
 // Evicted entries become DepNode::Evicted in the serialized dep graph
 // On-demand deserialization cannot restore an Evicted slot: the parent query must recompute
 #[test]
-fn lru_evicts_oldest_verified_entries_first() {
+fn cache_eviction_should_evict_oldest_verified_entries_first() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -172,7 +172,7 @@ fn lru_evicts_oldest_verified_entries_first() {
 // When a dep is Evicted in the serialized graph, has_missing propagates the eviction to its parent
 // Both the dep and its parent must recompute after roundtrip
 #[test]
-fn evicted_dep_causes_parent_to_recompute() {
+fn cache_eviction_should_invalidate_parent_when_dependency_is_evicted() {
   let db = Database {
     storage: QueryStorage::default(),
   };

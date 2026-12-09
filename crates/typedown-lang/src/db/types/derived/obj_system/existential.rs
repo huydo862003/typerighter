@@ -205,8 +205,11 @@ mod tests {
     }
   }
 
+  /* delegation to body */
+
+  // existential typ forwards field lookups and get_fields to its body
   #[test]
-  fn existential_typ_delegates_static_operations_to_body() {
+  fn existential_typ_should_delegate_field_lookup_to_body() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
 
@@ -218,7 +221,6 @@ mod tests {
     let existential_typ =
       TdExistentialTyp::new(&db, existential_params, Some(LazyTyp::eager(body_struct)));
 
-    // static operations delegate to body
     assert_eq!(
       existential_typ.lookup_field_typ(&db, "title"),
       Some(string_typ.clone())
@@ -229,8 +231,9 @@ mod tests {
     assert!(fields_map.contains_key("title"));
   }
 
+  // existential typ forwards index_typ to its body
   #[test]
-  fn existential_typ_delegates_index_typ_to_body() {
+  fn existential_typ_should_delegate_index_typ_to_body() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -247,8 +250,9 @@ mod tests {
     assert_eq!(index_signature.ret(&db).resolve(&db).unwrap(), string_typ);
   }
 
+  // existential typ forwards call_typ to its body and returns the body's return type
   #[test]
-  fn existential_typ_delegates_call_typ_to_body() {
+  fn existential_typ_should_delegate_call_typ_to_body() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();

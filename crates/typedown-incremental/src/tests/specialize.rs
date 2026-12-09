@@ -2,7 +2,7 @@ use std::fmt::Display;
 use typedown_macros::specialize;
 
 #[test]
-fn dispatches_to_display_for_i32() {
+fn specialize_value_should_dispatch_to_trait_arm_when_implemented() {
   let value = 42i32;
   let result = specialize!(value {
     where Display => "display";
@@ -12,7 +12,7 @@ fn dispatches_to_display_for_i32() {
 }
 
 #[test]
-fn dispatches_to_default_for_non_display() {
+fn specialize_value_should_dispatch_to_default_arm_when_unimplemented() {
   struct Opaque;
   let value = Opaque;
   let result = specialize!(value {
@@ -23,7 +23,7 @@ fn dispatches_to_default_for_non_display() {
 }
 
 #[test]
-fn typ_dispatch_to_display() {
+fn specialize_type_should_dispatch_to_trait_arm_when_implemented() {
   let result = specialize!(type i32 {
     where Display => "display";
     default => "other";
@@ -32,7 +32,7 @@ fn typ_dispatch_to_display() {
 }
 
 #[test]
-fn typ_dispatch_to_default() {
+fn specialize_type_should_dispatch_to_default_arm_when_unimplemented() {
   struct Opaque;
   let result = specialize!(type Opaque {
     where Display => "display";
@@ -42,7 +42,7 @@ fn typ_dispatch_to_default() {
 }
 
 #[test]
-fn captures_outer_scope() {
+fn specialize_should_allow_capturing_outer_scope_variables() {
   let mut buffer: Vec<String> = Vec::new();
   let value = 42i32;
   specialize!(value {

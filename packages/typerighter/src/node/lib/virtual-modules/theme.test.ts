@@ -6,14 +6,14 @@ import {
 } from './theme';
 
 describe('generateThemeModule', () => {
-  it('re-exports default theme when no layout', () => {
+  it('should re-export default theme when no layout is configured', () => {
     const result = generateThemeModule(undefined);
 
     expect(result).toContain('export { default }');
     expect(result).toContain('typerighter/client/theme-default');
   });
 
-  it('imports custom layout', () => {
+  it('should import custom layout when configured', () => {
     const result = generateThemeModule({
       component: './Layout.vue',
       slots: {},
@@ -25,7 +25,7 @@ describe('generateThemeModule', () => {
     expect(result).not.toContain('NotFound');
   });
 
-  it('includes NotFound when configured', () => {
+  it('should include custom NotFound component when configured', () => {
     const result = generateThemeModule({
       component: './Layout.vue',
       slots: {},
@@ -38,7 +38,7 @@ describe('generateThemeModule', () => {
     expect(result).toContain('NotFound: CustomNotFound');
   });
 
-  it('includes NotFound with slots', () => {
+  it('should include custom NotFound component with slots', () => {
     const result = generateThemeModule({
       component: undefined,
       slots: {
@@ -52,7 +52,7 @@ describe('generateThemeModule', () => {
     expect(result).toContain('resolveComponent');
   });
 
-  it('includes NotFound with default theme', () => {
+  it('should include custom NotFound component with default theme', () => {
     const result = generateThemeModule({
       component: undefined,
       slots: {},
@@ -64,7 +64,7 @@ describe('generateThemeModule', () => {
     expect(result).toContain('NotFound: CustomNotFound');
   });
 
-  it('resolves paths relative to projectRoot', () => {
+  it('should resolve component paths relative to project root', () => {
     const result = generateThemeModule({
       component: './theme/Layout.vue',
       slots: {},

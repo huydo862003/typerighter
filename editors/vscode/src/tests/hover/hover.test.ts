@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Hover', () => {
-  suiteSetup(async () => {
+describe('Hover', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('hover on _type value shows schema type information', async () => {
+  it('should show schema type information when hovering on _type value', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);
@@ -37,7 +37,7 @@ suite('Hover', () => {
   });
 
   // delimiter should not trigger hover
-  test('no hover on frontmatter delimiter', async () => {
+  it('should return no hover on frontmatter delimiter', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);

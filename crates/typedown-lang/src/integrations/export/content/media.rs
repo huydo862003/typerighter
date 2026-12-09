@@ -342,8 +342,11 @@ mod tests {
     }
   }
 
+  /* image classification */
+
+  // Known image extensions classify as Image regardless of case
   #[test]
-  fn export_image_by_extension() {
+  fn export_image_by_extension_should_classify_as_image() {
     assert_image("photo.png");
     assert_image("photo.JPG");
     assert_image("/assets/icon.svg");
@@ -351,8 +354,27 @@ mod tests {
     assert_image("https://example.com/photo.png");
   }
 
+  // Known badge/image domains classify as Image without extension check
   #[test]
-  fn export_pdf_by_extension() {
+  fn export_image_by_domain_should_classify_as_image() {
+    assert_image("https://img.shields.io/badge/Email-blue");
+    assert_image("https://badge.fury.io/js/typerighter");
+    assert_image("https://img.buymeacoffee.com/button.png");
+  }
+
+  // Relative URLs with no extension default to Image (assume local asset)
+  #[test]
+  fn export_relative_urls_should_default_to_image() {
+    assert_image("assets/diagram");
+    assert_image("/files/doc");
+    assert_image("_assets/photo");
+  }
+
+  /* PDF classification */
+
+  // .pdf extension (case-insensitive) classifies as Pdf
+  #[test]
+  fn export_pdf_by_extension_should_classify_as_pdf() {
     assert_pdf("report.pdf");
     assert_pdf("report.PDF");
     assert_pdf("/assets/whitepaper.pdf");
@@ -360,28 +382,20 @@ mod tests {
     assert_pdf("paper.pdf?page=2");
   }
 
-  #[test]
-  fn export_image_by_domain() {
-    assert_image("https://img.shields.io/badge/Email-blue");
-    assert_image("https://badge.fury.io/js/typerighter");
-    assert_image("https://img.buymeacoffee.com/button.png");
-  }
+  /* GitHub code embed */
 
+  // github.com blob URLs and gist URLs classify as GithubCode
   #[test]
-  fn export_relative_urls_are_images() {
-    assert_image("assets/diagram");
-    assert_image("/files/doc");
-    assert_image("_assets/photo");
-  }
-
-  #[test]
-  fn export_github_code() {
+  fn export_github_code_should_classify_as_github() {
     assert_github("https://github.com/user/repo/blob/main/src/lib.rs#L10-L20");
     assert_github("https://gist.github.com/user/abc123");
   }
 
+  /* service embed URL transformation */
+
+  // YouTube watch URLs are transformed to embed URLs
   #[test]
-  fn export_youtube() {
+  fn export_youtube_should_transform_to_embed_url() {
     assert_embed(
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
       "https://www.youtube.com/embed/dQw4w9WgXcQ",
@@ -396,8 +410,9 @@ mod tests {
     );
   }
 
+  // Spotify track/album/playlist URLs are transformed to embed URLs
   #[test]
-  fn export_spotify() {
+  fn export_spotify_should_transform_to_embed_url() {
     assert_embed(
       "https://open.spotify.com/track/abc123",
       "https://open.spotify.com/embed/track/abc123",
@@ -412,32 +427,36 @@ mod tests {
     );
   }
 
+  // Vimeo video URL is transformed to player URL
   #[test]
-  fn export_vimeo() {
+  fn export_vimeo_should_transform_to_player_url() {
     assert_embed(
       "https://vimeo.com/123456",
       "https://player.vimeo.com/video/123456",
     );
   }
 
+  // CodePen /pen/ URL is transformed to /embed/ URL
   #[test]
-  fn export_codepen() {
+  fn export_codepen_should_transform_pen_to_embed() {
     assert_embed(
       "https://codepen.io/user/pen/abcdef",
       "https://codepen.io/user/embed/abcdef",
     );
   }
 
+  // CodeSandbox /s/ URL is transformed to /embed/ URL
   #[test]
-  fn export_codesandbox() {
+  fn export_codesandbox_should_transform_to_embed_url() {
     assert_embed(
       "https://codesandbox.io/s/my-sandbox",
       "https://codesandbox.io/embed/my-sandbox",
     );
   }
 
+  // Already-embedded URLs pass through unchanged
   #[test]
-  fn export_direct_embed_urls_pass_through() {
+  fn export_direct_embed_urls_should_pass_through() {
     assert_embed(
       "https://www.youtube.com/embed/dQw4w9WgXcQ",
       "https://www.youtube.com/embed/dQw4w9WgXcQ",
@@ -456,8 +475,11 @@ mod tests {
     );
   }
 
+  /* generic iframe fallback */
+
+  // Unknown external URLs fall back to GenericIframe
   #[test]
-  fn export_generic_iframe() {
+  fn export_generic_iframe_should_classify_unknown_external_as_iframe() {
     assert_iframe("https://example.com/some-page");
     assert_iframe("https://docs.google.com/spreadsheets/d/abc");
     // dbdiagram embed URLs fall through to generic iframe

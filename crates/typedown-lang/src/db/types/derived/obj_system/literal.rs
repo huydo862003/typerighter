@@ -94,16 +94,16 @@ mod tests {
     }
   }
 
+  /* delegation to underlying type */
+
+  // lit typ forwards vtable and field lookups to the underlying primitive type
   #[test]
-  fn lit_typ_delegates_static_operations_to_underlying_type() {
+  fn lit_typ_should_delegate_static_operations_to_underlying_type() {
     let db = make_db();
     let lit_string = get_lit_typ(&db, LitValue::String("hello".to_string()));
     let string_typ: TdTypEnum = get_string_typ(&db).into();
 
-    // parent_type returns default Object for static types
     assert_eq!(lit_string.parent_typ(&db), Some(get_obj_typ(&db).into()));
-
-    // static operations delegate to underlying type
     assert_eq!(lit_string.static_vtable(&db), string_typ.static_vtable(&db));
     assert_eq!(
       lit_string.lookup_field_typ(&db, "nonexistent"),

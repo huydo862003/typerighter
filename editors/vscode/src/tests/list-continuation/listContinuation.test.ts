@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('List Continuation', () => {
-  suiteSetup(async () => {
+describe('List Continuation', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('Enter on ordered list increments the number', async () => {
+  it('should increment ordered list marker on Enter', async () => {
     const document = await openDocument('list-continuation.td');
 
     await pauseMs(500);
@@ -45,7 +45,7 @@ suite('List Continuation', () => {
     );
   });
 
-  test('Enter on empty ordered list removes the marker', async () => {
+  it('should remove empty ordered list marker on Enter', async () => {
     const document = await openDocument('list-continuation.td');
 
     await pauseMs(500);

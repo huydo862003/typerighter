@@ -6,11 +6,11 @@ use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::types::Project;
 
-use super::session1_dump;
+use super::utils::run_session1_dump;
 use crate::utils::{run_child_test, setup_db_cached};
 
 #[test]
-fn no_hash_not_corrupted() {
+fn no_hash_query_should_preserve_valid_ast_across_roundtrip() {
   if std::env::var("SESSION").as_deref() == Ok("2") {
     let project_dir = PathBuf::from(std::env::var("PROJECT").unwrap());
     let cache_dir = PathBuf::from(std::env::var("CACHE").unwrap());
@@ -38,10 +38,10 @@ fn no_hash_not_corrupted() {
     return;
   }
 
-  let (_tmp, project_dir, cache_dir, _) = session1_dump();
+  let (_tmp, project_dir, cache_dir, _) = run_session1_dump();
 
   run_child_test(
-    "cache::no_hash_not_corrupted::no_hash_not_corrupted",
+    "cache::no_hash_not_corrupted::no_hash_query_should_preserve_valid_ast_across_roundtrip",
     &[
       ("SESSION", "2"),
       ("PROJECT", project_dir.to_str().unwrap()),

@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Syntax Highlighting', () => {
-  suiteSetup(async () => {
+describe('Syntax Highlighting', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('semantic tokens include type reference on _type line', async () => {
+  it('should provide semantic tokens for typedown document', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);
@@ -30,13 +30,13 @@ suite('Syntax Highlighting', () => {
     ok(5 <= tokens.data.length, `should have at least one semantic token (5 ints), got ${tokens.data.length} ints`);
   });
 
-  test('typedown language id is correctly assigned', async () => {
+  it('should assign typedown language id to .td files', async () => {
     const document = await openDocument('alice.td');
 
     strictEqual(document.languageId, 'typedown', '.td files should have languageId "typedown"');
   });
 
-  test('non-td files do not get typedown language id', async () => {
+  it('should not assign typedown language id to non-td files', async () => {
     const yamlDocument = await vscode.workspace.openTextDocument(
       vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'typedown.yaml'),
     );

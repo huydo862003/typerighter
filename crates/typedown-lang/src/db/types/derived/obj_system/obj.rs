@@ -72,8 +72,11 @@ mod tests {
     }
   }
 
+  /* vtable field lookup */
+
+  // obj type exposes to_string as a () -> string func type
   #[test]
-  fn object_typ_to_string_lookup_returns_func_type() {
+  fn obj_typ_should_expose_to_string_as_func_type() {
     let db = make_db();
     let obj_typ = get_obj_typ(&db);
 

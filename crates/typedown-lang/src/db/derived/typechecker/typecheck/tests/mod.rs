@@ -1,6 +1,7 @@
-mod basics_and_imports;
-mod defaults_and_computed;
+mod basics;
+mod defaults;
 mod expressions;
-mod markdown_and_math;
+mod imports;
+mod markdown;
 mod schemas;
-mod unions_and_subtyping;
+mod unions;

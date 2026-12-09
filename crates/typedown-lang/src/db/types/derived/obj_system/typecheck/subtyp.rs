@@ -641,13 +641,13 @@ mod tests {
     get_sum_typ, get_time_typ, get_typ_typ,
   };
   use crate::db::derived::name_resolver::file_symbol::file_symbol;
-  use crate::db::fixtures::load_vault_fixture;
   use crate::db::types::{Binder, BuiltinSchemaKind};
   use crate::db::types::{
     LazyTyp, LitValue, TdBoundVariableTyp, TdExistentialTyp, TdFreeVariableTyp, TdFuncTyp,
     TdProductTyp, TdSchemaTyp, Variance, make_property_descriptors,
   };
   use crate::db::{QueryStorage, TypedownDatabase};
+  use crate::tests::utils::fixture::load_vault_fixture;
   use std::collections::BTreeMap;
 
   fn make_db() -> TypedownDatabase {
@@ -668,27 +668,30 @@ mod tests {
     get_sum_typ(db, members.into_iter().map(LazyTyp::eager).collect()).into()
   }
 
-  // Simple vs Simple
+  /* simple type identity and cross-type rejection */
 
+  // same simple type is a subtype of itself
   #[test]
-  fn compatible_simple_same_typ() {
+  fn simple_typ_should_be_subtype_of_itself() {
     let db = make_db();
     let string: TdTypEnum = get_string_typ(&db).into();
     assert!(is_subtyp_of(&db, &string, &string));
   }
 
+  // a different simple type is not a subtype
   #[test]
-  fn incompatible_simple_different_typ() {
+  fn simple_typ_should_not_be_subtype_of_different_simple_typ() {
     let db = make_db();
     let string: TdTypEnum = get_string_typ(&db).into();
     let number: TdTypEnum = get_number_typ(&db).into();
     assert!(!is_subtyp_of(&db, &number, &string));
   }
 
-  // Lit vs Simple
+  /* literal vs simple */
 
+  // a string literal is a subtype of string
   #[test]
-  fn lit_compatible_with_base_simple() {
+  fn lit_string_should_be_subtype_of_string_typ() {
     let db = make_db();
     let string: TdTypEnum = get_string_typ(&db).into();
     let lit = create_lit_string(&db, "hello");
@@ -696,35 +699,38 @@ mod tests {
   }
 
   #[test]
-  fn lit_incompatible_with_wrong_simple() {
+  fn lit_string_should_not_be_subtype_of_number_typ() {
     let db = make_db();
     let number: TdTypEnum = get_number_typ(&db).into();
     let lit = create_lit_string(&db, "hello");
     assert!(!is_subtyp_of(&db, &lit, &number));
   }
 
-  // Lit vs Lit
+  /* literal vs literal */
 
+  // same literal value is a subtype of itself
   #[test]
-  fn lit_compatible_same_value() {
+  fn lit_should_be_subtype_of_same_lit_value() {
     let db = make_db();
     let lit1 = create_lit_string(&db, "draft");
     let lit2 = create_lit_string(&db, "draft");
     assert!(is_subtyp_of(&db, &lit2, &lit1));
   }
 
+  // different literal values are not subtypes of each other
   #[test]
-  fn lit_incompatible_different_value() {
+  fn lit_should_not_be_subtype_of_different_lit_value() {
     let db = make_db();
     let lit1 = create_lit_string(&db, "draft");
     let lit2 = create_lit_string(&db, "published");
     assert!(!is_subtyp_of(&db, &lit2, &lit1));
   }
 
-  // Never is the bottom type: assignable to anything, but nothing is assignable to it
+  /* never: bottom type */
 
+  // never is a subtype of everything; nothing else is a subtype of never
   #[test]
-  fn never_is_bottom_typ() {
+  fn never_should_be_subtype_of_any_and_reject_all_supertypes() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let never_typ: TdTypEnum = get_never_typ(&db).into();
@@ -733,7 +739,7 @@ mod tests {
   }
 
   #[test]
-  fn lit_numberber_compatible_with_number() {
+  fn lit_number_should_be_subtype_of_number_typ() {
     let db = make_db();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
     let lit = create_lit_number(&db, "42");
@@ -741,7 +747,7 @@ mod tests {
   }
 
   #[test]
-  fn lit_numberber_incompatible_with_string() {
+  fn lit_number_should_not_be_subtype_of_string_typ() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let lit_typ = create_lit_number(&db, "42");
@@ -749,7 +755,7 @@ mod tests {
   }
 
   #[test]
-  fn string_accepts_string_lit() {
+  fn string_typ_should_accept_string_lit() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::String("hello".to_string())).into();
@@ -757,7 +763,7 @@ mod tests {
   }
 
   #[test]
-  fn number_accepts_number_lit() {
+  fn number_typ_should_accept_number_lit() {
     let db = make_db();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
     let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Number("42".to_string())).into();
@@ -765,7 +771,7 @@ mod tests {
   }
 
   #[test]
-  fn boolean_accepts_boolean_literal() {
+  fn bool_typ_should_accept_bool_lit() {
     let db = make_db();
     let bool_typ: TdTypEnum = get_bool_typ(&db).into();
     let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Bool(true)).into();
@@ -773,7 +779,7 @@ mod tests {
   }
 
   #[test]
-  fn string_rejects_number_literal() {
+  fn string_typ_should_reject_number_lit() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Number("42".to_string())).into();
@@ -781,7 +787,7 @@ mod tests {
   }
 
   #[test]
-  fn literal_accepts_same_value() {
+  fn same_value_lits_should_be_mutually_subtypes() {
     let db = make_db();
     let lit_typ1: TdTypEnum = get_lit_typ(&db, LitValue::String("draft".to_string())).into();
     let lit_typ2: TdTypEnum = get_lit_typ(&db, LitValue::String("draft".to_string())).into();
@@ -789,17 +795,18 @@ mod tests {
   }
 
   #[test]
-  fn literal_rejects_different_value() {
+  fn different_value_lits_should_not_be_subtypes() {
     let db = make_db();
     let lit_typ1: TdTypEnum = get_lit_typ(&db, LitValue::String("draft".to_string())).into();
     let lit_typ2: TdTypEnum = get_lit_typ(&db, LitValue::String("published".to_string())).into();
     assert!(!is_subtyp_of(&db, &lit_typ2, &lit_typ1));
   }
 
-  // Sum type tests
+  /* sum type subtyping */
 
+  // a member type is a subtype of the sum
   #[test]
-  fn sum_accepts_member_typ() {
+  fn sum_typ_should_accept_member_typ() {
     let db = make_db();
     let string_or_number_typ = create_sum_typ(
       &db,
@@ -810,7 +817,7 @@ mod tests {
   }
 
   #[test]
-  fn sum_rejects_non_member_typ() {
+  fn sum_typ_should_reject_non_member_typ() {
     let db = make_db();
     let string_or_number_typ = create_sum_typ(
       &db,
@@ -821,7 +828,7 @@ mod tests {
   }
 
   #[test]
-  fn sum_accepts_lit_of_member_typ() {
+  fn sum_typ_should_accept_lit_of_member_typ() {
     let db = make_db();
     let string_or_number_typ = create_sum_typ(
       &db,
@@ -832,7 +839,7 @@ mod tests {
   }
 
   #[test]
-  fn sum_accepts_subsum() {
+  fn sum_typ_should_accept_narrower_sum() {
     let db = make_db();
     let string_or_number_typ = create_sum_typ(
       &db,
@@ -843,7 +850,7 @@ mod tests {
   }
 
   #[test]
-  fn sum_rejects_wider_sum() {
+  fn sum_typ_should_reject_wider_sum() {
     let db = make_db();
     let just_string_typ = create_sum_typ(&db, vec![get_string_typ(&db).into()]);
     let string_or_number_typ = create_sum_typ(
@@ -853,10 +860,11 @@ mod tests {
     assert!(!is_subtyp_of(&db, &string_or_number_typ, &just_string_typ));
   }
 
-  // Null type tests
+  /* nullable (sum with null) */
 
+  // null is a subtype of a nullable type
   #[test]
-  fn nullable_accepts_null() {
+  fn nullable_typ_should_accept_null() {
     let db = make_db();
     let nullable_string_typ = create_sum_typ(
       &db,
@@ -867,7 +875,7 @@ mod tests {
   }
 
   #[test]
-  fn nullable_accepts_base_type() {
+  fn nullable_typ_should_accept_base_type() {
     let db = make_db();
     let nullable_string_typ = create_sum_typ(
       &db,
@@ -878,17 +886,18 @@ mod tests {
   }
 
   #[test]
-  fn non_nullable_rejects_null() {
+  fn non_nullable_typ_should_reject_null() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let null_typ: TdTypEnum = get_null_typ(&db).into();
     assert!(!is_subtyp_of(&db, &null_typ, &string_typ));
   }
 
-  // Never type tests
+  /* never: assignable to all concrete types */
 
+  // never is a subtype of any concrete type
   #[test]
-  fn never_accepted_by_any_type() {
+  fn never_should_be_subtype_of_any_concrete_typ() {
     let db = make_db();
     let never_typ: TdTypEnum = get_never_typ(&db).into();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
@@ -900,7 +909,7 @@ mod tests {
   }
 
   #[test]
-  fn never_accepted_by_sum() {
+  fn never_should_be_subtype_of_sum_typ() {
     let db = make_db();
     let never_typ: TdTypEnum = get_never_typ(&db).into();
     let string_or_number_typ = create_sum_typ(
@@ -911,17 +920,18 @@ mod tests {
   }
 
   #[test]
-  fn nothing_accepted_by_never() {
+  fn no_concrete_typ_should_be_subtype_of_never() {
     let db = make_db();
     let never_typ: TdTypEnum = get_never_typ(&db).into();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     assert!(!is_subtyp_of(&db, &string_typ, &never_typ));
   }
 
-  // Lit sum (enum) tests
+  /* literal sum (enum) */
 
+  // a matching literal is a subtype of the literal-sum enum
   #[test]
-  fn literal_sum_accepts_matching_literal() {
+  fn literal_sum_should_accept_matching_literal() {
     let db = make_db();
     let status_typ = create_sum_typ(
       &db,
@@ -935,7 +945,7 @@ mod tests {
   }
 
   #[test]
-  fn literal_sum_rejects_non_matching_literal() {
+  fn literal_sum_should_reject_non_matching_literal() {
     let db = make_db();
     let status_typ = create_sum_typ(
       &db,
@@ -948,9 +958,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &archived_typ, &status_typ));
   }
 
-  // String accepts sum of string literals
+  // string accepts a sum of string literals (all members widen to string)
   #[test]
-  fn string_accepts_sum_of_string_literals() {
+  fn string_typ_should_accept_sum_of_string_literals() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let status_typ = create_sum_typ(
@@ -963,9 +973,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &status_typ, &string_typ));
   }
 
-  // String rejects sum with non-string member
+  // string rejects a sum that includes a non-string member
   #[test]
-  fn string_rejects_mixed_sum() {
+  fn string_typ_should_reject_mixed_sum() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let mixed_typ = create_sum_typ(
@@ -975,10 +985,11 @@ mod tests {
     assert!(!is_subtyp_of(&db, &mixed_typ, &string_typ));
   }
 
-  // List type tests
+  /* list type covariance */
 
+  // list[T] is a subtype of list[T] (identity)
   #[test]
-  fn list_accepts_same_element_typ() {
+  fn list_typ_should_accept_same_element_typ() {
     let db = make_db();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
       .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())])
@@ -990,7 +1001,7 @@ mod tests {
   }
 
   #[test]
-  fn list_accepts_covariant_element_typ() {
+  fn list_typ_should_accept_covariant_element_typ() {
     let db = make_db();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
       .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())])
@@ -1002,7 +1013,7 @@ mod tests {
   }
 
   #[test]
-  fn list_rejects_wider_element_typ() {
+  fn list_typ_should_reject_wider_element_typ() {
     let db = make_db();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
       .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())])
@@ -1014,7 +1025,7 @@ mod tests {
   }
 
   #[test]
-  fn list_rejects_different_element_typ() {
+  fn list_typ_should_reject_different_element_typ() {
     let db = make_db();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
       .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())])
@@ -1026,7 +1037,7 @@ mod tests {
   }
 
   #[test]
-  fn untyped_list_accepts_any_list() {
+  fn untyped_list_should_accept_any_typed_list() {
     let db = make_db();
     let untyped: TdTypEnum = get_list_typ(&db).into();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
@@ -1036,7 +1047,7 @@ mod tests {
   }
 
   #[test]
-  fn typed_list_rejects_untyped_list() {
+  fn typed_list_should_reject_untyped_list() {
     let db = make_db();
     let untyped: TdTypEnum = get_list_typ(&db).into();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
@@ -1045,10 +1056,11 @@ mod tests {
     assert!(!is_subtyp_of(&db, &untyped, &list_string_typ));
   }
 
-  // Dict type tests
+  /* dict type covariance */
 
+  // dict[K, V] is a subtype of dict[K, V] (identity)
   #[test]
-  fn dict_accepts_same_value_typ() {
+  fn dict_typ_should_accept_same_value_typ() {
     let db = make_db();
     let dict_string_typ: TdTypEnum = get_dict_typ(&db)
       .instantiate(
@@ -1072,7 +1084,7 @@ mod tests {
   }
 
   #[test]
-  fn dict_accepts_covariant_key_and_value_typs() {
+  fn dict_typ_should_accept_covariant_key_and_value_typs() {
     let db = make_db();
     let dict_string_typ: TdTypEnum = get_dict_typ(&db)
       .instantiate(
@@ -1096,7 +1108,7 @@ mod tests {
   }
 
   #[test]
-  fn dict_rejects_wider_value_type() {
+  fn dict_typ_should_reject_wider_value_typ() {
     let db = make_db();
     let dict_string_typ: TdTypEnum = get_dict_typ(&db)
       .instantiate(
@@ -1120,7 +1132,7 @@ mod tests {
   }
 
   #[test]
-  fn dict_rejects_different_value_type() {
+  fn dict_typ_should_reject_different_value_typ() {
     let db = make_db();
     let dict_string_typ: TdTypEnum = get_dict_typ(&db)
       .instantiate(
@@ -1144,7 +1156,7 @@ mod tests {
   }
 
   #[test]
-  fn untyped_dict_accepts_typed_dict() {
+  fn untyped_dict_should_accept_any_typed_dict() {
     let db = make_db();
     let untyped: TdTypEnum = get_dict_typ(&db).into();
     let dict_string_typ: TdTypEnum = get_dict_typ(&db)
@@ -1160,7 +1172,7 @@ mod tests {
   }
 
   #[test]
-  fn typed_dict_rejects_untyped_dict() {
+  fn typed_dict_should_reject_untyped_dict() {
     let db = make_db();
     let untyped: TdTypEnum = get_dict_typ(&db).into();
     let dict_string_typ: TdTypEnum = get_dict_typ(&db)
@@ -1175,10 +1187,11 @@ mod tests {
     assert!(!is_subtyp_of(&db, &untyped, &dict_string_typ));
   }
 
-  // String accepts date/time subtypes
+  /* string subsumes date/time types */
 
+  // date is a subtype of string
   #[test]
-  fn string_accepts_date() {
+  fn date_typ_should_be_subtype_of_string_typ() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let date_typ: TdTypEnum = get_date_typ(&db).into();
@@ -1186,7 +1199,7 @@ mod tests {
   }
 
   #[test]
-  fn string_accepts_datetime() {
+  fn datetime_typ_should_be_subtype_of_string_typ() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let datetime_typ: TdTypEnum = get_datetime_typ(&db).into();
@@ -1194,7 +1207,7 @@ mod tests {
   }
 
   #[test]
-  fn string_accepts_time() {
+  fn time_typ_should_be_subtype_of_string_typ() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let time_typ: TdTypEnum = get_time_typ(&db).into();
@@ -1202,17 +1215,18 @@ mod tests {
   }
 
   #[test]
-  fn date_rejects_string() {
+  fn date_typ_should_not_accept_string_typ() {
     let db = make_db();
     let date_typ: TdTypEnum = get_date_typ(&db).into();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     assert!(!is_subtyp_of(&db, &string_typ, &date_typ));
   }
 
-  // Product type structural subtyping tests
+  /* product type structural subtyping */
 
+  // product with identical fields is a subtype
   #[test]
-  fn product_accepts_matching_product() {
+  fn product_typ_should_accept_matching_product() {
     let db = make_db();
     let expected_typ: TdTypEnum = TdProductTyp::new(
       &db,
@@ -1236,7 +1250,7 @@ mod tests {
   }
 
   #[test]
-  fn product_rejects_missing_required_field() {
+  fn product_typ_should_reject_missing_required_field() {
     let db = make_db();
     let expected_typ: TdTypEnum = TdProductTyp::new(
       &db,
@@ -1252,7 +1266,7 @@ mod tests {
   }
 
   #[test]
-  fn product_accepts_missing_nullable_field() {
+  fn product_typ_should_accept_missing_nullable_field() {
     let db = make_db();
     let nullable_string = create_sum_typ(
       &db,
@@ -1269,7 +1283,7 @@ mod tests {
   }
 
   #[test]
-  fn product_rejects_wrong_field_type() {
+  fn product_typ_should_reject_wrong_field_type() {
     let db = make_db();
     let expected_typ: TdTypEnum = TdProductTyp::new(
       &db,
@@ -1292,9 +1306,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
-  // Product accepts superset of fields
+  // product with extra fields is a subtype (structural width)
   #[test]
-  fn product_accepts_superset_fields() {
+  fn product_typ_should_accept_superset_of_fields() {
     let db = make_db();
     let expected_typ: TdTypEnum = TdProductTyp::new(
       &db,
@@ -1323,10 +1337,11 @@ mod tests {
     assert!(is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
-  // Schema is assignable to matching product (one-way opaque)
+  /* schema vs product cross-typing */
 
+  // schema is assignable to a matching product but the reverse is not
   #[test]
-  fn schema_accepts_matching_product() {
+  fn schema_typ_should_be_assignable_to_matching_product_typ() {
     let db = make_db();
     let schema_typ: TdTypEnum = TdSchemaTyp::new(
       &db,
@@ -1359,8 +1374,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &product_typ, &schema_typ));
   }
 
+  // schema does not accept a product type as subtype of itself
   #[test]
-  fn schema_rejects_product_with_wrong_field() {
+  fn schema_typ_should_reject_product_as_subtype_of_schema() {
     let db = make_db();
     let schema_typ: TdTypEnum = TdSchemaTyp::new(
       &db,
@@ -1391,16 +1407,20 @@ mod tests {
     assert!(is_subtyp_of(&db, &schema_typ, &product_typ));
   }
 
+  /* type rejection: concrete types reject wrong-kind supertypes */
+
+  // null does not accept non-null types
   #[test]
-  fn null_rejects_non_null() {
+  fn null_typ_should_reject_non_null() {
     let db = make_db();
     let null_typ: TdTypEnum = get_null_typ(&db).into();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     assert!(!is_subtyp_of(&db, &string_typ, &null_typ));
   }
 
+  // list does not accept non-list types
   #[test]
-  fn list_rejects_non_list() {
+  fn list_typ_should_reject_non_list() {
     let db = make_db();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
       .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())])
@@ -1409,8 +1429,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &string_typ, &list_string_typ));
   }
 
+  // dict does not accept non-dict types
   #[test]
-  fn dict_rejects_non_dict() {
+  fn dict_typ_should_reject_non_dict() {
     let db = make_db();
     let dict_typ: TdTypEnum = get_dict_typ(&db)
       .instantiate(
@@ -1425,33 +1446,37 @@ mod tests {
     assert!(!is_subtyp_of(&db, &string_typ, &dict_typ));
   }
 
-  // is_type tests
+  /* is_type metatype checks */
 
+  // primitive types are not metatypes
   #[test]
-  fn builtin_typ_is_typ() {
+  fn builtin_typ_should_not_be_metatype() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     assert!(!string_typ.is_typ(&db), "string is not a metatype");
   }
 
+  // type itself is a metatype
   #[test]
-  fn typ_typ_is_typ() {
+  fn typ_typ_should_be_metatype() {
     let db = make_db();
     let typ_typ: TdTypEnum = get_typ_typ(&db).into();
     assert!(typ_typ.is_typ(&db), "type is a metatype");
   }
 
+  // schema_meta is a metatype (subtype of type)
   #[test]
-  fn schema_is_typ() {
+  fn schema_meta_should_be_metatype() {
     let db = make_db();
     let schema: TdTypEnum = get_schema_meta_typ(&db).into();
     assert!(schema.is_typ(&db), "schema is a metatype (subtype of type)");
   }
 
-  // Function type variance
+  /* function type variance */
 
+  // identical function signatures are subtypes of each other
   #[test]
-  fn func_accepts_same_signature() {
+  fn func_typ_should_accept_same_signature() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1462,8 +1487,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &func_typ2, &func_typ));
   }
 
+  // return type is covariant: narrower return is a subtype
   #[test]
-  fn func_accepts_covariant_return() {
+  fn func_typ_should_accept_covariant_return() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let literal_typ: TdTypEnum = create_lit_string(&db, "hello");
@@ -1475,8 +1501,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
+  // wider return type is not a subtype
   #[test]
-  fn func_rejects_wider_return() {
+  fn func_typ_should_reject_wider_return() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1488,8 +1515,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
+  // parameter type is contravariant: wider param is a subtype
   #[test]
-  fn func_accepts_contravariant_param() {
+  fn func_typ_should_accept_contravariant_param() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let literal_typ: TdTypEnum = create_lit_string(&db, "hello");
@@ -1503,8 +1531,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
+  // narrower parameter type is not a subtype (contravariance)
   #[test]
-  fn func_rejects_narrower_param() {
+  fn func_typ_should_reject_narrower_param() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let literal_typ: TdTypEnum = create_lit_string(&db, "hello");
@@ -1518,8 +1547,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
+  // different arity is not a subtype
   #[test]
-  fn func_rejects_arity_mismatch() {
+  fn func_typ_should_reject_arity_mismatch() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1530,7 +1560,7 @@ mod tests {
     assert!(!is_subtyp_of(&db, &actual_typ, &expected_typ));
   }
 
-  // Type variable (TdFreeVariableType) tests
+  /* type variable (free variable) subtyping */
 
   fn get_test_site(
     db: &TypedownDatabase,
@@ -1540,8 +1570,9 @@ mod tests {
     crate::db::derived::parse_file::parse_file(db, project, file).ast(db)
   }
 
+  // a free variable is only a subtype of itself, not of a different variable
   #[test]
-  fn typ_variable_strict_equality() {
+  fn free_variable_should_only_be_subtype_of_itself() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let string_typ: TdTypEnum = get_string_typ(&db).into();
@@ -1566,8 +1597,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &variable1, &variable2));
   }
 
+  // a free variable is a subtype of its upper bound but not of an unrelated type
   #[test]
-  fn typ_variable_bounded_delegation() {
+  fn free_variable_should_be_subtype_of_its_upper_bound() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let string_typ: TdTypEnum = get_string_typ(&db).into();
@@ -1584,8 +1616,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &variable, &number_typ));
   }
 
+  // a concrete type is not a subtype of a free variable
   #[test]
-  fn typ_variable_unbound_rejects_concrete_typ() {
+  fn free_variable_should_not_accept_concrete_type_as_subtype() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let string_typ: TdTypEnum = get_string_typ(&db).into();
@@ -1600,8 +1633,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &string_typ, &variable));
   }
 
+  // a free variable with another variable as its upper bound is transitively bounded
   #[test]
-  fn typ_variable_transitive_variable_bound() {
+  fn free_variable_should_propagate_bound_transitively() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let bound2 = TdBoundVariableTyp::new(
@@ -1625,8 +1659,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &variable2, &variable1));
   }
 
+  // same bound at different instantiation sites produces distinct non-subtype variables
   #[test]
-  fn check_free_variable_different_sites_are_not_subtypes() {
+  fn free_variable_at_different_sites_should_not_be_subtypes_of_each_other() {
     let (db, project, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
     let files: Vec<_> = project.files(&db).values().copied().collect();
     let site_a = get_test_site(&db, project, files[0]);
@@ -1657,10 +1692,11 @@ mod tests {
     assert!(!is_subtyp_of(&db, &variable_b, &variable_a));
   }
 
-  // Existential type precheck test
+  /* existential type subtyping */
 
+  // a bare type that matches the existential body satisfies the existential
   #[test]
-  fn existential_supertyp_witnesses_body() {
+  fn existential_should_be_satisfied_by_matching_bare_type() {
     let db = make_db();
     let list_string_typ: TdTypEnum = get_list_typ(&db)
       .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())])
@@ -1677,8 +1713,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &list_string_typ, &existential_typ));
   }
 
+  // existential as subtype: delegates to bound variable upper bound
   #[test]
-  fn existential_subtyp_bounded_body() {
+  fn existential_as_subtype_should_delegate_to_upper_bound() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let object_typ: TdTypEnum = get_obj_typ(&db).into();
@@ -1735,8 +1772,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &existential_list_typ, &list_string));
   }
 
+  // witness solving must satisfy the declared bound across all positions
   #[test]
-  fn existential_witness_bound_accumulation() {
+  fn existential_should_enforce_bound_on_solved_witness() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1824,8 +1862,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &func_number_string, &existential_func));
   }
 
+  // multi-parameter existentials solve each witness independently
   #[test]
-  fn existential_multi_param_and_nested() {
+  fn existential_should_solve_multiple_witnesses_independently() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1926,8 +1965,9 @@ mod tests {
     ));
   }
 
+  // existential is subtype of a wider existential when bound is narrower
   #[test]
-  fn existential_vs_existential_subtyping() {
+  fn existential_should_be_subtype_of_existential_with_wider_bound() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let object_typ: TdTypEnum = get_obj_typ(&db).into();
@@ -1978,8 +2018,9 @@ mod tests {
     assert!(!is_subtyp_of(&db, &existential_obj, &existential_string));
   }
 
+  // bare type and existential interact correctly in both directions
   #[test]
-  fn bare_typ_and_existential_reciprocal_subtyping() {
+  fn existential_should_interact_correctly_with_bare_type_in_both_directions() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let object_typ: TdTypEnum = get_obj_typ(&db).into();
@@ -2054,17 +2095,19 @@ mod tests {
     get_lit_typ(db, LitValue::Typ(typ)).into()
   }
 
-  // Rule 1
+  // rule 1: lit<A> <: lit<B> only if A == B
 
+  // lit<T> is a subtype of itself
   #[test]
-  fn lit_typ_subtype_of_itself() {
+  fn lit_typ_should_be_subtype_of_itself() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     assert!(is_subtyp_of(&db, &lit_string, &lit_string));
   }
 
+  // lit<A> is not a subtype of lit<B> when A != B
   #[test]
-  fn lit_typ_not_subtype_of_different_lit_typ() {
+  fn lit_typ_should_not_be_subtype_of_different_lit_typ() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     let lit_number = create_lit_typ(&db, get_number_typ(&db).into());
@@ -2072,10 +2115,11 @@ mod tests {
     assert!(!is_subtyp_of(&db, &lit_number, &lit_string));
   }
 
-  // Rule 2
+  // rule 2: lit<A> <: B iff A is an instance of B
 
+  // lit<string_typ> is a subtype of type (string_typ's runtime type)
   #[test]
-  fn lit_typ_subtype_of_underlying() {
+  fn lit_typ_should_be_subtype_of_its_runtime_type() {
     let db = make_db();
     // string_typ has type TdTypTyp, so lit<string> <: type
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
@@ -2083,24 +2127,27 @@ mod tests {
     assert!(is_subtyp_of(&db, &lit_string, &typ_typ));
   }
 
+  // lit<T> is a subtype of obj (universal type)
   #[test]
-  fn lit_typ_subtype_of_obj() {
+  fn lit_typ_should_be_subtype_of_obj() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     let obj: TdTypEnum = get_obj_typ(&db).into();
     assert!(is_subtyp_of(&db, &lit_string, &obj));
   }
 
+  // lit<T> is not a subtype of an unrelated type
   #[test]
-  fn lit_typ_not_subtype_of_unrelated() {
+  fn lit_typ_should_not_be_subtype_of_unrelated_type() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     let number: TdTypEnum = get_number_typ(&db).into();
     assert!(!is_subtyp_of(&db, &lit_string, &number));
   }
 
+  // lit<schema_meta> is a subtype of type since schema_meta's runtime type is type
   #[test]
-  fn lit_schema_meta_subtype_of_schema_meta_underlying() {
+  fn lit_schema_meta_should_be_subtype_of_typ_typ() {
     let db = make_db();
     // schema_meta has type TdTypTyp, so lit<schema_meta> <: type
     let lit_schema_meta = create_lit_typ(&db, get_schema_meta_typ(&db).into());
@@ -2108,36 +2155,40 @@ mod tests {
     assert!(is_subtyp_of(&db, &lit_schema_meta, &typ_typ));
   }
 
-  // Rule 3
+  // rule 3: A <: lit<B> never (except identity and never)
 
+  // type is not a subtype of lit<T>
   #[test]
-  fn typ_not_subtype_of_lit_typ() {
+  fn typ_typ_should_not_be_subtype_of_lit_typ() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     let typ_typ: TdTypEnum = get_typ_typ(&db).into();
     assert!(!is_subtyp_of(&db, &typ_typ, &lit_string));
   }
 
+  // obj is not a subtype of lit<T>
   #[test]
-  fn obj_not_subtype_of_lit_typ() {
+  fn obj_should_not_be_subtype_of_lit_typ() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     let obj: TdTypEnum = get_obj_typ(&db).into();
     assert!(!is_subtyp_of(&db, &obj, &lit_string));
   }
 
+  // never is a subtype of everything, including lit<T>
   #[test]
-  fn never_subtype_of_lit_typ() {
+  fn never_should_be_subtype_of_lit_typ() {
     let db = make_db();
     let lit_string = create_lit_typ(&db, get_string_typ(&db).into());
     let never: TdTypEnum = get_never_typ(&db).into();
     assert!(is_subtyp_of(&db, &never, &lit_string));
   }
 
-  // Rule 2 with real schema: lit<Person> <: schema_meta
+  // lit<Schema> subtyping with real schemas
 
+  // lit<Person> is a subtype of schema_meta since Person is a schema
   #[test]
-  fn lit_schema_subtype_of_schema_meta() {
+  fn lit_schema_should_be_subtype_of_schema_meta() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).unwrap();
     let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
@@ -2148,8 +2199,9 @@ mod tests {
     assert!(is_subtyp_of(&db, &lit_person, &schema_meta));
   }
 
+  // lit<Person> and lit<Student> are not subtypes of each other even if Student extends Person
   #[test]
-  fn lit_schema_not_subtype_of_different_lit_schema() {
+  fn lit_schema_should_not_be_subtype_of_different_lit_schema() {
     let (db, project, _) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
 
     let person_file = *project

@@ -1,153 +1,164 @@
 use super::{parse_body, parse_body_with_diagnostics};
 use crate::syntax::diagnostic::*;
-use expect_test::expect;
 
+/* comments */
+
+// Simple comment produces MdComment node inside paragraph
 #[test]
-fn parse_comment_simple() {
+fn parse_body_should_produce_comment_node_for_double_percent_syntax() {
   let tree = parse_body(
     r#"%%hidden%%
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdComment
-              "%%"
-              "hidden"
-              "%%"))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdComment
+        "%%"
+        "hidden"
+        "%%"))
+    "\n"))"#
+  );
 }
 
+// Comment inline in paragraph produces MdComment between MdText nodes
 #[test]
-fn parse_comment_in_paragraph() {
+fn parse_body_should_produce_comment_node_surrounded_by_text_in_paragraph() {
   let tree = parse_body(
     r#"before %%hidden%% after
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdText
-              "before"
-              " ")
-            (MdComment
-              "%%"
-              "hidden"
-              "%%")
-            (MdText
-              " "
-              "after"))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdText
+        "before"
+        " ")
+      (MdComment
+        "%%"
+        "hidden"
+        "%%")
+      (MdText
+        " "
+        "after"))
+    "\n"))"#
+  );
 }
 
+// Multi-word comment produces MdComment with multiple text tokens
 #[test]
-fn parse_comment_multiword() {
+fn parse_body_should_produce_comment_node_with_multiple_tokens_for_multiword_content() {
   let tree = parse_body(
     r#"%%this is a longer hidden comment%%
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdComment
-              "%%"
-              "this"
-              " "
-              "is"
-              " "
-              "a"
-              " "
-              "longer"
-              " "
-              "hidden"
-              " "
-              "comment"
-              "%%"))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdComment
+        "%%"
+        "this"
+        " "
+        "is"
+        " "
+        "a"
+        " "
+        "longer"
+        " "
+        "hidden"
+        " "
+        "comment"
+        "%%"))
+    "\n"))"#
+  );
 }
 
+// Comment inside heading produces MdComment inside MdHeading
 #[test]
-fn parse_comment_in_heading() {
+fn parse_body_should_produce_comment_node_inside_heading() {
   let tree = parse_body(
     r#"## Visible %%hidden%% heading
 "#,
   );
-  expect![[r###"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdHeading
-            "##"
-            " "
-            (MdText
-              "Visible"
-              " ")
-            (MdComment
-              "%%"
-              "hidden"
-              "%%")
-            (MdText
-              " "
-              "heading"))
-          "\n"))"###]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r###"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdHeading
+      "##"
+      " "
+      (MdText
+        "Visible"
+        " ")
+      (MdComment
+        "%%"
+        "hidden"
+        "%%")
+      (MdText
+        " "
+        "heading"))
+    "\n"))"###
+  );
 }
 
+// Unclosed comment produces MdComment with newline closer and UnclosedComment diagnostic
 #[test]
-fn parse_comment_unclosed() {
+fn parse_body_should_emit_unclosed_comment_diagnostic_for_comment_without_closing_delimiter() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"%%unclosed
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdComment
-              "%%"
-              "unclosed"
-              "\n"))))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdComment
+        "%%"
+        "unclosed"
+        "\n"))))"#
+  );
   assert!(
     diagnostics
       .iter()

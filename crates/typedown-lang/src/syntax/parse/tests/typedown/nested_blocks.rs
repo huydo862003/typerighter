@@ -1,10 +1,10 @@
-use expect_test::expect;
+use super::super::utils::*;
 
-use super::super::helpers::*;
+/* container nested in lists */
 
 // Container block nested inside a bullet list item
 #[test]
-fn parse_container_nested_in_bullet_list() {
+fn parse_container_nested_in_bullet_list_should_produce_correct_tree() {
   let input = "- item
   ::: info
   content here
@@ -16,48 +16,49 @@ fn parse_container_nested_in_bullet_list() {
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        (MdContainerBlock
+          ":::"
+          " "
+          "info"
+          "\n"
+          (MdContainerSlot
+            (MdPrefix
               " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              (MdPrefix
+              " ")
+            (MdParagraph
+              (MdText
+                "content"
                 " "
-                " ")
-              (MdContainerBlock
-                ":::"
-                " "
-                "info"
-                "\n"
-                (MdContainerSlot
-                  (MdPrefix
-                    " "
-                    " ")
-                  (MdParagraph
-                    (MdText
-                      "content"
-                      " "
-                      "here")))
-                "\n"
-                (MdPrefix
-                  " "
-                  " ")
-                ":::")))
-          "\n"))"#]]
-  .assert_eq(&tree);
+                "here")))
+          "\n"
+          (MdPrefix
+            " "
+            " ")
+          ":::")))
+    "\n"))"#
+  );
 }
 
 // Container block nested inside an ordered list item
 // 2-space indent: 1 for list prefix, 1 consumed by consume_md_indent
 #[test]
-fn parse_container_nested_in_ordered_list() {
+fn parse_container_nested_in_ordered_list_should_produce_correct_tree() {
   let input = "1. item
    ::: info
    content here
@@ -69,51 +70,52 @@ fn parse_container_nested_in_ordered_list() {
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdOrderedList
-            (MdOrderedListItem
-              "1"
-              "."
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdOrderedList
+      (MdOrderedListItem
+        "1"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        (MdPrefix
+          " "
+          " "
+          " ")
+        (MdContainerBlock
+          ":::"
+          " "
+          "info"
+          "\n"
+          (MdContainerSlot
+            (MdPrefix
               " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              (MdPrefix
+              " "
+              " ")
+            (MdParagraph
+              (MdText
+                "content"
                 " "
-                " "
-                " ")
-              (MdContainerBlock
-                ":::"
-                " "
-                "info"
-                "\n"
-                (MdContainerSlot
-                  (MdPrefix
-                    " "
-                    " "
-                    " ")
-                  (MdParagraph
-                    (MdText
-                      "content"
-                      " "
-                      "here")))
-                "\n"
-                (MdPrefix
-                  " "
-                  " "
-                  " ")
-                ":::")))
-          "\n"))"#]]
-  .assert_eq(&tree);
+                "here")))
+          "\n"
+          (MdPrefix
+            " "
+            " "
+            " ")
+          ":::")))
+    "\n"))"#
+  );
 }
 
 // Container closing fence at wrong indentation should not hang the parser
 #[test]
-fn parse_container_misindented_closing_fence() {
+fn parse_container_misindented_closing_fence_should_emit_diagnostic() {
   let input = "- Item one.
   ::: details Title
   Content.
@@ -122,53 +124,54 @@ fn parse_container_misindented_closing_fence() {
 ";
   let (ast, diagnostics) = parse(input);
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "Item"
+            " "
+            "one"
+            "."))
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        (MdContainerBlock
+          ":::"
+          " "
+          "details"
+          " "
+          "Title"
+          "\n"
+          (MdContainerSlot
+            (MdPrefix
               " "
-              (MdParagraph
-                (MdText
-                  "Item"
-                  " "
-                  "one"
-                  "."))
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              (MdContainerBlock
-                ":::"
-                " "
-                "details"
-                " "
-                "Title"
-                "\n"
-                (MdContainerSlot
-                  (MdPrefix
-                    " "
-                    " ")
-                  (MdParagraph
-                    (MdText
-                      "Content"
-                      ".")))
-                "\n"
-                ":::"))
-            "\n"
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "Item"
-                  " "
-                  "two"
-                  "."))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+              " ")
+            (MdParagraph
+              (MdText
+                "Content"
+                ".")))
+          "\n"
+          ":::"))
+      "\n"
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "Item"
+            " "
+            "two"
+            "."))))
+    "\n"))"#
+  );
   assert_eq!(
     diagnostics.len(),
     1,
@@ -181,9 +184,11 @@ fn parse_container_misindented_closing_fence() {
   );
 }
 
+/* loose lists nested in block contexts */
+
 // Nested bullet list with blank line separator and 2-space indent (loose list item)
 #[test]
-fn parse_nested_bullet_list_with_blank_line() {
+fn parse_nested_bullet_list_with_blank_line_should_nest_child_inside_parent() {
   let input = "- Parent item.
 
   - Child one.
@@ -195,55 +200,56 @@ fn parse_nested_bullet_list_with_blank_line() {
     diagnostics.is_empty(),
     "should produce no diagnostics: {diagnostics:?}",
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "Parent"
-                  " "
-                  "item"
-                  "."))
-              "\n"
-              "\n"
-              (MdPrefix
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "Parent"
+            " "
+            "item"
+            "."))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        (MdBulletList
+          (MdBulletListItem
+            "-"
+            " "
+            (MdParagraph
+              (MdText
+                "Child"
                 " "
-                " ")
-              (MdBulletList
-                (MdBulletListItem
-                  "-"
-                  " "
-                  (MdParagraph
-                    (MdText
-                      "Child"
-                      " "
-                      "one"
-                      ".")))
-                "\n"
-                (MdPrefix
-                  " "
-                  " ")
-                (MdBulletListItem
-                  "-"
-                  " "
-                  (MdParagraph
-                    (MdText
-                      "Child"
-                      " "
-                      "two"
-                      "."))))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+                "one"
+                ".")))
+          "\n"
+          (MdPrefix
+            " "
+            " ")
+          (MdBulletListItem
+            "-"
+            " "
+            (MdParagraph
+              (MdText
+                "Child"
+                " "
+                "two"
+                "."))))))
+    "\n"))"#
+  );
 }
 
 // Loose bullet list: blank line + indented bullet nests inside parent in blockquote
 #[test]
-fn parse_loose_bullet_list_nested_in_blockquote() {
+fn parse_loose_bullet_list_nested_in_blockquote_should_nest_child_inside_parent() {
   let input = "> - Parent.
 >
 >   - Child one.
@@ -253,62 +259,63 @@ fn parse_loose_bullet_list_nested_in_blockquote() {
   let tree = render_tree(&ast);
   assert!(diagnostics.is_empty(), "no diagnostics: {diagnostics:?}");
   // blank line in blockquote should nest child list inside parent item
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBlockquote
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBlockquote
+      ">"
+      " "
+      (MdBulletList
+        (MdBulletListItem
+          "-"
+          " "
+          (MdParagraph
+            (MdText
+              "Parent"
+              "."))
+          "\n"
+          (MdPrefix
+            ">")
+          "\n"
+          (MdPrefix
             ">"
             " "
-            (MdBulletList
-              (MdBulletListItem
-                "-"
-                " "
-                (MdParagraph
-                  (MdText
-                    "Parent"
-                    "."))
-                "\n"
-                (MdPrefix
-                  ">")
-                "\n"
-                (MdPrefix
-                  ">"
+            " "
+            " ")
+          (MdBulletList
+            (MdBulletListItem
+              "-"
+              " "
+              (MdParagraph
+                (MdText
+                  "Child"
                   " "
+                  "one"
+                  ".")))
+            "\n"
+            (MdPrefix
+              ">"
+              " "
+              " "
+              " ")
+            (MdBulletListItem
+              "-"
+              " "
+              (MdParagraph
+                (MdText
+                  "Child"
                   " "
-                  " ")
-                (MdBulletList
-                  (MdBulletListItem
-                    "-"
-                    " "
-                    (MdParagraph
-                      (MdText
-                        "Child"
-                        " "
-                        "one"
-                        ".")))
-                  "\n"
-                  (MdPrefix
-                    ">"
-                    " "
-                    " "
-                    " ")
-                  (MdBulletListItem
-                    "-"
-                    " "
-                    (MdParagraph
-                      (MdText
-                        "Child"
-                        " "
-                        "two"
-                        ".")))))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+                  "two"
+                  ".")))))))
+    "\n"))"#
+  );
 }
 
 // Loose ordered list: blank line + indented ordered item nests inside parent in blockquote
 #[test]
-fn parse_loose_ordered_list_nested_in_blockquote() {
+fn parse_loose_ordered_list_nested_in_blockquote_should_nest_child_inside_parent() {
   let input = "> 1. Parent.
 >
 >    1. Child.
@@ -318,63 +325,64 @@ fn parse_loose_ordered_list_nested_in_blockquote() {
   let tree = render_tree(&ast);
   assert!(diagnostics.is_empty(), "no diagnostics: {diagnostics:?}");
   // blank line in blockquote should nest child ordered list inside parent item
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBlockquote
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBlockquote
+      ">"
+      " "
+      (MdOrderedList
+        (MdOrderedListItem
+          "1"
+          "."
+          " "
+          (MdParagraph
+            (MdText
+              "Parent"
+              "."))
+          "\n"
+          (MdPrefix
+            ">")
+          "\n"
+          (MdPrefix
             ">"
             " "
-            (MdOrderedList
-              (MdOrderedListItem
-                "1"
-                "."
-                " "
-                (MdParagraph
-                  (MdText
-                    "Parent"
-                    "."))
-                "\n"
-                (MdPrefix
-                  ">")
-                "\n"
-                (MdPrefix
-                  ">"
-                  " "
-                  " "
-                  " "
-                  " ")
-                (MdOrderedList
-                  (MdOrderedListItem
-                    "1"
-                    "."
-                    " "
-                    (MdParagraph
-                      (MdText
-                        "Child"
-                        ".")))
-                  "\n"
-                  (MdPrefix
-                    ">"
-                    " "
-                    " "
-                    " "
-                    " ")
-                  (MdOrderedListItem
-                    "2"
-                    "."
-                    " "
-                    (MdParagraph
-                      (MdText
-                        "Child"
-                        ".")))))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+            " "
+            " "
+            " ")
+          (MdOrderedList
+            (MdOrderedListItem
+              "1"
+              "."
+              " "
+              (MdParagraph
+                (MdText
+                  "Child"
+                  ".")))
+            "\n"
+            (MdPrefix
+              ">"
+              " "
+              " "
+              " "
+              " ")
+            (MdOrderedListItem
+              "2"
+              "."
+              " "
+              (MdParagraph
+                (MdText
+                  "Child"
+                  ".")))))))
+    "\n"))"#
+  );
 }
 
 // Loose bullet list nested inside a container
 #[test]
-fn parse_loose_bullet_list_nested_in_container() {
+fn parse_loose_bullet_list_nested_in_container_should_nest_child_inside_parent() {
   let input = "::: note
 - Parent.
 
@@ -385,46 +393,47 @@ fn parse_loose_bullet_list_nested_in_container() {
   let tree = render_tree(&ast);
   assert!(diagnostics.is_empty(), "no diagnostics: {diagnostics:?}");
   // blank line in container should nest child list inside parent item
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdContainerBlock
-            ":::"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdContainerBlock
+      ":::"
+      " "
+      "note"
+      "\n"
+      (MdContainerSlot
+        (MdBulletList
+          (MdBulletListItem
+            "-"
             " "
-            "note"
+            (MdParagraph
+              (MdText
+                "Parent"
+                "."))
             "\n"
-            (MdContainerSlot
-              (MdBulletList
-                (MdBulletListItem
-                  "-"
-                  " "
-                  (MdParagraph
-                    (MdText
-                      "Parent"
-                      "."))
-                  "\n"
-                  "\n"
-                  (MdPrefix
-                    " "
-                    " ")
-                  (MdBulletList
-                    (MdBulletListItem
-                      "-"
-                      " "
-                      (MdParagraph
-                        (MdText
-                          "Child"
-                          ".")))))))
             "\n"
-            ":::")
-          "\n"))"#]]
-  .assert_eq(&tree);
+            (MdPrefix
+              " "
+              " ")
+            (MdBulletList
+              (MdBulletListItem
+                "-"
+                " "
+                (MdParagraph
+                  (MdText
+                    "Child"
+                    ".")))))))
+      "\n"
+      ":::")
+    "\n"))"#
+  );
 }
 
 // Loose ordered list nested inside a container
 #[test]
-fn parse_loose_ordered_list_nested_in_container() {
+fn parse_loose_ordered_list_nested_in_container_should_nest_child_inside_parent() {
   let input = "::: note
 1. Parent.
 
@@ -435,49 +444,50 @@ fn parse_loose_ordered_list_nested_in_container() {
   let tree = render_tree(&ast);
   assert!(diagnostics.is_empty(), "no diagnostics: {diagnostics:?}");
   // blank line in container should nest child ordered list inside parent item
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdContainerBlock
-            ":::"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdContainerBlock
+      ":::"
+      " "
+      "note"
+      "\n"
+      (MdContainerSlot
+        (MdOrderedList
+          (MdOrderedListItem
+            "1"
+            "."
             " "
-            "note"
+            (MdParagraph
+              (MdText
+                "Parent"
+                "."))
             "\n"
-            (MdContainerSlot
-              (MdOrderedList
-                (MdOrderedListItem
-                  "1"
-                  "."
-                  " "
-                  (MdParagraph
-                    (MdText
-                      "Parent"
-                      "."))
-                  "\n"
-                  "\n"
-                  (MdPrefix
-                    " "
-                    " "
-                    " ")
-                  (MdOrderedList
-                    (MdOrderedListItem
-                      "1"
-                      "."
-                      " "
-                      (MdParagraph
-                        (MdText
-                          "Child"
-                          ".")))))))
             "\n"
-            ":::")
-          "\n"))"#]]
-  .assert_eq(&tree);
+            (MdPrefix
+              " "
+              " "
+              " ")
+            (MdOrderedList
+              (MdOrderedListItem
+                "1"
+                "."
+                " "
+                (MdParagraph
+                  (MdText
+                    "Child"
+                    ".")))))))
+      "\n"
+      ":::")
+    "\n"))"#
+  );
 }
 
 // Container block nested inside a blockquote
 #[test]
-fn parse_container_nested_in_blockquote() {
+fn parse_container_nested_in_blockquote_should_produce_correct_tree() {
   let input = r#"> ::: info
 >  content here
 > :::
@@ -488,40 +498,41 @@ fn parse_container_nested_in_blockquote() {
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBlockquote
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBlockquote
+      ">"
+      " "
+      (MdContainerBlock
+        ":::"
+        " "
+        "info"
+        "\n"
+        (MdContainerSlot
+          (MdPrefix
             ">"
-            " "
-            (MdContainerBlock
-              ":::"
+            " ")
+          (MdParagraph
+            (MdText
               " "
-              "info"
-              "\n"
-              (MdContainerSlot
-                (MdPrefix
-                  ">"
-                  " ")
-                (MdParagraph
-                  (MdText
-                    " "
-                    "content"
-                    " "
-                    "here")))
-              "\n"
-              (MdPrefix
-                ">"
-                " ")
-              ":::"))
-          "\n"))"#]]
-  .assert_eq(&tree);
+              "content"
+              " "
+              "here")))
+        "\n"
+        (MdPrefix
+          ">"
+          " ")
+        ":::"))
+    "\n"))"#
+  );
 }
 
 // Container with slots nested inside a bullet list item
 #[test]
-fn parse_container_with_slots_nested_in_bullet_list() {
+fn parse_container_with_slots_nested_in_bullet_list_should_produce_correct_tree() {
   let input = "- item
   ::: card
   front content
@@ -535,58 +546,59 @@ fn parse_container_with_slots_nested_in_bullet_list() {
     "valid input should produce zero diagnostics, got: {diagnostics:?}"
   );
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter)
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter)
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        (MdContainerBlock
+          ":::"
+          " "
+          "card"
+          "\n"
+          (MdContainerSlot
+            (MdPrefix
               " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              (MdPrefix
+              " ")
+            (MdParagraph
+              (MdText
+                "front"
                 " "
-                " ")
-              (MdContainerBlock
-                ":::"
+                "content")))
+          "\n"
+          (MdPrefix
+            " "
+            " ")
+          (MdContainerSlotSeparator
+            "==="
+            " "
+            "back"
+            "\n")
+          (MdContainerSlot
+            (MdPrefix
+              " "
+              " ")
+            (MdParagraph
+              (MdText
+                "back"
                 " "
-                "card"
-                "\n"
-                (MdContainerSlot
-                  (MdPrefix
-                    " "
-                    " ")
-                  (MdParagraph
-                    (MdText
-                      "front"
-                      " "
-                      "content")))
-                "\n"
-                (MdPrefix
-                  " "
-                  " ")
-                (MdContainerSlotSeparator
-                  "==="
-                  " "
-                  "back"
-                  "\n")
-                (MdContainerSlot
-                  (MdPrefix
-                    " "
-                    " ")
-                  (MdParagraph
-                    (MdText
-                      "back"
-                      " "
-                      "content")))
-                "\n"
-                (MdPrefix
-                  " "
-                  " ")
-                ":::")))
-          "\n"))"#]]
-  .assert_eq(&tree);
+                "content")))
+          "\n"
+          (MdPrefix
+            " "
+            " ")
+          ":::")))
+    "\n"))"#
+  );
 }

@@ -18,6 +18,12 @@ pub struct Database {
   pub storage: QueryStorage,
 }
 
+impl From<QueryStorage> for Database {
+  fn from(storage: QueryStorage) -> Self {
+    Self { storage }
+  }
+}
+
 #[query_interned]
 pub struct IdInput {
   n: usize,

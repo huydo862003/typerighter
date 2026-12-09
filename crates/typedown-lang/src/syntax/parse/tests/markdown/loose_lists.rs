@@ -1,516 +1,290 @@
 use super::{parse_body, parse_body_with_diagnostics};
-use expect_test::expect;
 
-// Loose list: blank line between items keeps items in same list
+/* bullet lists with blank lines */
+
+// Blank line between items keeps items in the same MdBulletList
 #[test]
-fn parse_bullet_list_blank_line_between_items() {
+fn parse_body_should_produce_single_bullet_list_for_items_separated_by_blank_line() {
   let tree = parse_body(
     r#"- item 1
 
 - item 2
 "#,
   );
-  // Both items should be in the same MdBulletList
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "1")))
-            "\n"
-            "\n"
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "2"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"
+            " "
+            "1")))
+      "\n"
+      "\n"
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"
+            " "
+            "2"))))
+    "\n"))"#
+  );
 }
 
-// Loose list item: blank line before continuation paragraph should nest inside li
+// Blank line before continuation paragraph nests paragraph inside list item
 #[test]
-fn parse_bullet_list_blank_line_before_continuation() {
+fn parse_body_should_produce_continuation_paragraph_inside_bullet_list_item_after_blank_line() {
   let tree = parse_body(
     r#"- item 1
 
     continuation
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "1"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              " "
-              " "
-              (MdParagraph
-                (MdText
-                  "continuation"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"
+            " "
+            "1"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        " "
+        " "
+        (MdParagraph
+          (MdText
+            "continuation"))))
+    "\n"))"#
+  );
 }
 
-// Loose list item: blank line before nested list should nest inside li
+// Blank line before nested list nests it inside parent list item
 #[test]
-fn parse_bullet_list_blank_line_before_nested_list() {
+fn parse_body_should_produce_nested_bullet_list_inside_list_item_after_blank_line() {
   let tree = parse_body(
     r#"- parent
 
   - child
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "parent"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              (MdBulletList
-                (MdBulletListItem
-                  "-"
-                  " "
-                  (MdParagraph
-                    (MdText
-                      "child"))))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "parent"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        (MdBulletList
+          (MdBulletListItem
+            "-"
+            " "
+            (MdParagraph
+              (MdText
+                "child"))))))
+    "\n"))"#
+  );
 }
 
-// Loose list item: blank line before blockquote should nest inside li
+// Blank line before blockquote nests it inside list item
 #[test]
-fn parse_bullet_list_blank_line_before_blockquote() {
+fn parse_body_should_produce_blockquote_inside_bullet_list_item_after_blank_line() {
   let (tree, _diagnostics) = parse_body_with_diagnostics(
     r#"- item
 
     > quoted text
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              " "
-              " "
-              (MdBlockquote
-                ">"
-                " "
-                (MdParagraph
-                  (MdText
-                    "quoted"
-                    " "
-                    "text")))))
-          "\n"))"#]]
-  .assert_eq(&tree);
-}
-
-// Loose list item: blank line before multiple continuation paragraphs
-#[test]
-fn parse_bullet_list_blank_line_before_nested_paragraphs() {
-  let tree = parse_body(
-    r#"- item
-
-    first paragraph
-
-    second paragraph
-"#,
-  );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              " "
-              " "
-              (MdParagraph
-                (MdText
-                  "first"
-                  " "
-                  "paragraph"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              " "
-              " "
-              (MdParagraph
-                (MdText
-                  "second"
-                  " "
-                  "paragraph"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
-}
-
-// Ordered list: blank line before continuation paragraph should nest inside li
-#[test]
-fn parse_ordered_list_blank_line_before_continuation() {
-  let tree = parse_body(
-    r#"1. item 1
-
-    continuation
-"#,
-  );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdOrderedList
-            (MdOrderedListItem
-              "1"
-              "."
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "1"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " "
-                " ")
-              " "
-              (MdParagraph
-                (MdText
-                  "continuation"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
-}
-
-// Ordered list: blank line before nested bullet list should nest inside li
-#[test]
-fn parse_ordered_list_blank_line_before_nested_list() {
-  let tree = parse_body(
-    r#"1. parent
-
-  - child
-"#,
-  );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdOrderedList
-            (MdOrderedListItem
-              "1"
-              "."
-              " "
-              (MdParagraph
-                (MdText
-                  "parent"))))
-          "\n"
-          "\n"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        " "
+        " "
+        (MdBlockquote
+          ">"
+          " "
           (MdParagraph
-            " "
-            " "
-            (MdBulletList
-              (MdBulletListItem
-                "-"
-                " "
-                (MdParagraph
-                  (MdText
-                    "child")))))
-          "\n"))"#]]
-  .assert_eq(&tree);
-}
-
-// Ordered list: blank line between items keeps items in same list
-#[test]
-fn parse_ordered_list_blank_line_between_items() {
-  let tree = parse_body(
-    r#"1. item 1
-
-2. item 2
-"#,
+            (MdText
+              "quoted"
+              " "
+              "text")))))
+    "\n"))"#
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdOrderedList
-            (MdOrderedListItem
-              "1"
-              "."
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "1")))
-            "\n"
-            "\n"
-            (MdOrderedListItem
-              "2"
-              "."
-              " "
-              (MdParagraph
-                (MdText
-                  "item"
-                  " "
-                  "2"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
 }
 
-// Ordered list: blank line before blockquote should nest inside li
+// Multiple blank-separated continuation paragraphs all nest inside list item
 #[test]
-fn parse_ordered_list_blank_line_before_blockquote() {
-  let (tree, _diagnostics) = parse_body_with_diagnostics(
-    r#"1. item
-
-    > quoted text
-"#,
-  );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdOrderedList
-            (MdOrderedListItem
-              "1"
-              "."
-              " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " "
-                " ")
-              " "
-              (MdBlockquote
-                ">"
-                " "
-                (MdParagraph
-                  (MdText
-                    "quoted"
-                    " "
-                    "text")))))
-          "\n"))"#]]
-  .assert_eq(&tree);
-}
-
-// Ordered list: blank line before multiple continuation paragraphs
-#[test]
-fn parse_ordered_list_blank_line_before_nested_paragraphs() {
+fn parse_body_should_produce_multiple_continuation_paragraphs_inside_bullet_list_item() {
   let tree = parse_body(
-    r#"1. item
+    r#"- item
 
     first paragraph
 
     second paragraph
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdOrderedList
-            (MdOrderedListItem
-              "1"
-              "."
-              " "
-              (MdParagraph
-                (MdText
-                  "item"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " "
-                " ")
-              " "
-              (MdParagraph
-                (MdText
-                  "first"
-                  " "
-                  "paragraph"))
-              "\n"
-              "\n"
-              (MdPrefix
-                " "
-                " "
-                " ")
-              " "
-              (MdParagraph
-                (MdText
-                  "second"
-                  " "
-                  "paragraph"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        " "
+        " "
+        (MdParagraph
+          (MdText
+            "first"
+            " "
+            "paragraph"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        " "
+        " "
+        (MdParagraph
+          (MdText
+            "second"
+            " "
+            "paragraph"))))
+    "\n"))"#
+  );
 }
 
-// Blank line with trailing spaces should not break list item containment
+// Blank line with trailing spaces does not break list item containment
 #[test]
-fn parse_bullet_list_blank_line_with_spaces() {
+fn parse_body_should_produce_nested_list_inside_bullet_list_item_for_blank_line_with_trailing_spaces()
+ {
   let tree = parse_body(
     r#"- item
    
   - child
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item")
           "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item")
-                "\n"
-                (MdText
-                  " "
-                  " "
-                  " "))
-              "\n"
-              (MdPrefix
-                " "
-                " ")
-              (MdBulletList
-                (MdBulletListItem
-                  "-"
-                  " "
-                  (MdParagraph
-                    (MdText
-                      "child"))))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+          (MdText
+            " "
+            " "
+            " "))
+        "\n"
+        (MdPrefix
+          " "
+          " ")
+        (MdBulletList
+          (MdBulletListItem
+            "-"
+            " "
+            (MdParagraph
+              (MdText
+                "child"))))))
+    "\n"))"#
+  );
 }
 
-// Bullet list item prefix is 2 spaces (matching `- ` width)
+// Two-space continuation line stays inside list item without blank line
 #[test]
-fn parse_bullet_list_continuation_two_space_prefix() {
+fn parse_body_should_produce_continuation_text_in_bullet_list_item_for_two_space_prefix() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"- item
   continuation
@@ -520,35 +294,36 @@ fn parse_bullet_list_continuation_two_space_prefix() {
     diagnostics.is_empty(),
     "should produce no diagnostics, got: {diagnostics:?}"
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item")
           "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
-              " "
-              (MdParagraph
-                (MdText
-                  "item")
-                "\n"
-                (MdText
-                  " "
-                  " "
-                  "continuation"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+          (MdText
+            " "
+            " "
+            "continuation"))))
+    "\n"))"#
+  );
 }
 
-// Content indented beyond prefix is parsed as nested block inside list item
+// Extra-indented content stays in list item paragraph as indented text tokens
 #[test]
-fn parse_extra_indented_paragraph_in_bullet_list() {
+fn parse_body_should_produce_indented_text_inside_bullet_list_item_for_extra_indentation() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"- item
       extra indented paragraph
@@ -558,36 +333,278 @@ fn parse_extra_indented_paragraph_in_bullet_list() {
     diagnostics.is_empty(),
     "should produce no diagnostics, got: {diagnostics:?}"
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdBulletList
+      (MdBulletListItem
+        "-"
+        " "
+        (MdParagraph
+          (MdText
+            "item")
           "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdBulletList
-            (MdBulletListItem
-              "-"
+          (MdText
+            " "
+            " "
+            " "
+            " "
+            " "
+            " "
+            "extra"
+            " "
+            "indented"
+            " "
+            "paragraph"))))
+    "\n"))"#
+  );
+}
+
+/* ordered lists with blank lines */
+
+// Blank line before continuation paragraph nests it inside ordered list item
+#[test]
+fn parse_body_should_produce_continuation_paragraph_inside_ordered_list_item_after_blank_line() {
+  let tree = parse_body(
+    r#"1. item 1
+
+    continuation
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdOrderedList
+      (MdOrderedListItem
+        "1"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "item"
+            " "
+            "1"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " "
+          " ")
+        " "
+        (MdParagraph
+          (MdText
+            "continuation"))))
+    "\n"))"#
+  );
+}
+
+// Blank line before nested bullet list produces separate top-level paragraph (not nested in ordered list item)
+#[test]
+fn parse_body_should_produce_top_level_paragraph_for_bullet_list_after_blank_line_in_ordered_list_item()
+ {
+  let tree = parse_body(
+    r#"1. parent
+
+  - child
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdOrderedList
+      (MdOrderedListItem
+        "1"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "parent"))))
+    "\n"
+    "\n"
+    (MdParagraph
+      " "
+      " "
+      (MdBulletList
+        (MdBulletListItem
+          "-"
+          " "
+          (MdParagraph
+            (MdText
+              "child")))))
+    "\n"))"#
+  );
+}
+
+// Blank line between ordered list items keeps them in same MdOrderedList
+#[test]
+fn parse_body_should_produce_single_ordered_list_for_items_separated_by_blank_line() {
+  let tree = parse_body(
+    r#"1. item 1
+
+2. item 2
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdOrderedList
+      (MdOrderedListItem
+        "1"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "item"
+            " "
+            "1")))
+      "\n"
+      "\n"
+      (MdOrderedListItem
+        "2"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "item"
+            " "
+            "2"))))
+    "\n"))"#
+  );
+}
+
+// Blank line before blockquote nests it inside ordered list item
+#[test]
+fn parse_body_should_produce_blockquote_inside_ordered_list_item_after_blank_line() {
+  let (tree, _diagnostics) = parse_body_with_diagnostics(
+    r#"1. item
+
+    > quoted text
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdOrderedList
+      (MdOrderedListItem
+        "1"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " "
+          " ")
+        " "
+        (MdBlockquote
+          ">"
+          " "
+          (MdParagraph
+            (MdText
+              "quoted"
               " "
-              (MdParagraph
-                (MdText
-                  "item")
-                "\n"
-                (MdText
-                  " "
-                  " "
-                  " "
-                  " "
-                  " "
-                  " "
-                  "extra"
-                  " "
-                  "indented"
-                  " "
-                  "paragraph"))))
-          "\n"))"#]]
-  .assert_eq(&tree);
+              "text")))))
+    "\n"))"#
+  );
+}
+
+// Multiple blank-separated continuation paragraphs all nest inside ordered list item
+#[test]
+fn parse_body_should_produce_multiple_continuation_paragraphs_inside_ordered_list_item() {
+  let tree = parse_body(
+    r#"1. item
+
+    first paragraph
+
+    second paragraph
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdOrderedList
+      (MdOrderedListItem
+        "1"
+        "."
+        " "
+        (MdParagraph
+          (MdText
+            "item"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " "
+          " ")
+        " "
+        (MdParagraph
+          (MdText
+            "first"
+            " "
+            "paragraph"))
+        "\n"
+        "\n"
+        (MdPrefix
+          " "
+          " "
+          " ")
+        " "
+        (MdParagraph
+          (MdText
+            "second"
+            " "
+            "paragraph"))))
+    "\n"))"#
+  );
 }

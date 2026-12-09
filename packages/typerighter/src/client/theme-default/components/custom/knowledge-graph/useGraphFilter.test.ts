@@ -40,7 +40,7 @@ function makeNode (id: string, schema?: string, nodeType: 'page' | 'index' = 'pa
 }
 
 describe('useGraphFilter', () => {
-  it('returns all nodes when no filters active', () => {
+  it('should return all nodes and edges when no filters are active', () => {
     mockGraph.value = {
       nodes: [
         makeNode('a.td', 'Task'),
@@ -57,7 +57,7 @@ describe('useGraphFilter', () => {
     expect(filteredData.value.edges).toHaveLength(1);
   });
 
-  it('hides nodes by schema', async () => {
+  it('should hide nodes and connected edges when schema is toggled off', async () => {
     mockGraph.value = {
       nodes: [
         makeNode('a.td', 'Task'),
@@ -79,7 +79,7 @@ describe('useGraphFilter', () => {
     expect(filteredData.value.edges).toHaveLength(0);
   });
 
-  it('toggling schema back shows nodes again', async () => {
+  it('should restore hidden nodes when schema is toggled back on', async () => {
     mockGraph.value = {
       nodes: [
         makeNode('a.td', 'Task'),
@@ -101,7 +101,7 @@ describe('useGraphFilter', () => {
     expect(filteredData.value.nodes).toHaveLength(2);
   });
 
-  it('collects unique schema names sorted', () => {
+  it('should collect unique sorted schema names', () => {
     mockGraph.value = {
       nodes: [
         makeNode('a.td', 'Task'),
@@ -122,7 +122,7 @@ describe('useGraphFilter', () => {
     ]);
   });
 
-  it('index nodes without schema are not filtered by schema toggles', async () => {
+  it('should keep index nodes without schema visible when filtering by schema', async () => {
     mockGraph.value = {
       nodes: [
         makeNode('index.td', undefined, 'index'),

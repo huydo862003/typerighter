@@ -133,8 +133,11 @@ mod tests {
     }
   }
 
+  /* field lookup on sum types */
+
+  // when all members share a field, lookup returns the union of their field types
   #[test]
-  fn sum_typ_lookup_field_typ_unions_field_types_when_present_on_all_members() {
+  fn sum_typ_should_union_field_types_when_field_present_on_all_members() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -160,8 +163,9 @@ mod tests {
     );
   }
 
+  // if any member is missing the field, lookup returns None
   #[test]
-  fn sum_typ_lookup_field_typ_returns_none_if_missing_on_any_member() {
+  fn sum_typ_should_return_none_when_field_missing_on_any_member() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();

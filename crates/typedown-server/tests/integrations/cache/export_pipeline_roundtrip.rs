@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use typedown_incremental::InputId;
 
-use tempfile::TempDir;
 use typedown_incremental::{CacheSession, SerializableQueryDatabase};
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
@@ -13,12 +12,10 @@ use typedown_lang::integrations::export::{
 };
 use typedown_server::core::utils::fs::get_cache_dir;
 
-use crate::utils::{
-  copy_dir_recursive, example_vault, run_child_test, setup_db_cached, setup_db_fresh,
-};
+use crate::utils::{run_child_test, setup_db_cached, setup_db_fresh, setup_project};
 
 #[test]
-fn export_pipeline_roundtrip() {
+fn export_pipeline_should_succeed_after_cache_roundtrip() {
   if std::env::var("SESSION").as_deref() == Ok("2") {
     let project_dir = PathBuf::from(std::env::var("PROJECT").unwrap());
     let cache_dir = PathBuf::from(std::env::var("CACHE").unwrap());
@@ -43,11 +40,7 @@ fn export_pipeline_roundtrip() {
     return;
   }
 
-  let source = example_vault();
-  assert!(source.exists(), "examples/project_tracker must exist");
-  let tmp = TempDir::new().unwrap();
-  let project_dir = tmp.path().join("project_tracker");
-  copy_dir_recursive(&source, &project_dir);
+  let (_tmp, project_dir) = setup_project();
   let cache_dir = get_cache_dir(&project_dir);
 
   // Session 1: run full export pipeline and dump cache
@@ -70,7 +63,7 @@ fn export_pipeline_roundtrip() {
   session.finalize(&serialized, revision).unwrap();
 
   run_child_test(
-    "cache::export_pipeline_roundtrip::export_pipeline_roundtrip",
+    "cache::export_pipeline_roundtrip::export_pipeline_should_succeed_after_cache_roundtrip",
     &[
       ("SESSION", "2"),
       ("PROJECT", project_dir.to_str().unwrap()),

@@ -7,16 +7,16 @@ import {
   activate, openDocument, closeAllEditors, pauseMs,
 } from '../helper';
 
-suite('Go to Definition', () => {
-  suiteSetup(async () => {
+describe('Go to Definition', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('_type: Person resolves to _types/Person.td', async () => {
+  it('should resolve _type reference to schema definition file', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);
@@ -36,7 +36,7 @@ suite('Go to Definition', () => {
   });
 
   // fref path resolution
-  test('fref("alice.td") resolves to alice.td', async () => {
+  it('should resolve fref target to referenced document', async () => {
     const document = await openDocument('with-fref.td');
 
     await pauseMs(1000);
@@ -56,7 +56,7 @@ suite('Go to Definition', () => {
   });
 
   // plain values should not resolve
-  test('no definition on plain string value', async () => {
+  it('should return no definition on plain string value', async () => {
     const document = await openDocument('alice.td');
 
     await pauseMs(1000);

@@ -1,142 +1,225 @@
 use super::parse_body_with_diagnostics;
 use crate::syntax::diagnostic::*;
-use expect_test::expect;
 
-// Recovers from unclosed link, emits UnclosedLink diagnostic
-// Unclosed [ before newline is treated as plain text, no diagnostic
+/* unclosed delimiters as plain text */
+
+// Unclosed [ before newline produces plain text, no diagnostic
 #[test]
-fn parse_unclosed_bracket_as_text() {
+fn parse_body_should_produce_plain_text_for_unclosed_bracket_before_newline() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"[text without closing
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdText
-              "["
-              (MdText
-                "text"
-                " "
-                "without"
-                " "
-                "closing")))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdText
+        "["
+        (MdText
+          "text"
+          " "
+          "without"
+          " "
+          "closing")))
+    "\n"))"#
+  );
   assert!(
     diagnostics.is_empty(),
     "should produce no diagnostics, got: {diagnostics:?}"
   );
 }
 
-// Unclosed ![ before newline is treated as plain text, no diagnostic
+// Unclosed ![ before newline produces plain text, no diagnostic
 #[test]
-fn parse_unclosed_media_bracket_as_text() {
+fn parse_body_should_produce_plain_text_for_unclosed_media_bracket_before_newline() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"![alt without closing
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdText
-            "!"
-            "["
-            (MdText
-              "alt"
-              " "
-              "without"
-              " "
-              "closing"))
-          "\n"))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdText
+      "!"
+      "["
+      (MdText
+        "alt"
+        " "
+        "without"
+        " "
+        "closing"))
+    "\n"))"#
+  );
   assert!(
     diagnostics.is_empty(),
     "should produce no diagnostics, got: {diagnostics:?}"
   );
 }
 
-// Recovers from unclosed bold, emits UnclosedBold diagnostic
+// Square brackets without (url) are plain text with no diagnostics
 #[test]
-fn recover_unclosed_bold() {
+fn parse_body_should_produce_plain_text_for_brackets_without_url() {
+  let (tree, diagnostics) = parse_body_with_diagnostics(
+    r#"[Cardelli, 1996] is a reference.
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdText
+        "["
+        (MdText
+          "Cardelli,"
+          " "
+          "1996")
+        "]")
+      (MdText
+        " "
+        "is"
+        " "
+        "a"
+        " "
+        "reference"
+        "."))
+    "\n"))"#
+  );
+  assert!(diagnostics.is_empty());
+}
+
+// Tag-style brackets like [Rocq] are plain text
+#[test]
+fn parse_body_should_produce_plain_text_for_tag_style_brackets() {
+  let (tree, diagnostics) = parse_body_with_diagnostics(
+    r#"[Rocq] A command in Rocq.
+"#,
+  );
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdText
+        "["
+        (MdText
+          "Rocq")
+        "]")
+      (MdText
+        " "
+        "A"
+        " "
+        "command"
+        " "
+        "in"
+        " "
+        "Rocq"
+        "."))
+    "\n"))"#
+  );
+  assert!(diagnostics.is_empty());
+}
+
+/* unclosed inline formatting */
+
+// Unclosed bold produces MdBold with newline closer and UnclosedBold diagnostic
+#[test]
+fn parse_body_should_produce_unclosed_bold_node_and_emit_diagnostic() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"**unclosed bold
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdBold
-              "**"
-              (MdText
-                "unclosed"
-                " "
-                "bold")
-              "\n"))))"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdBold
+        "**"
+        (MdText
+          "unclosed"
+          " "
+          "bold")
+        "\n"))))"#
+  );
   assert_eq!(
     diagnostics,
     vec![TdDiagnosticKind::UnclosedBold {}.into_error(10, 24),]
   );
 }
 
-// Recovers from mismatched italic and bold markers
+// Mismatched italic and bold markers produce partial tree and multiple diagnostics
 #[test]
-fn recover_mismatched_inline_formatting() {
+fn parse_body_should_produce_partial_tree_for_mismatched_inline_formatting() {
   let (tree, diagnostics) = parse_body_with_diagnostics(
     r#"*italic **and bold*
 "#,
   );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdItalic
-              "*"
-              (MdText
-                "italic"
-                " ")
-              (MdBold
-                "**"
-                (MdText
-                  "and"
-                  " "
-                  "bold")
-                (MdItalic
-                  "*"
-                  "\n"))))))"#]]
-  .assert_eq(&tree);
-
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    ""
+    "---"
+    "\n")
+  (MdBody
+    (MdParagraph
+      (MdItalic
+        "*"
+        (MdText
+          "italic"
+          " ")
+        (MdBold
+          "**"
+          (MdText
+            "and"
+            " "
+            "bold")
+          (MdItalic
+            "*"
+            "\n"))))))"#
+  );
   assert_eq!(
     diagnostics,
     vec![
@@ -145,80 +228,4 @@ fn recover_mismatched_inline_formatting() {
       TdDiagnosticKind::UnclosedItalic {}.into_error(15, 28),
     ]
   );
-}
-
-// Square brackets without `(url)` are plain text, not links
-#[test]
-fn parse_brackets_without_url_are_plain_text() {
-  let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[Cardelli, 1996] is a reference.
-"#,
-  );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdText
-              "["
-              (MdText
-                "Cardelli,"
-                " "
-                "1996")
-              "]")
-            (MdText
-              " "
-              "is"
-              " "
-              "a"
-              " "
-              "reference"
-              "."))
-          "\n"))"#]]
-  .assert_eq(&tree);
-  assert!(diagnostics.is_empty());
-}
-
-// Tag-style brackets like [Rocq] are plain text
-#[test]
-fn parse_tag_brackets_are_plain_text() {
-  let (tree, diagnostics) = parse_body_with_diagnostics(
-    r#"[Rocq] A command in Rocq.
-"#,
-  );
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          ""
-          "---"
-          "\n")
-        (MdBody
-          (MdParagraph
-            (MdText
-              "["
-              (MdText
-                "Rocq")
-              "]")
-            (MdText
-              " "
-              "A"
-              " "
-              "command"
-              " "
-              "in"
-              " "
-              "Rocq"
-              "."))
-          "\n"))"#]]
-  .assert_eq(&tree);
-  assert!(diagnostics.is_empty());
 }

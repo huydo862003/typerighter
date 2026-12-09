@@ -21,7 +21,7 @@ function item (filepath: string, ssg?: Partial<ContentSummary['ssg']>): ContentS
 }
 
 describe('buildCascadeFilteredItems', () => {
-  it('keeps all items when none are hidden', () => {
+  it('should keep all items when none are hidden', () => {
     const items = [
       item('people/index.td'),
       item('people/alice.td'),
@@ -36,7 +36,7 @@ describe('buildCascadeFilteredItems', () => {
     ]);
   });
 
-  it('excludes individually hidden items', () => {
+  it('should exclude individually hidden items', () => {
     const items = [
       item('people/index.td'),
       item('people/alice.td', {
@@ -48,7 +48,7 @@ describe('buildCascadeFilteredItems', () => {
     expect(result.map((item) => item.filepath)).toEqual(['people/index.td']);
   });
 
-  it('filters items with showInSidebar false (cascade is applied by Rust RPC layer)', () => {
+  it('should filter items with showInSidebar disabled', () => {
     // After Rust cascade, children of hidden index already have showInSidebar: false
     const items = [
       item('root.td'),
@@ -69,7 +69,7 @@ describe('buildCascadeFilteredItems', () => {
 });
 
 describe('buildDirectoryListingMap - visibility filtering', () => {
-  it('visible directory hides entries with showInSidebar false', () => {
+  it('should hide hidden entries inside a visible directory', () => {
     const items = [
       item('people/index.td'),
       item('people/alice.td'),
@@ -86,7 +86,7 @@ describe('buildDirectoryListingMap - visibility filtering', () => {
     expect(names.some((name) => name.toLowerCase().includes('secret'))).toBe(false);
   });
 
-  it('hidden directory shows all entries including hidden ones', () => {
+  it('should show all entries including hidden ones inside a hidden directory', () => {
     const items = [
       item('people/index.td', {
         showInSidebar: false,
@@ -105,7 +105,7 @@ describe('buildDirectoryListingMap - visibility filtering', () => {
     expect(names.some((name) => name.toLowerCase().includes('secret'))).toBe(true);
   });
 
-  it('directory with no index treats itself as visible', () => {
+  it('should treat directory without index as visible', () => {
     const items = [
       item('people/alice.td'),
       item('people/secret.td', {
@@ -121,7 +121,7 @@ describe('buildDirectoryListingMap - visibility filtering', () => {
     expect(names.some((name) => name.toLowerCase().includes('secret'))).toBe(false);
   });
 
-  it('visible root excludes hidden sub-directories', () => {
+  it('should exclude hidden subdirectories from visible root', () => {
     const items = [
       item('public/index.td'),
       item('public/page.td'),
@@ -139,7 +139,7 @@ describe('buildDirectoryListingMap - visibility filtering', () => {
     expect(rootNames.some((name) => name.toLowerCase().includes('archive'))).toBe(false);
   });
 
-  it('hidden directory listing includes all its children', () => {
+  it('should include all children in a hidden directory listing', () => {
     const items = [
       item('archive/index.td', {
         showInSidebar: false,
@@ -173,7 +173,7 @@ function labeledItem (filepath: string, label: string): ContentSummary {
 }
 
 describe('findCrumbLabel', () => {
-  it('returns file label for leaf page', () => {
+  it('should return file label for leaf page', () => {
     const tree = buildContentTree([labeledItem('people/alice.td', 'Alice (Dev)')]);
 
     expect(findCrumbLabel(tree, [
@@ -182,7 +182,7 @@ describe('findCrumbLabel', () => {
     ], 1)).toBe('Alice (Dev)');
   });
 
-  it('returns directory index label for folder crumb', () => {
+  it('should return directory index label for folder crumb', () => {
     const tree = buildContentTree([
       labeledItem('people/index.td', 'Team Members'),
       labeledItem('people/alice.td', 'Alice'),
@@ -194,7 +194,7 @@ describe('findCrumbLabel', () => {
     ], 0)).toBe('Team Members');
   });
 
-  it('falls back to unslugify when no label', () => {
+  it('should fall back to unslugified name when leaf has no label', () => {
     const tree = buildContentTree([item('people/alice.td')]);
 
     expect(findCrumbLabel(tree, [
@@ -203,7 +203,7 @@ describe('findCrumbLabel', () => {
     ], 1)).toBe('Alice');
   });
 
-  it('falls back to unslugify for directory without index', () => {
+  it('should fall back to unslugified name for directory without index', () => {
     const tree = buildContentTree([item('people/alice.td')]);
 
     expect(findCrumbLabel(tree, [
@@ -212,7 +212,7 @@ describe('findCrumbLabel', () => {
     ], 0)).toBe('People');
   });
 
-  it('handles deeply nested paths', () => {
+  it('should resolve labels for deeply nested paths', () => {
     const tree = buildContentTree([labeledItem('a/b/c/page.td', 'Deep Page')]);
 
     expect(findCrumbLabel(tree, [
@@ -229,7 +229,7 @@ describe('findCrumbLabel', () => {
     ], 0)).toBe('A');
   });
 
-  it('returns unslugify for nonexistent segment', () => {
+  it('should fall back to unslugified name for nonexistent segment', () => {
     const tree = buildContentTree([item('people/alice.td')]);
 
     expect(findCrumbLabel(tree, [

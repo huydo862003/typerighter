@@ -8,23 +8,23 @@ import {
   activate, openDocument, pollForDiagnostics, pollForNoDiagnostics, closeAllEditors, getFileUri,
 } from '../helper';
 
-suite('Diagnostics', () => {
-  suiteSetup(async () => {
+describe('Diagnostics', () => {
+  before(async () => {
     await activate();
   });
 
-  teardown(async () => {
+  afterEach(async () => {
     await closeAllEditors();
   });
 
-  test('valid file produces zero diagnostics', async () => {
+  it('should produce no diagnostics for valid file', async () => {
     await openDocument('valid.td');
     const diagnostics = await pollForNoDiagnostics(getFileUri('valid.td'));
 
     deepStrictEqual(diagnostics, [], 'valid file should have exactly zero diagnostics');
   });
 
-  test('unknown type produces error on the type name with correct code', async () => {
+  it('should report error diagnostic for unknown type', async () => {
     await openDocument('unknown-type.td');
     const diagnostics = await pollForDiagnostics(getFileUri('unknown-type.td'));
 
@@ -37,7 +37,7 @@ suite('Diagnostics', () => {
     ok(diagnostic.message.toLowerCase().includes('nonexistent'), `message should mention "NonExistent", got: "${diagnostic.message}"`);
   });
 
-  test('unknown field produces diagnostic on the field name', async () => {
+  it('should report error diagnostic for unknown field', async () => {
     await openDocument('unknown-field.td');
     const diagnostics = await pollForDiagnostics(getFileUri('unknown-field.td'));
 
@@ -50,7 +50,7 @@ suite('Diagnostics', () => {
     strictEqual(fieldDiagnostic.severity, DiagnosticSeverity.Error, 'unknown field should be error severity');
   });
 
-  test('valid file does not produce false positives for known fields', async () => {
+  it('should not report false positives for known schema fields', async () => {
     // Ensure "name" and "age" (valid Person fields) do NOT trigger diagnostics
     await openDocument('valid.td');
     const diagnostics = await pollForNoDiagnostics(getFileUri('valid.td'));

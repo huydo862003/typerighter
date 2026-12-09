@@ -1,17 +1,17 @@
 use std::path::PathBuf;
 
 use crate::server_simulation::{
-  cached_session_db, collect_typ_errors, fresh_session, run_lsp_queries, run_rpc_queries,
+  collect_type_errors, open_cached_session_db, run_fresh_session, run_lsp_queries, run_rpc_queries,
 };
-use crate::utils::{copy_dir_recursive, example_vault, run_child_test};
+use crate::utils::{run_child_test, setup_project};
 
 #[test]
-fn rpc_file_change_then_lsp_zero_errors() {
+fn multi_session_should_produce_no_type_errors_from_rpc_to_lsp_after_file_change() {
   if std::env::var("SESSION").as_deref() == Ok("2") {
     let project_dir = PathBuf::from(std::env::var("PROJECT").unwrap());
-    let db = cached_session_db(&project_dir);
+    let db = open_cached_session_db(&project_dir);
     run_lsp_queries(&db);
-    let errors = collect_typ_errors(&db);
+    let errors = collect_type_errors(&db);
     assert!(
       errors.is_empty(),
       "RPC then file change then LSP should produce zero type errors, got:\n{}",
@@ -20,13 +20,9 @@ fn rpc_file_change_then_lsp_zero_errors() {
     return;
   }
 
-  let source = example_vault();
-  assert!(source.exists());
-  let _tmp = tempfile::TempDir::new().unwrap();
-  let project_dir = _tmp.path().join("project_tracker");
-  copy_dir_recursive(&source, &project_dir);
+  let (_tmp, project_dir) = setup_project();
 
-  fresh_session(&project_dir, run_rpc_queries);
+  run_fresh_session(&project_dir, run_rpc_queries);
 
   // Modify a content file between RPC and LSP sessions
   let target = project_dir.join("vault/people/alice.td");
@@ -34,7 +30,7 @@ fn rpc_file_change_then_lsp_zero_errors() {
   std::fs::write(&target, format!("{original}\n<!-- changed -->\n")).unwrap();
 
   run_child_test(
-    "multi_session::rpc_file_change_then_lsp_zero_errors::rpc_file_change_then_lsp_zero_errors",
+    "multi_session::rpc_file_change_then_lsp_zero_errors::multi_session_should_produce_no_type_errors_from_rpc_to_lsp_after_file_change",
     &[("SESSION", "2"), ("PROJECT", project_dir.to_str().unwrap())],
   );
 }

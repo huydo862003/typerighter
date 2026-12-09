@@ -198,34 +198,3 @@ fn parse_attr(tag: &str, name: &str) -> Option<f64> {
   let start = tag.find(&needle)? + needle.len();
   tag[start..].split('"').next()?.parse().ok()
 }
-
-#[cfg(test)]
-mod tests {
-  use super::*;
-
-  #[test]
-  fn export_png_dimensions() {
-    let data = include_bytes!("../../../../tests/fixtures/1x1.png");
-    let dimension = get_image_dimensions(&mut &data[..]).expect("should parse PNG");
-    assert_eq!((dimension.width, dimension.height), (1, 1));
-  }
-
-  #[test]
-  fn export_unknown_format_returns_none() {
-    assert!(get_image_dimensions(&mut &b"not an image"[..]).is_none());
-  }
-
-  #[test]
-  fn export_svg_with_viewbox() {
-    let svg = br#"<svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg"></svg>"#;
-    let dimension = get_image_dimensions(&mut &svg[..]).expect("should parse SVG viewBox");
-    assert_eq!((dimension.width, dimension.height), (100, 50));
-  }
-
-  #[test]
-  fn export_svg_with_explicit_dimensions() {
-    let svg = br#"<svg width="200" height="100" xmlns="http://www.w3.org/2000/svg"></svg>"#;
-    let dimension = get_image_dimensions(&mut &svg[..]).expect("should parse SVG width/height");
-    assert_eq!((dimension.width, dimension.height), (200, 100));
-  }
-}

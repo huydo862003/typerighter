@@ -113,6 +113,7 @@ pub struct QueryCache {
   /// Index table: dep graph node index -> byte offset of the result blob
   index: HashMap<u32, u64>,
   /// Path to the backing file, used for hard-linking during persist
+  #[allow(dead_code)]
   pub(crate) backing_path: PathBuf,
   /// Keeps the backing file alive so the mmap remains valid
   #[allow(dead_code)]

@@ -1,0 +1,3 @@
+mod asset_file_should_evaluate_to_blob;
+mod asset_symbol_should_produce_blob_with_format;
+mod blob_format_should_match_asset_kind;

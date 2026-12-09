@@ -1,38 +1,41 @@
-use super::super::helpers::*;
+use super::super::utils::*;
 use super::{parse_frontmatter, parse_frontmatter_with_diagnostics};
 use crate::syntax::diagnostic::*;
-use expect_test::expect;
 
-// Strings
+/* string literals */
+
+// Double-quoted string value produces StringLit node
 #[test]
-fn string_value() {
+fn parse_frontmatter_should_produce_string_lit_for_double_quoted_value() {
   let tree = parse_frontmatter(r#"title: "hello""#);
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "title")
-            ":"
-            (YamlMappingEntryValue
-              (StringLit
-                " "
-                "\""
-                "hello"
-                "\"")))
-          "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "title")
+      ":"
+      (YamlMappingEntryValue
+        (StringLit
+          " "
+          "\""
+          "hello"
+          "\"")))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
+// Double single-quote escape inside single-quoted string emits diagnostic
 #[test]
-fn yaml_double_single_quote_escape_emits_diagnostic() {
+fn parse_frontmatter_should_emit_diagnostic_for_double_single_quote_escape() {
   let (_tree, diagnostics) = parse_frontmatter_with_diagnostics("title: 'What''s'");
   assert!(
     diagnostics
@@ -42,8 +45,9 @@ fn yaml_double_single_quote_escape_emits_diagnostic() {
   );
 }
 
+// Folded block string in a sequence produces YamlFoldedBlockStrLit
 #[test]
-fn block_string_in_sequence() {
+fn parse_frontmatter_should_produce_folded_block_str_lit_in_sequence() {
   let tree = parse_frontmatter(
     r#"items:
   - >
@@ -55,9 +59,11 @@ fn block_string_in_sequence() {
   assert!(tree.contains("YamlFoldedBlockStrLit"));
 }
 
-// Sequence items with folded block strings
+/* block strings in sequences */
+
+// Sequence items with folded block strings parse without error nodes
 #[test]
-fn seq_with_folded_block_string() {
+fn parse_frontmatter_should_support_folded_block_string_in_sequence() {
   let full = format!(
     r#"---
 {}
@@ -75,9 +81,9 @@ fn seq_with_folded_block_string() {
   assert!(!tree.contains("Error"));
 }
 
-// Sequence items with literal block strings
+// Sequence items with literal block strings parse without error nodes
 #[test]
-fn seq_with_literal_block_string() {
+fn parse_frontmatter_should_support_literal_block_string_in_sequence() {
   let full = format!(
     r#"---
 {}
@@ -95,9 +101,11 @@ fn seq_with_literal_block_string() {
   assert!(!tree.contains("Error"));
 }
 
-// Mapping with folded block string value
+/* block strings in mappings */
+
+// Mapping with folded block string value parses without error nodes
 #[test]
-fn mapping_with_folded_block_string() {
+fn parse_frontmatter_should_support_folded_block_string_as_mapping_value() {
   let full = format!(
     r#"---
 {}
@@ -114,9 +122,9 @@ title: hello"#
   assert!(!tree.contains("Error"));
 }
 
-// Mapping with literal block string value
+// Mapping with literal block string value parses without error nodes
 #[test]
-fn mapping_with_literal_block_string() {
+fn parse_frontmatter_should_support_literal_block_string_as_mapping_value() {
   let full = format!(
     r#"---
 {}
@@ -133,9 +141,11 @@ title: hello"#
   assert!(!tree.contains("Error"));
 }
 
+/* block string diagnostics */
+
 // Literal block string with insufficient indent emits InsufficientBlockIndent
 #[test]
-fn literal_block_string_insufficient_indent() {
+fn parse_frontmatter_should_emit_insufficient_block_indent_for_literal_block_string() {
   let (_, diagnostics) = parse_frontmatter_with_diagnostics(
     r#"outer:
   desc: |
@@ -153,7 +163,7 @@ fn literal_block_string_insufficient_indent() {
 
 // Folded block string with insufficient indent emits InsufficientBlockIndent
 #[test]
-fn folded_block_str_insufficient_indent() {
+fn parse_frontmatter_should_emit_insufficient_block_indent_for_folded_block_string() {
   let (_, diagnostics) = parse_frontmatter_with_diagnostics(
     r#"outer:
   desc: >
@@ -171,7 +181,7 @@ fn folded_block_str_insufficient_indent() {
 
 // Unquoted multi-word value should produce a parse error
 #[test]
-fn unquoted_multiword_value_has_parse_error() {
+fn parse_frontmatter_should_emit_diagnostic_for_unquoted_multiword_value() {
   let (_, diagnostics) = parse_frontmatter_with_diagnostics("title: hello world");
   assert!(
     !diagnostics.is_empty(),

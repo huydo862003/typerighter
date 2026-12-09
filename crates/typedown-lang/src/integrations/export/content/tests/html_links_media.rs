@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use super::super::export_page_resource_html;
-use crate::db::fixtures::load_vault_fixture;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
 use crate::db::{QueryStorage, TypedownDatabase};
+use crate::tests::utils::fixture::{load_vault_fixture, load_vault_fixture_at};
 
 #[test]
-fn export_html_external_link() {
+fn export_html_should_external_link() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(exported.content.contains(
@@ -16,7 +16,7 @@ fn export_html_external_link() {
 }
 
 #[test]
-fn export_html_code_in_link_text() {
+fn export_html_should_code_in_link_text() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "all_md_elements.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -32,8 +32,11 @@ fn export_html_code_in_link_text() {
 }
 
 #[test]
-fn export_html_fref_link() {
-  let (db, project, file) = load_vault_fixture("evaluate/base_path_vault", "with_fref.td");
+fn export_html_should_fref_link() {
+  let (db, project, file) = load_vault_fixture_at(
+    "src/integrations/export/content/tests/fixtures/base_path_vault",
+    "with_fref.td",
+  );
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
     exported
@@ -43,7 +46,7 @@ fn export_html_fref_link() {
 }
 
 #[test]
-fn export_html_fref_image() {
+fn export_html_should_fref_image() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "with_asset_fref.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -54,7 +57,7 @@ fn export_html_fref_image() {
 }
 
 #[test]
-fn export_html_relative_fref_image() {
+fn export_html_should_relative_fref_image() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "subdir/relative_fref.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -65,7 +68,7 @@ fn export_html_relative_fref_image() {
 }
 
 #[test]
-fn export_html_reference_links() {
+fn export_html_should_reference_links() {
   let db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
@@ -123,7 +126,7 @@ fn export_html_reference_links() {
 }
 
 #[test]
-fn export_html_linked_image_badge() {
+fn export_html_should_linked_image_badge() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "linked_image.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -144,7 +147,7 @@ fn export_html_linked_image_badge() {
 }
 
 #[test]
-fn export_html_preserves_external_url() {
+fn export_html_should_preserves_external_url() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "url_resolution.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -155,7 +158,7 @@ fn export_html_preserves_external_url() {
 }
 
 #[test]
-fn export_html_preserves_anchor_url() {
+fn export_html_should_preserves_anchor_url() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "url_resolution.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -166,7 +169,7 @@ fn export_html_preserves_anchor_url() {
 }
 
 #[test]
-fn export_html_resolves_relative_link() {
+fn export_html_should_resolves_relative_link() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "url_resolution.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
@@ -177,7 +180,7 @@ fn export_html_resolves_relative_link() {
 }
 
 #[test]
-fn export_html_media_with_title() {
+fn export_html_should_media_with_title() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "media_with_title.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -196,7 +199,7 @@ fn export_html_media_with_title() {
 }
 
 #[test]
-fn export_html_link_with_title() {
+fn export_html_should_link_with_title() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "link_with_title.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -211,7 +214,7 @@ fn export_html_link_with_title() {
 }
 
 #[test]
-fn export_html_github_file_embed() {
+fn export_html_should_github_file_embed() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "github_embed.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -234,7 +237,7 @@ fn export_html_github_file_embed() {
 }
 
 #[test]
-fn export_html_github_gist_embed() {
+fn export_html_should_github_gist_embed() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "github_embed.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -246,7 +249,7 @@ fn export_html_github_gist_embed() {
 
 // Local images include width and height from file headers
 #[test]
-fn export_html_local_image_dimensions() {
+fn export_html_should_local_image_dimensions() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "local_image.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -262,7 +265,7 @@ fn export_html_local_image_dimensions() {
 
 // Image with title (figure) also gets dimensions
 #[test]
-fn export_html_image_with_title_has_dimensions() {
+fn export_html_should_image_with_title_has_dimensions() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "media_with_title.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;
@@ -278,7 +281,7 @@ fn export_html_image_with_title_has_dimensions() {
 
 // External images should not have width/height (we cannot read remote files)
 #[test]
-fn export_html_external_image_no_dimensions() {
+fn export_html_should_external_image_no_dimensions() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "linked_image.td");
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   let content = &exported.content;

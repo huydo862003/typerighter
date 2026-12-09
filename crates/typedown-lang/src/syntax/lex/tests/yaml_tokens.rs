@@ -1,8 +1,11 @@
 use super::{assert_tokens, lex_yaml};
 use crate::syntax::syntax_kind::SyntaxKind;
 
+/* operators */
+
+// triple dash is emitted as a single YamlOp token
 #[test]
-fn yaml_triple_dash() {
+fn yaml_triple_dash_should_emit_yaml_op() {
   let tokens = lex_yaml("---");
   assert_tokens(
     &tokens,
@@ -13,8 +16,10 @@ fn yaml_triple_dash() {
     ],
   );
 }
+
+// colon is emitted as a Colon token
 #[test]
-fn yaml_colon() {
+fn yaml_colon_should_emit_colon_token() {
   let tokens = lex_yaml(":");
   assert_tokens(
     &tokens,
@@ -25,8 +30,45 @@ fn yaml_colon() {
     ],
   );
 }
+
+// bang immediately followed by alpha is a tag, emitted as YamlOp
 #[test]
-fn yaml_ident() {
+fn yaml_bang_alpha_should_emit_yaml_op_tag() {
+  let tokens = lex_yaml("!string");
+  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::YamlOp, "!string".to_string()));
+}
+
+// bang followed by equals is emitted as YamlOp
+#[test]
+fn yaml_bang_equals_should_emit_yaml_op() {
+  let tokens = lex_yaml("!=");
+  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::YamlOp, "!=".to_string()));
+}
+
+// arrow operator is emitted as YamlOp
+#[test]
+fn yaml_arrow_should_emit_yaml_op() {
+  let tokens = lex_yaml("->");
+  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::YamlOp, "->".to_string()));
+}
+
+// question mark after an ident is emitted as YamlOp
+#[test]
+fn yaml_question_mark_after_ident_should_emit_yaml_op() {
+  let tokens = lex_yaml("string?");
+  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::Ident, "string".to_string()));
+  assert_eq!(tokens[2], (SyntaxKind::YamlOp, "?".to_string()));
+}
+
+/* identifiers and numbers */
+
+// alphanumeric word is emitted as Ident
+#[test]
+fn yaml_word_should_emit_ident() {
   let tokens = lex_yaml("hello_world");
   assert_tokens(
     &tokens,
@@ -37,8 +79,10 @@ fn yaml_ident() {
     ],
   );
 }
+
+// integer literal is emitted as Number
 #[test]
-fn yaml_number_integer() {
+fn yaml_integer_should_emit_number() {
   let tokens = lex_yaml("42");
   assert_tokens(
     &tokens,
@@ -49,8 +93,10 @@ fn yaml_number_integer() {
     ],
   );
 }
+
+// decimal literal is emitted as Number
 #[test]
-fn yaml_number_decimal() {
+fn yaml_decimal_should_emit_number() {
   let tokens = lex_yaml("3.14");
   assert_tokens(
     &tokens,
@@ -61,8 +107,10 @@ fn yaml_number_decimal() {
     ],
   );
 }
+
+// scientific notation literal is emitted as Number
 #[test]
-fn yaml_number_scientific() {
+fn yaml_scientific_notation_should_emit_number() {
   let tokens = lex_yaml("2.5e10");
   assert_tokens(
     &tokens,
@@ -73,8 +121,10 @@ fn yaml_number_scientific() {
     ],
   );
 }
+
+// trailing dot after digit is still a Number token
 #[test]
-fn yaml_number_trailing_dot() {
+fn yaml_trailing_dot_should_emit_number() {
   let tokens = lex_yaml("1.");
   assert_tokens(
     &tokens,
@@ -85,8 +135,10 @@ fn yaml_number_trailing_dot() {
     ],
   );
 }
+
+// exponent sign with no digits produces an Error token
 #[test]
-fn yaml_number_missing_exponent_digits() {
+fn yaml_missing_exponent_digits_should_emit_error() {
   let tokens = lex_yaml("2.5E+");
   assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
   assert_eq!(tokens[1].0, SyntaxKind::Error);
@@ -96,8 +148,12 @@ fn yaml_number_missing_exponent_digits() {
     "should end with Eof"
   );
 }
+
+/* comments */
+
+// hash-prefixed line is emitted as YamlComment
 #[test]
-fn yaml_comment() {
+fn yaml_comment_should_emit_yaml_comment() {
   let tokens = lex_yaml("# this is a comment");
   assert_tokens(
     &tokens,
@@ -108,66 +164,53 @@ fn yaml_comment() {
     ],
   );
 }
+
+/* whitespace and indentation */
+
+// leading space on a non-empty line emits YamlIndent
 #[test]
-fn yaml_indent() {
-  // Leading space on a non-empty line emits YamlIndent
+fn yaml_leading_space_before_token_should_emit_yaml_indent() {
   let tokens = lex_yaml(" a");
   assert_eq!(tokens[0].0, SyntaxKind::YamlIndent);
   assert_eq!(tokens[1], (SyntaxKind::Ident, "a".to_string()));
 }
+
+// leading space on a line before EOF emits Whitespace, not YamlIndent
 #[test]
-fn yaml_empty_line_no_indent() {
-  // Leading space on an empty line (before EOF) emits Whitespace, not YamlIndent
+fn yaml_leading_space_before_eof_should_emit_whitespace() {
   let tokens = lex_yaml(" ");
   assert_eq!(tokens[0], (SyntaxKind::Whitespace, " ".to_string()));
 }
+
+// space between tokens on the same line emits Whitespace
 #[test]
-fn yaml_whitespace_after_token() {
-  // Whitespace after a token emits Whitespace
+fn yaml_space_between_tokens_should_emit_whitespace() {
   let tokens = lex_yaml("a b");
   assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
   assert_eq!(tokens[1], (SyntaxKind::Ident, "a".to_string()));
   assert_eq!(tokens[2], (SyntaxKind::Whitespace, " ".to_string()));
   assert_eq!(tokens[3], (SyntaxKind::Ident, "b".to_string()));
 }
+
+// LF is emitted as Newline
 #[test]
-fn yaml_newline() {
+fn yaml_lf_should_emit_newline() {
   let tokens = lex_yaml("\n");
   assert_eq!(tokens[0], (SyntaxKind::Newline, "\n".to_string()));
 }
+
+// CRLF is emitted as a single Newline token
 #[test]
-fn yaml_crlf() {
+fn yaml_crlf_should_emit_newline() {
   let tokens = lex_yaml("\r\n");
   assert_eq!(tokens[0], (SyntaxKind::Newline, "\r\n".to_string()));
 }
+
+/* bracket and punctuation tokens */
+
+// bracket and punctuation chars each emit their own token
 #[test]
-fn yaml_bang_op() {
-  // ! immediately followed by alpha is a tag, emitted as a single YamlOp
-  let tokens = lex_yaml("!string");
-  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::YamlOp, "!string".to_string()));
-}
-#[test]
-fn yaml_bang_equals_op() {
-  let tokens = lex_yaml("!=");
-  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::YamlOp, "!=".to_string()));
-}
-#[test]
-fn yaml_arrow_op() {
-  let tokens = lex_yaml("->");
-  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::YamlOp, "->".to_string()));
-}
-#[test]
-fn yaml_question_mark_op() {
-  let tokens = lex_yaml("string?");
-  assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::Ident, "string".to_string()));
-  assert_eq!(tokens[2], (SyntaxKind::YamlOp, "?".to_string()));
-}
-#[test]
-fn yaml_brackets() {
+fn yaml_brackets_and_punctuation_should_emit_individual_tokens() {
   let tokens = lex_yaml("[]{}(),");
   assert_eq!(tokens[1], (SyntaxKind::LBracket, "[".to_string()));
   assert_eq!(tokens[2], (SyntaxKind::RBracket, "]".to_string()));
@@ -177,8 +220,12 @@ fn yaml_brackets() {
   assert_eq!(tokens[6], (SyntaxKind::RParen, ")".to_string()));
   assert_eq!(tokens[7], (SyntaxKind::Comma, ",".to_string()));
 }
+
+/* combined sequences */
+
+// key-colon-string mapping produces the full token sequence
 #[test]
-fn yaml_mapping_line() {
+fn yaml_mapping_line_should_emit_key_colon_string_tokens() {
   let tokens = lex_yaml("key: \"value\"");
   assert_eq!(tokens[0], (SyntaxKind::YamlIndent, "".to_string()));
   assert_eq!(tokens[1], (SyntaxKind::Ident, "key".to_string()));

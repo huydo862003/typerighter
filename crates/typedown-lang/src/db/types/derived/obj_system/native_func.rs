@@ -353,8 +353,8 @@ impl<'db> Decodable for FuncKind<'db> {
 mod tests {
   use super::*;
   use crate::db::QueryStorage;
-  use crate::db::fixtures::make_number_obj;
   use crate::db::types::TdNodeSetObj;
+  use crate::tests::utils::fixture::make_number_obj;
   use std::collections::HashMap;
   use std::path::PathBuf;
 
@@ -374,8 +374,11 @@ mod tests {
     TdNodeSetObj::new(db, project, NodeSetPlan::Eager(nodes)).into()
   }
 
+  /* to_string native func */
+
+  // to_string with a valid this succeeds, with no this returns an error
   #[test]
-  fn test_native_func_optional_this() {
+  fn to_string_method_should_require_this() {
     let (db, project) = make_db();
     let native_func = NativeFuncKind::ToStringMethod.resolve();
     let number_obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).into();
@@ -391,8 +394,11 @@ mod tests {
     assert!(result_no_this.is_err());
   }
 
+  /* node set terminal operations */
+
+  // count returns the number of nodes in the eager set
   #[test]
-  fn test_node_set_count() {
+  fn node_set_count_should_return_node_count() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
@@ -403,8 +409,9 @@ mod tests {
     assert_eq!(result.unwrap().to_display_string(&db), "2");
   }
 
+  // first returns the first node in a non-empty eager set
   #[test]
-  fn test_node_set_first_nonempty() {
+  fn node_set_first_should_return_first_node() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
@@ -415,8 +422,9 @@ mod tests {
     assert_eq!(result.unwrap().to_display_string(&db), "1");
   }
 
+  // contains returns true when the target node is in the set
   #[test]
-  fn test_node_set_contains_true() {
+  fn node_set_contains_should_return_true_for_member() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let node_set = make_node_set(&db, project, vec![n1.clone()]);
@@ -426,8 +434,9 @@ mod tests {
     assert_eq!(result.unwrap().to_display_string(&db), "true");
   }
 
+  // contains returns false when the target node is not in the set
   #[test]
-  fn test_node_set_contains_false() {
+  fn node_set_contains_should_return_false_for_non_member() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
@@ -438,8 +447,9 @@ mod tests {
     assert_eq!(result.unwrap().to_display_string(&db), "false");
   }
 
+  // to_list materializes the eager node set into a list object
   #[test]
-  fn test_node_set_to_list() {
+  fn node_set_to_list_should_produce_list_with_all_nodes() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
@@ -453,8 +463,11 @@ mod tests {
     assert_eq!(list_obj.items(&db).len(), 2);
   }
 
+  /* missing this argument errors */
+
+  // terminal ops (count, first, to_list) require a this argument
   #[test]
-  fn test_node_set_no_this_errors() {
+  fn node_set_terminal_ops_should_error_without_this() {
     let (db, project) = make_db();
     for kind in [
       NativeFuncKind::NodeSetCount,
@@ -466,8 +479,9 @@ mod tests {
     }
   }
 
+  // builder ops (filter, follow, follow_back) require a this argument
   #[test]
-  fn test_node_set_builder_no_this_errors() {
+  fn node_set_builder_ops_should_error_without_this() {
     let (db, project) = make_db();
     for kind in [
       NativeFuncKind::NodeSetFilter,
@@ -479,9 +493,11 @@ mod tests {
     }
   }
 
+  /* multi-terminal consistency */
+
+  // count and to_list called on the same node set must agree on length
   #[test]
-  fn test_node_set_multi_terminal_consistent() {
-    // Calling two terminal ops on the same lazy NodeSet must both produce correct results
+  fn node_set_should_produce_consistent_results_across_terminal_ops() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
@@ -495,26 +511,28 @@ mod tests {
     assert_eq!(list.unwrap().as_td_list_obj().unwrap().items(&db).len(), 2);
   }
 
+  /* filter argument validation */
+
+  // filter errors on a non-node-set this or a missing predicate argument
   #[test]
-  fn test_node_set_filter_returns_node_set() {
-    // filter on an Eager plan must itself produce a NodeSet (plan is stored, not evaluated)
+  fn node_set_filter_should_error_on_wrong_this_or_missing_predicate() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let node_set = make_node_set(&db, project, vec![n1]);
 
-    // Passing a wrong arg type forces an error, confirming filter checks its this arg
     let wrong_this: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let result = NativeFuncKind::NodeSetFilter.resolve()(&db, project, Some(wrong_this), vec![]);
     assert!(result.is_err());
 
-    // Passing the right this with a missing pred arg also errors
     let result = NativeFuncKind::NodeSetFilter.resolve()(&db, project, Some(node_set), vec![]);
     assert!(result.is_err());
   }
 
+  /* follow on missing field */
+
+  // follow on nodes without the requested field returns an empty node set
   #[test]
-  fn test_node_set_follow_no_matching_field() {
-    // follow on nodes that lack the field must return an empty NodeSet
+  fn node_set_follow_should_return_empty_set_for_unknown_field() {
     let (db, project) = make_db();
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let node_set = make_node_set(&db, project, vec![n1]);
@@ -547,8 +565,8 @@ mod graph_query_tests {
   use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
   use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
   use crate::db::derived::name_resolver::file_symbol::file_symbol;
-  use crate::db::fixtures::load_vault_fixture;
   use crate::db::types::{File, Project};
+  use crate::tests::utils::fixture::load_vault_fixture;
 
   const VAULT: &str = "evaluate/graph_query_vault";
 
@@ -624,22 +642,27 @@ mod graph_query_tests {
     .unwrap()
   }
 
+  /* from_nodes queries */
+
+  // from_nodes(Person) returns all Person resources in the vault
   #[test]
-  fn from_nodes_person_returns_all_persons() {
+  fn from_nodes_should_return_all_persons() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     assert_eq!(count(&db, project, from_nodes(&db, project, person)), 3);
   }
 
+  // from_nodes(Company) returns all Company resources in the vault
   #[test]
-  fn from_nodes_company_returns_all_companies() {
+  fn from_nodes_should_return_all_companies() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     assert_eq!(count(&db, project, from_nodes(&db, project, company)), 2);
   }
 
+  // to_list length must equal the count reported by count
   #[test]
-  fn from_nodes_to_list_length_matches_count() {
+  fn from_nodes_to_list_length_should_match_count() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let node_set = from_nodes(&db, project, person);
@@ -650,8 +673,9 @@ mod graph_query_tests {
     assert_eq!(list_len, count(&db, project, node_set));
   }
 
+  // first on a non-empty node set must not be null
   #[test]
-  fn from_nodes_first_is_not_null() {
+  fn from_nodes_first_should_not_be_null() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let node_set = from_nodes(&db, project, person);
@@ -660,8 +684,11 @@ mod graph_query_tests {
     assert!(!first.is_td_null_obj());
   }
 
+  /* contains */
+
+  // contains returns true for a node fetched from the same set
   #[test]
-  fn contains_known_node_returns_true() {
+  fn node_set_contains_should_return_true_for_known_node() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let alice = get_resource_obj(&db, project, "alice.td");
@@ -671,8 +698,9 @@ mod graph_query_tests {
     assert_eq!(result.to_display_string(&db), "true");
   }
 
+  // contains returns false for a node from a different schema's set
   #[test]
-  fn contains_node_of_wrong_schema_returns_false() {
+  fn node_set_contains_should_return_false_for_node_of_wrong_schema() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let alice = get_resource_obj(&db, project, "alice.td");
@@ -683,18 +711,22 @@ mod graph_query_tests {
     assert_eq!(result.to_display_string(&db), "false");
   }
 
+  /* follow */
+
+  // follow deduplicates when multiple source nodes point to the same target
   #[test]
-  fn follow_employer_deduplicates_targets() {
-    // alice and bob both point to acme and carol to globex, follow deduplicates to 2 unique employers
+  fn follow_should_deduplicate_targets() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person);
     let employers = follow(&db, project, persons, "employer");
+    // alice and bob both -> acme, carol -> globex: 2 unique targets
     assert_eq!(count(&db, project, employers), 2);
   }
 
+  // follow on an unknown field yields an empty node set
   #[test]
-  fn follow_unknown_field_yields_empty() {
+  fn follow_should_yield_empty_set_for_unknown_field() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person);
@@ -702,9 +734,11 @@ mod graph_query_tests {
     assert_eq!(count(&db, project, result), 0);
   }
 
+  /* follow_back */
+
+  // follow_back via employer from all companies returns all persons
   #[test]
-  fn follow_back_employer_from_companies_yields_all_persons() {
-    // all three persons point to a company via "employer"
+  fn follow_back_should_return_all_referencing_nodes() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let company = get_schema_obj(&db, project, "_types/Company.td");
@@ -713,9 +747,9 @@ mod graph_query_tests {
     assert_eq!(count(&db, project, persons), 3);
   }
 
+  // follow then follow_back round-trips to the original set
   #[test]
-  fn follow_then_follow_back_round_trips() {
-    // persons -> follow employer -> companies -> follow_back employer -> persons
+  fn follow_then_follow_back_should_round_trip() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person.clone());
@@ -724,8 +758,9 @@ mod graph_query_tests {
     assert_eq!(count(&db, project, back), 3);
   }
 
+  // follow_back from a single company returns only its direct employees
   #[test]
-  fn acme_follow_back_yields_only_acme_employees() {
+  fn follow_back_from_single_company_should_return_only_its_employees() {
     let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let company = get_schema_obj(&db, project, "_types/Company.td");

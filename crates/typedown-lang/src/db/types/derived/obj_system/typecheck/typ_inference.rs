@@ -544,8 +544,11 @@ mod tests {
     }
   }
 
+  /* infer_bindings */
+
+  // a single bound variable gets bound to its matching argument type
   #[test]
-  fn infer_simple_variable() {
+  fn infer_bindings_should_bind_single_variable() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound_variable = TdBoundVariableTyp::new(
@@ -567,8 +570,9 @@ mod tests {
     );
   }
 
+  // when the same variable appears with two different argument types, the binding widens to a sum
   #[test]
-  fn infer_multiple_same_variable_widens_to_sum() {
+  fn infer_bindings_should_widen_to_sum_on_conflicting_arguments() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -589,7 +593,6 @@ mod tests {
     let inferred = bindings
       .get(&(Binder::BuiltinSchema(BuiltinSchemaKind::String), 0))
       .unwrap();
-    // Should be a sum type (String | Number)
     assert!(
       matches!(inferred, TdTypEnum::TdSumTyp(_)),
       "expected sum type, got: {}",
@@ -597,8 +600,9 @@ mod tests {
     );
   }
 
+  // when the same variable appears twice with the same type, binding stays concrete (no sum)
   #[test]
-  fn infer_same_type_no_widen() {
+  fn infer_bindings_should_not_widen_for_identical_arguments() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound_variable = TdBoundVariableTyp::new(
@@ -621,8 +625,9 @@ mod tests {
     );
   }
 
+  // variables inside a function parameter type are inferred structurally
   #[test]
-  fn infer_from_function_arg() {
+  fn infer_bindings_should_infer_variables_from_function_argument() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -658,8 +663,11 @@ mod tests {
     );
   }
 
+  /* substitute_bound_variables */
+
+  // substituting a simple bound variable replaces it with the bound type
   #[test]
-  fn substitute_simple() {
+  fn substitute_bound_variables_should_replace_simple_variable() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound_variable = TdBoundVariableTyp::new(
@@ -681,8 +689,9 @@ mod tests {
     assert_eq!(result, string_typ);
   }
 
+  // substituting a variable in the return position of a function type works correctly
   #[test]
-  fn substitute_in_function_return() {
+  fn substitute_bound_variables_should_replace_variable_in_function_return() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound_variable = TdBoundVariableTyp::new(
@@ -715,8 +724,9 @@ mod tests {
     }
   }
 
+  // substituting a variable inside a list element type works correctly
   #[test]
-  fn substitute_in_list() {
+  fn substitute_bound_variables_should_replace_variable_in_list_element() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound_variable = TdBoundVariableTyp::new(
@@ -748,8 +758,11 @@ mod tests {
     }
   }
 
+  /* contains_variable */
+
+  // a bound variable type contains a variable
   #[test]
-  fn contains_variable_true_for_bound_variable() {
+  fn contains_variable_should_return_true_for_bound_variable() {
     let db = make_db();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
@@ -762,15 +775,19 @@ mod tests {
     assert!(contains_variable(&db, &variable_typ));
   }
 
+  // a concrete primitive type does not contain any variable
   #[test]
-  fn contains_variable_false_for_concrete() {
+  fn contains_variable_should_return_false_for_concrete_type() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     assert!(!contains_variable(&db, &string_typ));
   }
 
+  /* call_typ: infer + substitute */
+
+  // calling a generic function <T>(T) -> T with String infers T=String and returns String
   #[test]
-  fn call_typ_infers_and_substitutes() {
+  fn call_typ_should_infer_and_substitute_single_variable() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound_variable_t = TdBoundVariableTyp::new(
@@ -782,7 +799,6 @@ mod tests {
     );
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
 
-    // Generic function: <T>(T) -> T
     let typ_params = TypParams::new(&db, vec![bound_variable_t], vec![]);
     let signature = FuncSignature::new(
       &db,
@@ -792,7 +808,6 @@ mod tests {
     );
     let func = get_func_typ(&db, signature);
 
-    // Call with String arg
     let call_result = func.call_typ(&db, vec![string_typ.clone()]);
     assert!(call_result.diagnostics.is_empty());
     let instantiated = call_result.signature.unwrap();
@@ -803,13 +818,13 @@ mod tests {
     );
   }
 
+  // calling a generic function <T <: String>(T) -> T with Number emits a bound violation diagnostic
   #[test]
-  fn call_typ_bound_violation_emits_diagnostic() {
+  fn call_typ_should_emit_diagnostic_on_bound_violation() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
 
-    // T <: String
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
@@ -819,7 +834,6 @@ mod tests {
     );
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
 
-    // Generic function: <T <: String>(T) -> T
     let typ_params = TypParams::new(&db, vec![bound_variable_t], vec![]);
     let signature = FuncSignature::new(
       &db,
@@ -829,7 +843,6 @@ mod tests {
     );
     let func = get_func_typ(&db, signature);
 
-    // Call with Number arg (violates T <: String) - should emit diagnostic
     let call_result = func.call_typ(&db, vec![number_typ]);
     assert!(
       !call_result.diagnostics.is_empty(),
@@ -845,8 +858,9 @@ mod tests {
     );
   }
 
+  // an uninferred variable falls back to its upper bound in the call result
   #[test]
-  fn call_typ_uninferred_variable_falls_back_to_upper_bound() {
+  fn call_typ_should_fall_back_to_upper_bound_for_uninferred_variable() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let obj_typ: TdTypEnum = get_obj_typ(&db).into();
@@ -867,7 +881,7 @@ mod tests {
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
     let bound_variable_u_typ: TdTypEnum = bound_variable_u.into();
 
-    // Generic function: <T, U>(T) -> U  (U cannot be inferred from args)
+    // <T, U>(T) -> U — U is not constrained by arguments
     let typ_params = TypParams::new(&db, vec![bound_variable_t, bound_variable_u], vec![]);
     let signature = FuncSignature::new(
       &db,
@@ -877,7 +891,6 @@ mod tests {
     );
     let func = get_func_typ(&db, signature);
 
-    // U falls back to upper bound (Obj)
     let call_result = func.call_typ(&db, vec![string_typ]);
     assert!(call_result.diagnostics.is_empty());
     assert_eq!(
@@ -891,13 +904,12 @@ mod tests {
     );
   }
 
-  // Simulates: filter: <T>(list[T], (T) -> bool) -> list[T]
-  // Call: filter(list[string], (item) -> true)
-  // Round 1: infer T=string from list[string]; closure param T not yet concrete
-  // Round 2: substitute T=string into params, confirm T=string from (string)->bool
-  // Expected: instantiated to (list[string], (string)->bool) -> list[string]
+  /* iterative inference */
+
+  // filter: <T>(list[T], (T) -> bool) -> list[T] — T is inferred from the list arg first
+  // and then confirmed from the closure arg in a second round
   #[test]
-  fn call_typ_iterative_inference_closure_param_from_list_arg() {
+  fn call_typ_should_infer_iteratively_when_closure_param_depends_on_list_arg() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bool_typ: TdTypEnum = get_bool_typ(&db).into();
@@ -914,10 +926,8 @@ mod tests {
       TdListTyp::new(&db, Some(LazyTyp::eager(bound_variable_t_typ.clone()))).into();
     let list_of_string: TdTypEnum =
       TdListTyp::new(&db, Some(LazyTyp::eager(string_typ.clone()))).into();
-    // closure param: (T) -> bool
     let closure_of_t: TdTypEnum =
       TdFuncTyp::get(&db, vec![bound_variable_t_typ.clone()], bool_typ.clone()).into();
-    // concrete closure arg: (string) -> bool
     let closure_of_string: TdTypEnum =
       TdFuncTyp::get(&db, vec![string_typ.clone()], bool_typ.clone()).into();
 
@@ -934,7 +944,6 @@ mod tests {
     );
     let func = get_func_typ(&db, signature);
 
-    // filter(list[string], (item: string) -> true)
     let call_result = func.call_typ(&db, vec![list_of_string.clone(), closure_of_string]);
     assert!(
       call_result.diagnostics.is_empty(),
@@ -971,12 +980,9 @@ mod tests {
     );
   }
 
-  // Simulates: filter: <T>((T) -> bool, list[T]) -> list[T]  (args in reverse order)
-  // Call: filter((item) -> true, list[string])
-  // Round 1: infer T from closure (string)->bool (no T in concrete form since arg is concrete), then from list[string] -> T=string
-  // This tests that iterative inference discovers T even when the list arg is second
+  // filter: <T>((T) -> bool, list[T]) — T is discoverable even when the list arg comes second
   #[test]
-  fn call_typ_iterative_inference_closure_first_list_second() {
+  fn call_typ_should_infer_iteratively_when_list_arg_comes_after_closure() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bool_typ: TdTypEnum = get_bool_typ(&db).into();
@@ -1011,7 +1017,6 @@ mod tests {
     );
     let func = get_func_typ(&db, signature);
 
-    // filter((item: string) -> true, list[string])
     let call_result = func.call_typ(&db, vec![closure_of_string, list_of_string.clone()]);
     assert!(
       call_result.diagnostics.is_empty(),
@@ -1029,15 +1034,14 @@ mod tests {
     );
   }
 
-  // ((x) -> (y) -> x)(42)("hello") -> number
-  // outer fn<T_x>(T_x) -> fn<T_y>(T_y) -> T_x applied to number gives fn<T_y>(T_y) -> number, then to string gives number
+  // ((x) -> (y) -> x)(number)("hello") — the return of the outer call is a function,
+  // calling that with string gives back number
   #[test]
-  fn call_typ_nested_closure_double_call() {
+  fn call_typ_should_support_nested_generic_closures() {
     let db = make_db();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
 
-    // bound_x from outer closure binder (Closure semantics simulated via BuiltinSchema(Bool))
     let bound_x = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::Bool),
@@ -1045,7 +1049,6 @@ mod tests {
       LazyTyp::eager(get_obj_typ(&db).into()),
       Variance::Covariant,
     );
-    // bound_y from inner closure binder (simulated via BuiltinSchema(String))
     let bound_y = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
@@ -1054,7 +1057,7 @@ mod tests {
       Variance::Covariant,
     );
 
-    // inner closure type: fn<T_y>(T_y) -> T_x  with typ_params=[bound_y]
+    // inner closure: fn<T_y>(T_y) -> T_x
     let inner_typ_params = TypParams::new(&db, vec![bound_y], vec![]);
     let inner_sig = FuncSignature::new(
       &db,
@@ -1064,7 +1067,7 @@ mod tests {
     );
     let inner_closure: TdTypEnum = get_func_typ(&db, inner_sig).into();
 
-    // outer closure type: fn<T_x>(T_x) -> (fn<T_y>(T_y) -> T_x)  with typ_params=[bound_x]
+    // outer closure: fn<T_x>(T_x) -> (fn<T_y>(T_y) -> T_x)
     let outer_typ_params = TypParams::new(&db, vec![bound_x], vec![]);
     let outer_sig = FuncSignature::new(
       &db,

@@ -1,45 +1,9 @@
-use tempfile::TempDir;
-use typedown_incremental::{InputId, SerializableQueryDatabase};
-use typedown_lang::db::TypedownDatabase;
-use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
-use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
-use typedown_lang::db::derived::parse_file::parse_file;
-use typedown_lang::db::types::Project;
-
-use super::utils::{copy_dir_recursive, example_vault, setup_db_fresh};
-
-fn run_diagnostics(db: &TypedownDatabase) {
-  let project = Project::iter(db)
-    .into_iter()
-    .next()
-    .expect("project should exist");
-  for (path, file) in &*project.files(db) {
-    if path.extension().and_then(|extension| extension.to_str()) != Some("td") {
-      continue;
-    }
-    let result = parse_file(db, project, *file);
-    let _ = result.diagnostics(db);
-    if let Some(symbol) = file_symbol(db, project, *file).value(db) {
-      let evaluated_result = evaluate_resource(db, symbol);
-      let _ = evaluated_result.diagnostics(db);
-    }
-  }
-}
-
-fn dump_stats(project_dir: &std::path::Path) -> typedown_incremental::CacheStats {
-  let db = setup_db_fresh(project_dir);
-  run_diagnostics(&db);
-  db.dump().stats()
-}
+use super::utils::{dump_stats, setup_project};
 
 // Catch abnormal cache growth
 #[test]
-fn cache_entry_counts_are_reasonable() {
-  let source = example_vault();
-  let tmp = TempDir::new().unwrap();
-  let project_dir = tmp.path().join("project_tracker");
-  copy_dir_recursive(&source, &project_dir);
-
+fn cache_entry_counts_should_stay_within_expected_bounds() {
+  let (_tmp, project_dir) = setup_project();
   let stats = dump_stats(&project_dir);
 
   // Baseline: ~2198 queries, ~5109 fields, ~43 inputs, ~50 interned, ~2449 blobs
@@ -72,20 +36,14 @@ fn cache_entry_counts_are_reasonable() {
 
 // Cache counts must be deterministic across runs
 #[test]
-fn cache_entry_counts_are_stable() {
-  let source = example_vault();
-
+fn cache_entry_counts_should_be_deterministic_across_runs() {
   let stats1 = {
-    let tmp = TempDir::new().unwrap();
-    let dir = tmp.path().join("project_tracker");
-    copy_dir_recursive(&source, &dir);
+    let (_tmp, dir) = setup_project();
     dump_stats(&dir)
   };
 
   let stats2 = {
-    let tmp = TempDir::new().unwrap();
-    let dir = tmp.path().join("project_tracker");
-    copy_dir_recursive(&source, &dir);
+    let (_tmp, dir) = setup_project();
     dump_stats(&dir)
   };
 

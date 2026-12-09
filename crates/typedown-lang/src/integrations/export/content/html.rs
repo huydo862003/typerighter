@@ -1552,53 +1552,6 @@ mod tests {
   use std::rc::Rc;
   use typedown_types::string_stream::StringStream;
 
-  // Colon position in separator cells determines alignment
-  #[test]
-  fn export_table_alignment_parsing() {
-    let text = "| :--- | :---: | ---: | --- |";
-    let aligns: Vec<Option<&str>> = text
-      .split('|')
-      .filter(|string| !string.trim().is_empty())
-      .map(|cell| {
-        let cell = cell.trim();
-        let starts = cell.starts_with(':');
-        let ends = cell.ends_with(':');
-        match (starts, ends) {
-          (true, true) => Some("center"),
-          (true, false) => Some("left"),
-          (false, true) => Some("right"),
-          (false, false) => None,
-        }
-      })
-      .collect();
-    assert_eq!(
-      aligns,
-      vec![Some("left"), Some("center"), Some("right"), None]
-    );
-  }
-
-  // Identical headings get -1, -2 suffixes
-  #[test]
-  fn export_slug_dedup() {
-    let mut counts = BTreeMap::new();
-    let make = |counts: &mut BTreeMap<String, usize>, text: &str| -> String {
-      let base = slugify(text);
-      let count = counts.entry(base.clone()).or_insert(0);
-      let slug = if *count == 0 {
-        base.clone()
-      } else {
-        format!("{base}-{count}")
-      };
-      *count += 1;
-      slug
-    };
-
-    assert_eq!(make(&mut counts, "Foo"), "foo");
-    assert_eq!(make(&mut counts, "Foo"), "foo-1");
-    assert_eq!(make(&mut counts, "Foo"), "foo-2");
-    assert_eq!(make(&mut counts, "Bar"), "bar");
-  }
-
   fn parse_body(input: &str) -> RedNode {
     let full = format!("---\n---\n{}", input);
     let stream = StringStream::new(&full);
@@ -1626,8 +1579,62 @@ mod tests {
     extract_container_props(&block)
   }
 
+  /* table alignment parsing */
+
+  // Colon position in separator cells determines alignment
   #[test]
-  fn export_bare_ident_as_vbind() {
+  fn export_table_alignment_parsing_should_map_colon_positions() {
+    let text = "| :--- | :---: | ---: | --- |";
+    let aligns: Vec<Option<&str>> = text
+      .split('|')
+      .filter(|string| !string.trim().is_empty())
+      .map(|cell| {
+        let cell = cell.trim();
+        let starts = cell.starts_with(':');
+        let ends = cell.ends_with(':');
+        match (starts, ends) {
+          (true, true) => Some("center"),
+          (true, false) => Some("left"),
+          (false, true) => Some("right"),
+          (false, false) => None,
+        }
+      })
+      .collect();
+    assert_eq!(
+      aligns,
+      vec![Some("left"), Some("center"), Some("right"), None]
+    );
+  }
+
+  /* heading slug deduplication */
+
+  // Identical headings get -1, -2 suffixes
+  #[test]
+  fn export_slug_dedup_should_append_numeric_suffix() {
+    let mut counts = BTreeMap::new();
+    let make = |counts: &mut BTreeMap<String, usize>, text: &str| -> String {
+      let base = slugify(text);
+      let count = counts.entry(base.clone()).or_insert(0);
+      let slug = if *count == 0 {
+        base.clone()
+      } else {
+        format!("{base}-{count}")
+      };
+      *count += 1;
+      slug
+    };
+
+    assert_eq!(make(&mut counts, "Foo"), "foo");
+    assert_eq!(make(&mut counts, "Foo"), "foo-1");
+    assert_eq!(make(&mut counts, "Foo"), "foo-2");
+    assert_eq!(make(&mut counts, "Bar"), "bar");
+  }
+
+  /* container prop serialization */
+
+  // Unquoted value becomes v-bind
+  #[test]
+  fn export_bare_ident_as_vbind_should_use_colon_prefix() {
     assert_eq!(
       export_props(
         r#"
@@ -1639,8 +1646,9 @@ mod tests {
     );
   }
 
+  // Numeric value becomes v-bind
   #[test]
-  fn export_number_as_vbind() {
+  fn export_number_as_vbind_should_use_colon_prefix() {
     assert_eq!(
       export_props(
         r#"
@@ -1652,8 +1660,9 @@ mod tests {
     );
   }
 
+  // Quoted string becomes plain attribute
   #[test]
-  fn export_quoted_string_as_attribute() {
+  fn export_quoted_string_as_attribute_should_omit_colon_prefix() {
     assert_eq!(
       export_props(
         r#"
@@ -1665,8 +1674,9 @@ mod tests {
     );
   }
 
+  // Array literal becomes v-bind
   #[test]
-  fn export_array_as_vbind() {
+  fn export_array_as_vbind_should_use_colon_prefix() {
     assert_eq!(
       export_props(
         r#"
@@ -1678,8 +1688,9 @@ mod tests {
     );
   }
 
+  // Nested array literal becomes v-bind
   #[test]
-  fn export_nested_array_as_vbind() {
+  fn export_nested_array_as_vbind_should_use_colon_prefix() {
     assert_eq!(
       export_props(
         r#"
@@ -1691,8 +1702,9 @@ mod tests {
     );
   }
 
+  // Negative number becomes v-bind
   #[test]
-  fn export_negative_number_as_vbind() {
+  fn export_negative_number_as_vbind_should_use_colon_prefix() {
     assert_eq!(
       export_props(
         r#"
@@ -1704,8 +1716,9 @@ mod tests {
     );
   }
 
+  // Object literal becomes v-bind with HTML-escaped inner quotes
   #[test]
-  fn export_dict_as_vbind() {
+  fn export_dict_as_vbind_should_escape_inner_quotes() {
     // Inner quotes become &quot; via HTML attribute escaping
     // Vue decodes them back to " before evaluating the v-bind expression
     assert_eq!(
@@ -1719,8 +1732,9 @@ mod tests {
     );
   }
 
+  // Mixed prop types serialize correctly in one pass
   #[test]
-  fn export_mixed_props() {
+  fn export_mixed_props_should_serialize_each_type_correctly() {
     assert_eq!(
       export_props(
         r#"
@@ -1732,8 +1746,9 @@ mod tests {
     );
   }
 
+  // Boolean flag without value passes through as bare attribute
   #[test]
-  fn export_flag_prop() {
+  fn export_flag_prop_should_emit_bare_attribute() {
     assert_eq!(
       export_props(
         r#"
@@ -1745,9 +1760,11 @@ mod tests {
     );
   }
 
-  // Bold followed by dash-space should parse as paragraph, not bullet list
+  /* paragraph vs list disambiguation */
+
+  // Bold followed by dash-space parses as paragraph, not bullet list
   #[test]
-  fn export_bold_then_dash_is_paragraph_not_list() {
+  fn export_bold_then_dash_should_be_paragraph_not_list() {
     let root = parse_body(
       r#"
 **title** - content
@@ -1766,8 +1783,11 @@ mod tests {
     );
   }
 
+  /* media inside list items */
+
+  // Standalone media inside a list item is a block child
   #[test]
-  fn export_media_in_list_item_is_detected_as_block() {
+  fn export_media_in_list_item_should_be_detected_as_block() {
     let root = parse_body(
       r#"
 - ![](report.pdf)
@@ -1782,8 +1802,9 @@ mod tests {
     assert!(has_block, "list item with media should have block children");
   }
 
+  // Text then media in a list item produces at least two block children
   #[test]
-  fn export_text_then_media_in_list_item_has_block_children() {
+  fn export_text_then_media_in_list_item_should_have_multiple_block_children() {
     let root = parse_body(
       r#"
 - Download here

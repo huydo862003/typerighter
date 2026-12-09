@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use super::fixtures::fibonacci::*;
 
 #[test]
-fn fibonacci_base_cases() {
+fn fibonacci_query_should_return_base_cases() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -19,7 +19,7 @@ fn fibonacci_base_cases() {
 }
 
 #[test]
-fn fibonacci_recursive() {
+fn fibonacci_query_should_compute_recursive_result() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -32,7 +32,7 @@ fn fibonacci_recursive() {
 }
 
 #[test]
-fn fibonacci_cached_rerun() {
+fn fibonacci_query_should_return_identical_handle_on_rerun() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -47,7 +47,7 @@ fn fibonacci_cached_rerun() {
 }
 
 #[test]
-fn fibonacci_does_not_bump_revision() {
+fn derived_query_should_not_bump_storage_revision() {
   let db = Database {
     storage: QueryStorage::default(),
   };
@@ -65,7 +65,7 @@ fn fibonacci_does_not_bump_revision() {
 }
 
 #[test]
-fn fibonacci_top_level_cached_on_rerun() {
+fn fibonacci_query_should_memoize_subqueries_and_skip_rerun() {
   let db = Database {
     storage: QueryStorage::default(),
   };

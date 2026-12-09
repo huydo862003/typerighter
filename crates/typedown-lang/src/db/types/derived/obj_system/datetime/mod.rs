@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod tests;
 mod utils;
 
 use typedown_incremental::query_derived;

@@ -1,0 +1,3 @@
+mod resource_should_evaluate_declared_fields;
+mod resource_should_produce_diagnostics_for_wrong_field_type;
+mod schema_in_content_dir_should_be_resource_symbol;

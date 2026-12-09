@@ -8,23 +8,56 @@ use crate::syntax::green::cache::Cache;
 use crate::syntax::lex::ctx::{LexCtx, LexMode};
 use crate::syntax::syntax_kind::SyntaxKind;
 
+/* basic tokens */
+
+// plain word emits Ident
 #[test]
-fn md_text() {
+fn markdown_text_should_emit_ident() {
   let tokens = lex_markdown("hello");
   assert_eq!(tokens[0], (SyntaxKind::Ident, "hello".to_string()));
 }
+
+// ## emits a single MdSymbol token
 #[test]
-fn md_symbol_hash() {
+fn markdown_hash_should_emit_md_symbol() {
   let tokens = lex_markdown("##");
   assert_eq!(tokens[0], (SyntaxKind::MdSymbol, "##".to_string()));
 }
+
+// ** emits a single MdSymbol token
 #[test]
-fn md_symbol_bold() {
+fn markdown_bold_marker_should_emit_md_symbol() {
   let tokens = lex_markdown("**");
   assert_eq!(tokens[0], (SyntaxKind::MdSymbol, "**".to_string()));
 }
+
+// integer literal emits MdNumber
 #[test]
-fn md_brackets() {
+fn markdown_integer_should_emit_md_number() {
+  let tokens = lex_markdown("42");
+  assert_eq!(tokens.len(), 2); // MdNumber + Eof
+  assert_eq!(tokens[0], (SyntaxKind::MdNumber, "42".to_string()));
+}
+
+// newline emits Newline
+#[test]
+fn markdown_lf_should_emit_newline() {
+  let tokens = lex_markdown("\n");
+  assert_eq!(tokens[0], (SyntaxKind::Newline, "\n".to_string()));
+}
+
+// space emits Whitespace
+#[test]
+fn markdown_space_should_emit_whitespace() {
+  let tokens = lex_markdown(" ");
+  assert_eq!(tokens[0], (SyntaxKind::Whitespace, " ".to_string()));
+}
+
+/* bracket and link tokens */
+
+// [link](url) emits bracket, ident, and paren tokens in order
+#[test]
+fn markdown_link_should_emit_bracket_ident_paren_sequence() {
   let tokens = lex_markdown("[link](url)");
   assert_eq!(tokens[0], (SyntaxKind::LBracket, "[".to_string()));
   assert_eq!(tokens[1], (SyntaxKind::Ident, "link".to_string()));
@@ -33,36 +66,74 @@ fn md_brackets() {
   assert_eq!(tokens[4], (SyntaxKind::Ident, "url".to_string()));
   assert_eq!(tokens[5], (SyntaxKind::RParen, ")".to_string()));
 }
+
+/* interpolation */
+
+// ${name} emits InterpStart, Ident, InterpEnd
 #[test]
-fn md_formula() {
+fn markdown_interp_should_emit_interp_start_ident_end() {
   let tokens = lex_markdown("${name}");
   assert_eq!(tokens[0], (SyntaxKind::InterpStart, "${".to_string()));
   assert_eq!(tokens[1], (SyntaxKind::Ident, "name".to_string()));
   assert_eq!(tokens[2], (SyntaxKind::InterpEnd, "}".to_string()));
 }
+
+/* inline code */
+
+// backtick-delimited text emits InlineCode as a single token
 #[test]
-fn md_inline_code() {
+fn markdown_inline_code_should_emit_inline_code() {
   let tokens = lex_markdown("`code`");
   assert_eq!(tokens[0], (SyntaxKind::InlineCode, "`code`".to_string()));
 }
+
+/* underscore handling */
+
+// underscore surrounded by word chars is absorbed into the Ident
 #[test]
-fn md_newline() {
-  let tokens = lex_markdown("\n");
-  assert_eq!(tokens[0], (SyntaxKind::Newline, "\n".to_string()));
+fn markdown_intraword_underscore_should_be_part_of_ident() {
+  let tokens = lex_markdown("a_b");
+  assert_eq!(tokens[0], (SyntaxKind::Ident, "a_b".to_string()));
 }
+
+// multiple intraword underscores are absorbed into the Ident
 #[test]
-fn md_whitespace() {
-  let tokens = lex_markdown(" ");
+fn markdown_multiple_intraword_underscores_should_be_part_of_ident() {
+  let tokens = lex_markdown("a_b_c");
+  assert_eq!(tokens[0], (SyntaxKind::Ident, "a_b_c".to_string()));
+}
+
+// leading underscore before a word is emitted as MdSymbol
+#[test]
+fn markdown_leading_underscore_should_emit_md_symbol() {
+  let tokens = lex_markdown("_italic_");
+  assert_eq!(tokens[0], (SyntaxKind::MdSymbol, "_".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::Ident, "italic".to_string()));
+  assert_eq!(tokens[2], (SyntaxKind::MdSymbol, "_".to_string()));
+}
+
+// trailing underscore after a word (before space) is emitted as MdSymbol
+#[test]
+fn markdown_trailing_underscore_should_emit_md_symbol() {
+  let tokens = lex_markdown("word_ ");
+  assert_eq!(tokens[0], (SyntaxKind::Ident, "word".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::MdSymbol, "_".to_string()));
+}
+
+// underscore after space (start of word) is emitted as MdSymbol
+#[test]
+fn markdown_underscore_after_space_should_emit_md_symbol() {
+  let tokens = lex_markdown(" _word");
   assert_eq!(tokens[0], (SyntaxKind::Whitespace, " ".to_string()));
+  assert_eq!(tokens[1], (SyntaxKind::MdSymbol, "_".to_string()));
+  assert_eq!(tokens[2], (SyntaxKind::Ident, "word".to_string()));
 }
+
+/* FileStream integration */
+
+// lexer using FileStream reaches Eof without hanging
 #[test]
-fn md_number() {
-  let tokens = lex_markdown("42");
-  assert_eq!(tokens.len(), 2); // Number + Eof
-  assert_eq!(tokens[0], (SyntaxKind::MdNumber, "42".to_string()));
-}
-#[test]
-fn file_stream_lookahead_eof() {
+fn markdown_file_stream_should_terminate_at_eof() {
   let input = "# Heading
 Some content";
   let stream = FileStream::new(input.as_bytes());
@@ -80,35 +151,4 @@ Some content";
     }
   }
   assert_eq!(tokens.last(), Some(&SyntaxKind::Eof));
-}
-#[test]
-fn intraword_underscore_single() {
-  let tokens = lex_markdown("a_b");
-  assert_eq!(tokens[0], (SyntaxKind::Ident, "a_b".to_string()));
-}
-#[test]
-fn intraword_underscore_multiple() {
-  let tokens = lex_markdown("a_b_c");
-  assert_eq!(tokens[0], (SyntaxKind::Ident, "a_b_c".to_string()));
-}
-#[test]
-fn underscore_italic_not_intraword() {
-  let tokens = lex_markdown("_italic_");
-  assert_eq!(tokens[0], (SyntaxKind::MdSymbol, "_".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::Ident, "italic".to_string()));
-  assert_eq!(tokens[2], (SyntaxKind::MdSymbol, "_".to_string()));
-}
-#[test]
-fn underscore_at_word_end_is_symbol() {
-  // word_ should leave _ as a symbol (potential closing italic)
-  let tokens = lex_markdown("word_ ");
-  assert_eq!(tokens[0], (SyntaxKind::Ident, "word".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::MdSymbol, "_".to_string()));
-}
-#[test]
-fn underscore_start_of_word_is_symbol() {
-  let tokens = lex_markdown(" _word");
-  assert_eq!(tokens[0], (SyntaxKind::Whitespace, " ".to_string()));
-  assert_eq!(tokens[1], (SyntaxKind::MdSymbol, "_".to_string()));
-  assert_eq!(tokens[2], (SyntaxKind::Ident, "word".to_string()));
 }

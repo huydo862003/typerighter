@@ -2,8 +2,11 @@ use super::{lex_markdown, lex_markdown_with_diagnostics};
 use crate::syntax::diagnostic::*;
 use crate::syntax::syntax_kind::SyntaxKind;
 
+/* basic code block */
+
+// triple-backtick fence emits a single CodeBlock token
 #[test]
-fn md_code_block() {
+fn markdown_code_block_should_emit_code_block_token() {
   let tokens = lex_markdown(
     "```
 code
@@ -20,8 +23,12 @@ code
     )
   );
 }
+
+/* code block with fence annotations */
+
+// line ranges in fence info string are accepted without diagnostics
 #[test]
-fn md_code_block_with_line_ranges() {
+fn markdown_code_block_with_line_ranges_should_emit_code_block_token() {
   let tokens = lex_markdown(
     r#"```js{1,3,5-8}
 code
@@ -38,8 +45,10 @@ code
     )
   );
 }
+
+// valid range annotation produces no diagnostics
 #[test]
-fn md_code_block_with_ranges_no_diagnostics() {
+fn markdown_code_block_valid_range_should_produce_no_diagnostics() {
   let (_, diagnostics) = lex_markdown_with_diagnostics(
     r#"```js{1,3}
 code
@@ -50,8 +59,10 @@ code
     "valid range should have no diagnostics: {diagnostics:?}"
   );
 }
+
+// title prop with quoted value is accepted without diagnostics
 #[test]
-fn md_code_block_title_prop_accepted() {
+fn markdown_code_block_title_prop_should_produce_no_diagnostics() {
   let (tokens, diagnostics) = lex_markdown_with_diagnostics(
     "```js{title=\"foo.ts\"}
 code
@@ -63,8 +74,10 @@ code
     "title prop should not produce diagnostics: {diagnostics:?}",
   );
 }
+
+// line-numbers flag without value is accepted without diagnostics
 #[test]
-fn md_code_block_line_numbers_flag_accepted() {
+fn markdown_code_block_line_numbers_flag_should_produce_no_diagnostics() {
   let (tokens, diagnostics) = lex_markdown_with_diagnostics(
     "```js{line-numbers}
 code
@@ -76,8 +89,10 @@ code
     "line-numbers flag should not produce diagnostics: {diagnostics:?}",
   );
 }
+
+// mixed ranges, title, and line-numbers in one fence is accepted without diagnostics
 #[test]
-fn md_code_block_mixed_ranges_and_props() {
+fn markdown_code_block_mixed_annotations_should_produce_no_diagnostics() {
   let (tokens, diagnostics) = lex_markdown_with_diagnostics(
     "```js{1,3 title=\"foo.ts\" line-numbers}
 code
@@ -89,8 +104,10 @@ code
     "mixed ranges and props should not produce diagnostics: {diagnostics:?}",
   );
 }
+
+// unquoted title value is accepted without diagnostics
 #[test]
-fn md_code_block_title_unquoted_accepted() {
+fn markdown_code_block_unquoted_title_should_produce_no_diagnostics() {
   let (tokens, diagnostics) = lex_markdown_with_diagnostics(
     "```js{title=foo.ts}
 code
@@ -102,8 +119,12 @@ code
     "unquoted title should not produce diagnostics: {diagnostics:?}",
   );
 }
+
+/* invalid code block annotations */
+
+// unknown prop name produces an InvalidCodeRangeIndicator diagnostic
 #[test]
-fn md_code_block_unknown_prop_rejected() {
+fn markdown_code_block_unknown_prop_should_emit_invalid_range_diagnostic() {
   let (tokens, diagnostics) = lex_markdown_with_diagnostics(
     "```js{unknown=value}
 code
@@ -121,8 +142,10 @@ code
     "unknown prop should produce diagnostic: {diagnostics:?}",
   );
 }
+
+// unclosed range bracket produces an InvalidCodeRangeIndicator diagnostic
 #[test]
-fn md_code_block_unclosed_range() {
+fn markdown_code_block_unclosed_range_should_emit_invalid_range_diagnostic() {
   let (tokens, diagnostics) = lex_markdown_with_diagnostics(
     "```js{1,3
 code

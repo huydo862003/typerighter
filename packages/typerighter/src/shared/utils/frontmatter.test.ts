@@ -6,15 +6,15 @@ import {
 } from './frontmatter';
 
 describe('extractFrontmatterBuiltinFields', () => {
-  it('returns undefined for files without frontmatter', () => {
+  it('should return no fields when frontmatter is absent', () => {
     expect(extractFrontmatterBuiltinFields('Hello world')).toBeUndefined();
   });
 
-  it('returns undefined for unclosed frontmatter', () => {
+  it('should return no fields for unclosed frontmatter', () => {
     expect(extractFrontmatterBuiltinFields('---\nfoo: bar\n')).toBeUndefined();
   });
 
-  it('defaults all flags to true', () => {
+  it('should enable all visibility flags by default', () => {
     const result = extractFrontmatterBuiltinFields('---\n_type: Person\n---\n');
 
     expect(result).toEqual({
@@ -25,13 +25,13 @@ describe('extractFrontmatterBuiltinFields', () => {
     });
   });
 
-  it('extracts label', () => {
+  it('should extract custom label field', () => {
     const result = extractFrontmatterBuiltinFields('---\n_label: "Hello"\n---\n');
 
     expect(result?.label).toBe('Hello');
   });
 
-  it('parses show_in_sidebar: false', () => {
+  it('should respect disabled show_in_sidebar flag', () => {
     const source = `---
 _ssg:
   show_in_sidebar: false
@@ -44,7 +44,7 @@ _ssg:
     expect(result?.crawlable).toBe(true);
   });
 
-  it('parses show_in_search: false', () => {
+  it('should respect disabled show_in_search flag', () => {
     const source = `---
 _ssg:
   show_in_search: false
@@ -57,7 +57,7 @@ _ssg:
     expect(result?.crawlable).toBe(true);
   });
 
-  it('parses crawlable: false', () => {
+  it('should respect disabled crawlable flag', () => {
     const source = `---
 _ssg:
   crawlable: false
@@ -70,7 +70,7 @@ _ssg:
     expect(result?.crawlable).toBe(false);
   });
 
-  it('parses multiple _ssg fields together', () => {
+  it('should parse multiple _ssg flags together', () => {
     const source = `---
 _type: Person
 _ssg:
@@ -87,7 +87,7 @@ name: "Alice"
     expect(result?.crawlable).toBe(false);
   });
 
-  it('handles _ssg fields mixed with other frontmatter', () => {
+  it('should parse _ssg fields alongside other frontmatter fields', () => {
     const source = `---
 _type: Person
 _label: "Test Page"
@@ -104,7 +104,7 @@ name: "Alice"
     expect(result?.crawlable).toBe(true);
   });
 
-  it('ignores non-_ssg indented lines', () => {
+  it('should ignore indented fields outside _ssg block', () => {
     const source = `---
 _meta:
   title: "My Title"

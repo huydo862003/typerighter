@@ -1,0 +1,2 @@
+mod default_field_should_evaluate_to_default_value;
+mod default_field_should_not_produce_diagnostic_when_missing;

@@ -6,13 +6,13 @@ use identity::{Database as IdDb, InternedId, QueryStorage};
 
 // Cache stats are deterministic across runs
 #[test]
-fn fib_cache_stats_are_stable() {
+fn cache_stats_should_be_deterministic_across_identical_runs() {
   let make_stats = || {
     let db = Database {
       storage: QueryStorage::default(),
     };
-    for n in 0..=5 {
-      fibonacci(&db, FibInput::new(&db, n));
+    for number in 0..=5 {
+      fibonacci(&db, FibInput::new(&db, number));
     }
     db.dump().stats()
   };
@@ -24,12 +24,12 @@ fn fib_cache_stats_are_stable() {
 
 // Sanity check on fib(0..=5) cache size
 #[test]
-fn fib_cache_stats_are_reasonable() {
+fn cache_stats_should_reflect_fibonacci_derived_and_interned_counts() {
   let db = Database {
     storage: QueryStorage::default(),
   };
-  for n in 0..=5 {
-    fibonacci(&db, FibInput::new(&db, n));
+  for number in 0..=5 {
+    fibonacci(&db, FibInput::new(&db, number));
   }
   let stats = db.dump().stats();
 
@@ -46,17 +46,21 @@ fn fib_cache_stats_are_reasonable() {
 // Recompute count must be zero after roundtrip: cache reuse regression guard
 #[test]
 #[cfg(debug_assertions)]
-fn no_recomputation_after_roundtrip_recompute_count() {
+fn cache_stats_should_report_no_recomputations_after_roundtrip() {
   let db1 = Database {
     storage: QueryStorage::default(),
   };
-  for n in 0..=5 {
-    fibonacci(&db1, FibInput::new(&db1, n));
+  for number in 0..=5 {
+    fibonacci(&db1, FibInput::new(&db1, number));
   }
 
   let db2 = dump_and_reload(&db1, |storage| Database { storage });
-  for n in 0..=5 {
-    let input = find_entry(FibInput::iter(&db2), |input| input.n(&db2) == n, "FibInput");
+  for number in 0..=5 {
+    let input = find_entry(
+      FibInput::iter(&db2),
+      |input| input.n(&db2) == number,
+      "FibInput",
+    );
     fibonacci(&db2, input);
   }
 
@@ -69,12 +73,12 @@ fn no_recomputation_after_roundtrip_recompute_count() {
 
 // Dump stats must not grow across a passthrough session (no new queries run)
 #[test]
-fn dump_stats_stable_across_passthrough_session() {
+fn cache_stats_should_remain_identical_across_passthrough_session() {
   let db1 = Database {
     storage: QueryStorage::default(),
   };
-  for n in 0..=5 {
-    fibonacci(&db1, FibInput::new(&db1, n));
+  for number in 0..=5 {
+    fibonacci(&db1, FibInput::new(&db1, number));
   }
   let stats1 = db1.dump().stats();
 
@@ -91,7 +95,7 @@ fn dump_stats_stable_across_passthrough_session() {
 // Promoted entries from a previous session must not push dump size past LRU_CAPACITY
 // The cap in promote_cached prevents unbounded growth across many passthrough sessions
 #[test]
-fn dump_promote_cached_capped_at_lru_capacity() {
+fn cache_stats_should_cap_promoted_derived_queries_at_lru_capacity() {
   // Session 1: compute LRU_CAPACITY + extra entries
   let db1 = IdDb {
     storage: QueryStorage::default(),

@@ -1741,38 +1741,50 @@ fn parse_code_block_props(input: &str) -> Vec<(String, Option<String>)> {
 mod tests {
   use super::parse_code_block_props;
 
+  /* empty input */
+
+  // empty and whitespace-only strings produce no props
   #[test]
-  fn props_empty() {
+  fn code_block_props_empty_input_should_return_empty() {
     assert!(parse_code_block_props("").is_empty());
     assert!(parse_code_block_props("  ").is_empty());
   }
 
+  /* numeric range entries */
+
+  // numeric range tokens are skipped, not returned as props
   #[test]
-  fn props_numeric_ranges_skipped() {
+  fn code_block_props_numeric_ranges_should_be_skipped() {
     let props = parse_code_block_props("1,3,5-8");
     assert!(props.is_empty(), "numeric ranges should be skipped");
   }
 
+  /* title prop */
+
+  // double-quoted title value is returned without surrounding quotes
   #[test]
-  fn props_title_quoted() {
+  fn code_block_props_title_double_quoted_should_return_unquoted_value() {
     let props = parse_code_block_props(r#"title="foo.ts""#);
     assert_eq!(props, vec![("title".into(), Some("foo.ts".into()))]);
   }
 
+  // single-quoted title value is returned without surrounding quotes
   #[test]
-  fn props_title_single_quoted() {
+  fn code_block_props_title_single_quoted_should_return_unquoted_value() {
     let props = parse_code_block_props("title='foo.ts'");
     assert_eq!(props, vec![("title".into(), Some("foo.ts".into()))]);
   }
 
+  // unquoted title value is returned as-is
   #[test]
-  fn props_title_unquoted() {
+  fn code_block_props_title_unquoted_should_return_value() {
     let props = parse_code_block_props("title=foo.ts");
     assert_eq!(props, vec![("title".into(), Some("foo.ts".into()))]);
   }
 
+  // title value with spaces inside quotes is preserved
   #[test]
-  fn props_title_with_spaces() {
+  fn code_block_props_title_with_spaces_should_preserve_spaces() {
     let props = parse_code_block_props(r#"title="System Architecture""#);
     assert_eq!(
       props,
@@ -1780,14 +1792,39 @@ mod tests {
     );
   }
 
+  // extracted value must not contain quote characters
   #[test]
-  fn props_flag() {
+  fn code_block_props_title_value_should_not_contain_quotes() {
+    let props = parse_code_block_props(r#"title="hello world""#);
+    let (_, value) = &props[0];
+    let value = value.as_ref().unwrap();
+    assert!(
+      !value.contains('"'),
+      "value should not contain quotes: {value}"
+    );
+  }
+
+  /* flag props */
+
+  // flag without a value is returned with None
+  #[test]
+  fn code_block_props_flag_should_return_none_value() {
     let props = parse_code_block_props("line-numbers");
     assert_eq!(props, vec![("line-numbers".into(), None)]);
   }
 
+  // flag with a value is returned with that value
   #[test]
-  fn props_mixed_ranges_title_flag() {
+  fn code_block_props_flag_with_value_should_return_value() {
+    let props = parse_code_block_props("line-numbers=5");
+    assert_eq!(props, vec![("line-numbers".into(), Some("5".into()))]);
+  }
+
+  /* mixed annotations */
+
+  // ranges are skipped while title and flag props are returned in order
+  #[test]
+  fn code_block_props_mixed_ranges_title_flag_should_return_non_range_props() {
     let props = parse_code_block_props(r#"1,3 title="vite.config.ts" line-numbers"#);
     assert_eq!(
       props,
@@ -1795,23 +1832,6 @@ mod tests {
         ("title".into(), Some("vite.config.ts".into())),
         ("line-numbers".into(), None),
       ]
-    );
-  }
-
-  #[test]
-  fn props_line_numbers_with_value() {
-    let props = parse_code_block_props("line-numbers=5");
-    assert_eq!(props, vec![("line-numbers".into(), Some("5".into()))]);
-  }
-
-  #[test]
-  fn props_no_quotes_in_output() {
-    let props = parse_code_block_props(r#"title="hello world""#);
-    let (_, value) = &props[0];
-    let value = value.as_ref().unwrap();
-    assert!(
-      !value.contains('"'),
-      "value should not contain quotes: {value}"
     );
   }
 }

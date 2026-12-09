@@ -1,221 +1,231 @@
-use super::super::helpers::*;
+use super::super::utils::*;
 use super::parse_frontmatter;
-use expect_test::expect;
 
-// Flow sequences
+/* flow sequences */
+
+// Flow sequence `[1, 2]` produces ListLit node
 #[test]
-fn flow_list_value() {
+fn parse_frontmatter_should_produce_list_lit_for_flow_sequence() {
   let tree = parse_frontmatter(r#"tags: [1, 2]"#);
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "tags")
-            ":"
-            (YamlMappingEntryValue
-              (ListLit
-                " "
-                "["
-                (ListItem
-                  (NumberLit
-                    "1"))
-                ","
-                (ListItem
-                  (NumberLit
-                    " "
-                    "2"))
-                "]")))
-          "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "tags")
+      ":"
+      (YamlMappingEntryValue
+        (ListLit
+          " "
+          "["
+          (ListItem
+            (NumberLit
+              "1"))
+          ","
+          (ListItem
+            (NumberLit
+              " "
+              "2"))
+          "]")))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
-// Block sequences
+/* block sequences */
+
+// Block sequence produces YamlSequence node
 #[test]
-fn block_sequence() {
+fn parse_frontmatter_should_produce_yaml_sequence_for_block_sequence() {
   let tree = parse_frontmatter(
     r#"items:
   - 1
   - 2"#,
   );
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "items")
-            ":"
-            (YamlMappingEntryValue
-              (YamlSequence
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (NumberLit
-                    " "
-                    "1"))
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (NumberLit
-                    " "
-                    "2")))))
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "items")
+      ":"
+      (YamlMappingEntryValue
+        (YamlSequence
           "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+          "  "
+          (YamlSequenceItem
+            "-"
+            (NumberLit
+              " "
+              "1"))
+          "\n"
+          "  "
+          (YamlSequenceItem
+            "-"
+            (NumberLit
+              " "
+              "2")))))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
-// Nested mappings
+/* nested mappings */
+
+// Nested mapping value produces nested YamlMapping node
 #[test]
-fn nested_mapping() {
+fn parse_frontmatter_should_produce_nested_mapping_for_indented_value() {
   let tree = parse_frontmatter(
     r#"outer:
   inner: 1"#,
   );
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "outer")
+      ":"
+      (YamlMappingEntryValue
         (YamlMapping
-          ""
+          "\n"
+          "  "
           (YamlMappingEntry
             (YamlMappingEntryKey
-              "outer")
+              "inner")
             ":"
             (YamlMappingEntryValue
-              (YamlMapping
-                "\n"
-                "  "
-                (YamlMappingEntry
-                  (YamlMappingEntryKey
-                    "inner")
-                  ":"
-                  (YamlMappingEntryValue
-                    (NumberLit
-                      " "
-                      "1"))))))
-          "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+              (NumberLit
+                " "
+                "1"))))))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
-// Sequence in mapping
+// Sequence value under a mapping key produces YamlSequence
 #[test]
-fn sequence_in_mapping() {
+fn parse_frontmatter_should_produce_yaml_sequence_as_mapping_value() {
   let tree = parse_frontmatter(
     r#"key:
   - a
   - b"#,
   );
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "key")
-            ":"
-            (YamlMappingEntryValue
-              (YamlSequence
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (IdentLit
-                    " "
-                    "a"))
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (IdentLit
-                    " "
-                    "b")))))
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "key")
+      ":"
+      (YamlMappingEntryValue
+        (YamlSequence
           "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+          "  "
+          (YamlSequenceItem
+            "-"
+            (IdentLit
+              " "
+              "a"))
+          "\n"
+          "  "
+          (YamlSequenceItem
+            "-"
+            (IdentLit
+              " "
+              "b")))))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
-// Mapping in sequence
+// Sequence items that are themselves mappings (inline mapping after dash)
 #[test]
-fn mapping_in_sequence() {
+fn parse_frontmatter_should_produce_mapping_items_in_sequence() {
   let tree = parse_frontmatter(
     r#"items:
   - name: alice
   - name: bob"#,
   );
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "items")
-            ":"
-            (YamlMappingEntryValue
-              (YamlSequence
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (YamlMapping
-                    " "
-                    (YamlMappingEntry
-                      (YamlMappingEntryKey
-                        "name")
-                      ":"
-                      (YamlMappingEntryValue
-                        (IdentLit
-                          " "
-                          "alice")))
-                    "\n"
-                    "  "
-                    (Error
-                      "-"
-                      " ")
-                    (YamlMappingEntry
-                      (YamlMappingEntryKey
-                        "name")
-                      ":"
-                      (YamlMappingEntryValue
-                        (IdentLit
-                          " "
-                          "bob"))))))))
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "items")
+      ":"
+      (YamlMappingEntryValue
+        (YamlSequence
           "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+          "  "
+          (YamlSequenceItem
+            "-"
+            (YamlMapping
+              " "
+              (YamlMappingEntry
+                (YamlMappingEntryKey
+                  "name")
+                ":"
+                (YamlMappingEntryValue
+                  (IdentLit
+                    " "
+                    "alice")))
+              "\n"
+              "  "
+              (Error
+                "-"
+                " ")
+              (YamlMappingEntry
+                (YamlMappingEntryKey
+                  "name")
+                ":"
+                (YamlMappingEntryValue
+                  (IdentLit
+                    " "
+                    "bob"))))))))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
-// Nested sequences
+// Nested sequences (sequence of sequences)
 #[test]
-fn nested_sequence() {
+fn parse_frontmatter_should_support_nested_sequences() {
   let tree = parse_frontmatter(
     r#"matrix:
   -
@@ -225,66 +235,68 @@ fn nested_sequence() {
     - 3
     - 4"#,
   );
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "matrix")
-            ":"
-            (YamlMappingEntryValue
-              (YamlSequence
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (YamlSequence
-                    "\n"
-                    "    "
-                    (YamlSequenceItem
-                      "-"
-                      (NumberLit
-                        " "
-                        "1"))
-                    "\n"
-                    "    "
-                    (YamlSequenceItem
-                      "-"
-                      (NumberLit
-                        " "
-                        "2"))))
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (YamlSequence
-                    "\n"
-                    "    "
-                    (YamlSequenceItem
-                      "-"
-                      (NumberLit
-                        " "
-                        "3"))
-                    "\n"
-                    "    "
-                    (YamlSequenceItem
-                      "-"
-                      (NumberLit
-                        " "
-                        "4")))))))
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "matrix")
+      ":"
+      (YamlMappingEntryValue
+        (YamlSequence
           "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+          "  "
+          (YamlSequenceItem
+            "-"
+            (YamlSequence
+              "\n"
+              "    "
+              (YamlSequenceItem
+                "-"
+                (NumberLit
+                  " "
+                  "1"))
+              "\n"
+              "    "
+              (YamlSequenceItem
+                "-"
+                (NumberLit
+                  " "
+                  "2"))))
+          "\n"
+          "  "
+          (YamlSequenceItem
+            "-"
+            (YamlSequence
+              "\n"
+              "    "
+              (YamlSequenceItem
+                "-"
+                (NumberLit
+                  " "
+                  "3"))
+              "\n"
+              "    "
+              (YamlSequenceItem
+                "-"
+                (NumberLit
+                  " "
+                  "4")))))))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
+// Inline nested sequence `- - 1` produces nested YamlSequence nodes
 #[test]
-fn inline_nested_sequence() {
+fn parse_frontmatter_should_support_inline_nested_sequence() {
   let tree = parse_frontmatter(
     r#"items:
   - - 1
@@ -293,8 +305,9 @@ fn inline_nested_sequence() {
   assert!(tree.contains("YamlSequence"));
 }
 
+// Multiple entries per inline mapping in sequence (name + age)
 #[test]
-fn multi_entry_inline_mapping() {
+fn parse_frontmatter_should_support_multi_entry_inline_mapping_in_sequence() {
   let tree = parse_frontmatter(
     r#"items:
   - name: alice
@@ -302,77 +315,78 @@ fn multi_entry_inline_mapping() {
   - name: bob
     age: 25"#,
   );
-  expect![[r#"
-      (YamlFrontmatter
-        ""
-        "---"
-        "\n"
-        (YamlMapping
-          ""
-          (YamlMappingEntry
-            (YamlMappingEntryKey
-              "items")
-            ":"
-            (YamlMappingEntryValue
-              (YamlSequence
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (YamlMapping
-                    " "
-                    (YamlMappingEntry
-                      (YamlMappingEntryKey
-                        "name")
-                      ":"
-                      (YamlMappingEntryValue
-                        (IdentLit
-                          " "
-                          "alice")))
-                    "\n"
-                    "    "
-                    (YamlMappingEntry
-                      (YamlMappingEntryKey
-                        "age")
-                      ":"
-                      (YamlMappingEntryValue
-                        (NumberLit
-                          " "
-                          "30")))))
-                "\n"
-                "  "
-                (YamlSequenceItem
-                  "-"
-                  (YamlMapping
-                    " "
-                    (YamlMappingEntry
-                      (YamlMappingEntryKey
-                        "name")
-                      ":"
-                      (YamlMappingEntryValue
-                        (IdentLit
-                          " "
-                          "bob")))
-                    "\n"
-                    "    "
-                    (YamlMappingEntry
-                      (YamlMappingEntryKey
-                        "age")
-                      ":"
-                      (YamlMappingEntryValue
-                        (NumberLit
-                          " "
-                          "25"))))))))
+  assert_eq!(
+    tree,
+    r#"(YamlFrontmatter
+  ""
+  "---"
+  "\n"
+  (YamlMapping
+    ""
+    (YamlMappingEntry
+      (YamlMappingEntryKey
+        "items")
+      ":"
+      (YamlMappingEntryValue
+        (YamlSequence
           "\n"
-          "")
-        "---"
-        "\n")"#]]
-  .assert_eq(&tree);
+          "  "
+          (YamlSequenceItem
+            "-"
+            (YamlMapping
+              " "
+              (YamlMappingEntry
+                (YamlMappingEntryKey
+                  "name")
+                ":"
+                (YamlMappingEntryValue
+                  (IdentLit
+                    " "
+                    "alice")))
+              "\n"
+              "    "
+              (YamlMappingEntry
+                (YamlMappingEntryKey
+                  "age")
+                ":"
+                (YamlMappingEntryValue
+                  (NumberLit
+                    " "
+                    "30")))))
+          "\n"
+          "  "
+          (YamlSequenceItem
+            "-"
+            (YamlMapping
+              " "
+              (YamlMappingEntry
+                (YamlMappingEntryKey
+                  "name")
+                ":"
+                (YamlMappingEntryValue
+                  (IdentLit
+                    " "
+                    "bob")))
+              "\n"
+              "    "
+              (YamlMappingEntry
+                (YamlMappingEntryKey
+                  "age")
+                ":"
+                (YamlMappingEntryValue
+                  (NumberLit
+                    " "
+                    "25"))))))))
+    "\n"
+    "")
+  "---"
+  "\n")"#
+  );
 }
 
-// Inline nested sequence with continuation items
+// Inline nested sequence with continuation items (- - 1 / - 2)
 #[test]
-fn inline_nested_sequence_multi_items() {
+fn parse_frontmatter_should_support_inline_nested_sequence_with_multi_items() {
   let full = format!(
     r#"---
 {}
@@ -389,9 +403,9 @@ fn inline_nested_sequence_multi_items() {
   assert!(!tree.contains("Error"));
 }
 
-// Multiple top-level keys, values mixing sequences and mappings
+// Multiple top-level keys mixing sequences and mappings
 #[test]
-fn multi_key_mixed_seq_and_map() {
+fn parse_frontmatter_should_support_multi_key_mixed_sequences_and_mappings() {
   let full = format!(
     r#"---
 {}
@@ -421,9 +435,9 @@ extra:
   assert!(!tree.contains("Error"));
 }
 
-// Sequence where first item is a list, second is a map, third is a list again
+// Sequence where items alternate between list and map types
 #[test]
-fn seq_alternating_list_and_map() {
+fn parse_frontmatter_should_support_sequence_alternating_list_and_map_items() {
   let full = format!(
     r#"---
 {}
@@ -441,98 +455,99 @@ fn seq_alternating_list_and_map() {
   let (ast, diagnostics) = parse(&full);
   assert_eq!(diagnostics, vec![]);
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          (YamlMapping
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "data")
-              ":"
-              (YamlMappingEntryValue
-                (YamlSequence
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlSequence
-                      " "
-                      (YamlSequenceItem
-                        "-"
-                        (NumberLit
-                          " "
-                          "10"))
-                      "\n"
-                      "    "
-                      (YamlSequenceItem
-                        "-"
-                        (NumberLit
-                          " "
-                          "20"))
-                      "\n"
-                      "    "
-                      (YamlSequenceItem
-                        "-"
-                        (NumberLit
-                          " "
-                          "30"))))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlMapping
-                      " "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "key")
-                        ":"
-                        (YamlMappingEntryValue
-                          (IdentLit
-                            " "
-                            "value")))
-                      "\n"
-                      "    "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "other")
-                        ":"
-                        (YamlMappingEntryValue
-                          (IdentLit
-                            " "
-                            "stuff")))))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlSequence
-                      " "
-                      (YamlSequenceItem
-                        "-"
-                        (NumberLit
-                          " "
-                          "40"))
-                      "\n"
-                      "    "
-                      (YamlSequenceItem
-                        "-"
-                        (NumberLit
-                          " "
-                          "50")))))))
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "data")
+        ":"
+        (YamlMappingEntryValue
+          (YamlSequence
             "\n"
-            "")
-          "---"
-          "\n")
-        (MdBody))"#]]
-  .assert_eq(&tree);
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlSequence
+                " "
+                (YamlSequenceItem
+                  "-"
+                  (NumberLit
+                    " "
+                    "10"))
+                "\n"
+                "    "
+                (YamlSequenceItem
+                  "-"
+                  (NumberLit
+                    " "
+                    "20"))
+                "\n"
+                "    "
+                (YamlSequenceItem
+                  "-"
+                  (NumberLit
+                    " "
+                    "30"))))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlMapping
+                " "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "key")
+                  ":"
+                  (YamlMappingEntryValue
+                    (IdentLit
+                      " "
+                      "value")))
+                "\n"
+                "    "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "other")
+                  ":"
+                  (YamlMappingEntryValue
+                    (IdentLit
+                      " "
+                      "stuff")))))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlSequence
+                " "
+                (YamlSequenceItem
+                  "-"
+                  (NumberLit
+                    " "
+                    "40"))
+                "\n"
+                "    "
+                (YamlSequenceItem
+                  "-"
+                  (NumberLit
+                    " "
+                    "50")))))))
+      "\n"
+      "")
+    "---"
+    "\n")
+  (MdBody))"#
+  );
 }
 
 // Deeply nested sequence of sequences of sequences
 #[test]
-fn triple_nested_sequence() {
+fn parse_frontmatter_should_support_triple_nested_sequences() {
   let full = format!(
     r#"---
 {}
@@ -553,7 +568,7 @@ fn triple_nested_sequence() {
 
 // Map value is a sequence whose items are maps containing sequences
 #[test]
-fn map_of_seq_of_map_of_seq() {
+fn parse_frontmatter_should_support_map_of_seq_of_map_of_seq() {
   let full = format!(
     r#"---
 {}
@@ -575,131 +590,132 @@ settings:
   );
   let (ast, _) = parse(&full);
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "teams")
+        ":"
+        (YamlMappingEntryValue
+          (YamlSequence
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlMapping
+                " "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "members")
+                  ":"
+                  (YamlMappingEntryValue
+                    (YamlSequence
+                      "\n"
+                      "      "
+                      (YamlSequenceItem
+                        "-"
+                        (IdentLit
+                          " "
+                          "alice"))
+                      "\n"
+                      "      "
+                      (YamlSequenceItem
+                        "-"
+                        (IdentLit
+                          " "
+                          "bob")))))
+                "\n"
+                "    "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "projects")
+                  ":"
+                  (YamlMappingEntryValue
+                    (YamlSequence
+                      "\n"
+                      "      "
+                      (YamlSequenceItem
+                        "-"
+                        (IdentLit
+                          " "
+                          "alpha"))
+                      "\n"
+                      "      "
+                      (YamlSequenceItem
+                        "-"
+                        (IdentLit
+                          " "
+                          "beta")))))))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlMapping
+                " "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "members")
+                  ":"
+                  (YamlMappingEntryValue
+                    (YamlSequence
+                      "\n"
+                      "      "
+                      (YamlSequenceItem
+                        "-"
+                        (IdentLit
+                          " "
+                          "charlie")))))
+                "\n"
+                "    "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "projects")
+                  ":"
+                  (YamlMappingEntryValue
+                    (YamlSequence
+                      "\n"
+                      "      "
+                      (YamlSequenceItem
+                        "-"
+                        (IdentLit
+                          " "
+                          "gamma"))))))))))
+      "\n"
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "settings")
+        ":"
+        (YamlMappingEntryValue
           (YamlMapping
-            ""
+            "\n"
+            "  "
             (YamlMappingEntry
               (YamlMappingEntryKey
-                "teams")
+                "debug")
               ":"
               (YamlMappingEntryValue
-                (YamlSequence
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlMapping
-                      " "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "members")
-                        ":"
-                        (YamlMappingEntryValue
-                          (YamlSequence
-                            "\n"
-                            "      "
-                            (YamlSequenceItem
-                              "-"
-                              (IdentLit
-                                " "
-                                "alice"))
-                            "\n"
-                            "      "
-                            (YamlSequenceItem
-                              "-"
-                              (IdentLit
-                                " "
-                                "bob")))))
-                      "\n"
-                      "    "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "projects")
-                        ":"
-                        (YamlMappingEntryValue
-                          (YamlSequence
-                            "\n"
-                            "      "
-                            (YamlSequenceItem
-                              "-"
-                              (IdentLit
-                                " "
-                                "alpha"))
-                            "\n"
-                            "      "
-                            (YamlSequenceItem
-                              "-"
-                              (IdentLit
-                                " "
-                                "beta")))))))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlMapping
-                      " "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "members")
-                        ":"
-                        (YamlMappingEntryValue
-                          (YamlSequence
-                            "\n"
-                            "      "
-                            (YamlSequenceItem
-                              "-"
-                              (IdentLit
-                                " "
-                                "charlie")))))
-                      "\n"
-                      "    "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "projects")
-                        ":"
-                        (YamlMappingEntryValue
-                          (YamlSequence
-                            "\n"
-                            "      "
-                            (YamlSequenceItem
-                              "-"
-                              (IdentLit
-                                " "
-                                "gamma"))))))))))
-            "\n"
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "settings")
-              ":"
-              (YamlMappingEntryValue
-                (YamlMapping
-                  "\n"
-                  "  "
-                  (YamlMappingEntry
-                    (YamlMappingEntryKey
-                      "debug")
-                    ":"
-                    (YamlMappingEntryValue
-                      (IdentLit
-                        " "
-                        "true"))))))
-            "\n"
-            "")
-          "---"
-          "\n")
-        (MdBody))"#]]
-  .assert_eq(&tree);
+                (IdentLit
+                  " "
+                  "true"))))))
+      "\n"
+      "")
+    "---"
+    "\n")
+  (MdBody))"#
+  );
 }
 
-// Inline sequence items where one is a map and next is a sequence
+// Inline sequence items where first is a map, next is a list, third is a map
 #[test]
-fn inline_seq_first_map_then_list() {
+fn parse_frontmatter_should_support_inline_seq_alternating_map_and_list() {
   let full = format!(
     r#"---
 {}
@@ -715,86 +731,88 @@ fn inline_seq_first_map_then_list() {
   let (ast, diagnostics) = parse(&full);
   assert_eq!(diagnostics, vec![]);
   let tree = render_tree(&ast);
-  expect![[r#"
-      (SourceFile
-        (YamlFrontmatter
-          ""
-          "---"
-          "\n"
-          (YamlMapping
-            ""
-            (YamlMappingEntry
-              (YamlMappingEntryKey
-                "mixed")
-              ":"
-              (YamlMappingEntryValue
-                (YamlSequence
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlMapping
+  assert_eq!(
+    tree,
+    r#"(SourceFile
+  (YamlFrontmatter
+    ""
+    "---"
+    "\n"
+    (YamlMapping
+      ""
+      (YamlMappingEntry
+        (YamlMappingEntryKey
+          "mixed")
+        ":"
+        (YamlMappingEntryValue
+          (YamlSequence
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlMapping
+                " "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "a")
+                  ":"
+                  (YamlMappingEntryValue
+                    (NumberLit
                       " "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "a")
-                        ":"
-                        (YamlMappingEntryValue
-                          (NumberLit
-                            " "
-                            "1")))
-                      "\n"
-                      "    "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "b")
-                        ":"
-                        (YamlMappingEntryValue
-                          (NumberLit
-                            " "
-                            "2")))))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlSequence
+                      "1")))
+                "\n"
+                "    "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "b")
+                  ":"
+                  (YamlMappingEntryValue
+                    (NumberLit
                       " "
-                      (YamlSequenceItem
-                        "-"
-                        (IdentLit
-                          " "
-                          "x"))
-                      "\n"
-                      "    "
-                      (YamlSequenceItem
-                        "-"
-                        (IdentLit
-                          " "
-                          "y"))))
-                  "\n"
-                  "  "
-                  (YamlSequenceItem
-                    "-"
-                    (YamlMapping
+                      "2")))))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlSequence
+                " "
+                (YamlSequenceItem
+                  "-"
+                  (IdentLit
+                    " "
+                    "x"))
+                "\n"
+                "    "
+                (YamlSequenceItem
+                  "-"
+                  (IdentLit
+                    " "
+                    "y"))))
+            "\n"
+            "  "
+            (YamlSequenceItem
+              "-"
+              (YamlMapping
+                " "
+                (YamlMappingEntry
+                  (YamlMappingEntryKey
+                    "c")
+                  ":"
+                  (YamlMappingEntryValue
+                    (NumberLit
                       " "
-                      (YamlMappingEntry
-                        (YamlMappingEntryKey
-                          "c")
-                        ":"
-                        (YamlMappingEntryValue
-                          (NumberLit
-                            " "
-                            "3")))
-                      "\n"
-                      ""))))))
-          "---"
-          "\n")
-        (MdBody))"#]]
-  .assert_eq(&tree);
+                      "3")))
+                "\n"
+                ""))))))
+    "---"
+    "\n")
+  (MdBody))"#
+  );
 }
 
+// Sequence mixing single and multi-item inner sequences
 #[test]
-fn seq_mixed_single_and_multi_inner() {
+fn parse_frontmatter_should_support_sequence_with_mixed_single_and_multi_inner_items() {
   let full = format!(
     r#"---
 {}
@@ -811,9 +829,9 @@ fn seq_mixed_single_and_multi_inner() {
   assert!(!tree.contains("Error"));
 }
 
-// Mixed: mapping values are sequences with block strings and nested mappings
+// Mapping values that are sequences with block strings and nested mappings
 #[test]
-fn complex_mixed_block_strings_and_nesting() {
+fn parse_frontmatter_should_support_complex_mixed_block_strings_and_nesting() {
   let full = format!(
     r#"---
 {}
@@ -840,7 +858,7 @@ settings:
 
 // Deeply nested: map -> seq -> map -> folded block string
 #[test]
-fn deep_nested_with_block_string() {
+fn parse_frontmatter_should_support_deep_nesting_with_block_string() {
   let full = format!(
     r#"---
 {}
@@ -858,9 +876,9 @@ fn deep_nested_with_block_string() {
   assert!(!tree.contains("Error"));
 }
 
-// Sequence with empty items followed by nested content
+// Sequence with empty dash items followed by nested content
 #[test]
-fn seq_empty_dash_then_nested() {
+fn parse_frontmatter_should_support_sequence_with_empty_dash_then_nested() {
   let full = format!(
     r#"---
 {}

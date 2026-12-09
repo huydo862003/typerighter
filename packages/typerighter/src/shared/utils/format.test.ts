@@ -6,75 +6,75 @@ import {
 } from './format';
 
 describe('kebabToPascal', () => {
-  it('converts simple lowercase', () => {
+  it('should convert simple lowercase word to PascalCase', () => {
     expect(kebabToPascal('chart')).toBe('Chart');
   });
 
-  it('converts kebab-case', () => {
+  it('should convert kebab-case string to PascalCase', () => {
     expect(kebabToPascal('video-embed')).toBe('VideoEmbed');
   });
 
-  it('converts multi-segment kebab', () => {
+  it('should convert multi-segment kebab-case string to PascalCase', () => {
     expect(kebabToPascal('my-custom-chart')).toBe('MyCustomChart');
   });
 
-  it('preserves already PascalCase', () => {
+  it('should preserve already PascalCase string', () => {
     expect(kebabToPascal('MyChart')).toBe('MyChart');
   });
 
-  it('converts snake_case', () => {
+  it('should convert snake_case string to PascalCase', () => {
     expect(kebabToPascal('my_chart')).toBe('MyChart');
   });
 });
 
 describe('snakeToKebab', () => {
-  it('converts underscores to hyphens', () => {
+  it('should convert underscores to hyphens', () => {
     expect(snakeToKebab('layout_top')).toBe('layout-top');
   });
 
-  it('converts multi-segment', () => {
+  it('should convert multi-segment snake_case to kebab-case', () => {
     expect(snakeToKebab('doc_content_after')).toBe('doc-content-after');
   });
 
-  it('preserves already kebab-case', () => {
+  it('should preserve already kebab-case string', () => {
     expect(snakeToKebab('layout-top')).toBe('layout-top');
   });
 
-  it('handles no underscores', () => {
+  it('should return input unchanged when no underscores are present', () => {
     expect(snakeToKebab('sidebar')).toBe('sidebar');
   });
 });
 
 describe('parseNumericPrefix', () => {
-  it('extracts numeric prefix and rest', () => {
+  it('should extract numeric order and remaining slug', () => {
     expect(parseNumericPrefix('01-foundations')).toEqual({
       order: 1,
       rest: 'foundations',
     });
   });
 
-  it('handles multi-digit prefix', () => {
+  it('should extract multi-digit numeric order and remaining slug', () => {
     expect(parseNumericPrefix('10-advanced')).toEqual({
       order: 10,
       rest: 'advanced',
     });
   });
 
-  it('returns Infinity for no prefix', () => {
+  it('should assign unbounded order when no numeric prefix is present', () => {
     expect(parseNumericPrefix('review')).toEqual({
       order: Infinity,
       rest: 'review',
     });
   });
 
-  it('handles underscore separator', () => {
+  it('should extract numeric prefix separated by underscore', () => {
     expect(parseNumericPrefix('03_proofs')).toEqual({
       order: 3,
       rest: 'proofs',
     });
   });
 
-  it('preserves rest with hyphens', () => {
+  it('should preserve hyphens in remaining slug', () => {
     expect(parseNumericPrefix('02-type-theory')).toEqual({
       order: 2,
       rest: 'type-theory',
@@ -83,19 +83,19 @@ describe('parseNumericPrefix', () => {
 });
 
 describe('unslugify', () => {
-  it('strips numeric prefix and capitalizes', () => {
+  it('should strip numeric prefix and capitalize result', () => {
     expect(unslugify('01-foundations')).toBe('Foundations');
   });
 
-  it('replaces hyphens with spaces', () => {
+  it('should replace hyphens with spaces', () => {
     expect(unslugify('02-type-theory')).toBe('Type theory');
   });
 
-  it('handles no prefix', () => {
+  it('should capitalize slug without numeric prefix', () => {
     expect(unslugify('review')).toBe('Review');
   });
 
-  it('handles underscores', () => {
+  it('should replace underscores with spaces', () => {
     expect(unslugify('my_deck')).toBe('My deck');
   });
 });

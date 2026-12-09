@@ -1,47 +1,13 @@
-use std::path::Path;
-use std::sync::OnceLock;
-
 use typedown_incremental::InputId;
-use typedown_lang::db::derived::name_resolver::resolution_index::find_transitive_referrers;
+use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::types::Project;
-use typedown_lang::db::{TypedownDatabase, derived::get_vault_config::get_vault_config};
-use typedown_types::path::normalize_path;
 
-use super::utils::{example_vault, setup_db_fresh};
-
-// All affected_files tests are read-only, so share a single DB setup
-static SHARED_DB: OnceLock<TypedownDatabase> = OnceLock::new();
-
-fn shared_db() -> &'static TypedownDatabase {
-  SHARED_DB.get_or_init(|| {
-    let source = example_vault();
-    setup_db_fresh(&source)
-  })
-}
-
-fn get_affected_paths(
-  db: &TypedownDatabase,
-  project: Project,
-  changed_path: &Path,
-  root_dir: &Path,
-) -> Vec<String> {
-  let changed_file = match project.files(db).get(changed_path) {
-    Some(file) => *file,
-    None => return vec![],
-  };
-  find_transitive_referrers(db, project, changed_file)
-    .into_iter()
-    .filter_map(|file| {
-      let path = file.handle(db).path()?.clone();
-      path.strip_prefix(root_dir).ok().map(normalize_path)
-    })
-    .collect()
-}
+use super::utils::{get_affected_paths, get_shared_example_db};
 
 // alice.td is referenced by several tasks, milestones, and projects
 #[test]
-fn affected_files_for_alice() {
-  let db = shared_db();
+fn affected_files_should_include_direct_referrers() {
+  let db = get_shared_example_db();
   let project = Project::iter(db).into_iter().next().unwrap();
   let root_dir = get_vault_config(db, project).root_dir(db);
   let alice_path = root_dir.join("people/alice.td");
@@ -67,8 +33,8 @@ fn affected_files_for_alice() {
 
 // A file with no incoming references returns empty
 #[test]
-fn affected_files_for_unreferenced_file() {
-  let db = shared_db();
+fn affected_files_should_be_empty_for_unreferenced_file() {
+  let db = get_shared_example_db();
   let project = Project::iter(db).into_iter().next().unwrap();
   let root_dir = get_vault_config(db, project).root_dir(db);
   let index_path = root_dir.join("index.td");
@@ -85,8 +51,8 @@ fn affected_files_for_unreferenced_file() {
 // - MobileProject.td extends it
 // - mobile-app.td uses MobileProject
 #[test]
-fn affected_files_for_schema_change() {
-  let db = shared_db();
+fn affected_files_should_propagate_schema_and_subtype_dependents() {
+  let db = get_shared_example_db();
   let project = Project::iter(db).into_iter().next().unwrap();
   let root_dir = get_vault_config(db, project).root_dir(db);
   let project_schema_path = root_dir.join("_types/tracker/Project.td");
@@ -112,8 +78,8 @@ fn affected_files_for_schema_change() {
 
 // Transitive: if A references B and B references C, changing C affects both A and B
 #[test]
-fn affected_files_transitive() {
-  let db = shared_db();
+fn affected_files_should_include_transitive_referrers() {
+  let db = get_shared_example_db();
   let project = Project::iter(db).into_iter().next().unwrap();
   let root_dir = get_vault_config(db, project).root_dir(db);
   // alice references implement-auth; milestones reference alice
