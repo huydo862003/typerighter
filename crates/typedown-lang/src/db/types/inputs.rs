@@ -77,6 +77,14 @@ impl FileHandle {
     }
   }
 
+  /// Read the full file content as a String without going through Utf8Stream
+  pub fn read_to_string(&self) -> io::Result<String> {
+    match self {
+      FileHandle::Path(path, _) => fs::read_to_string(path),
+      FileHandle::Content(_, content, _) => Ok(content.clone()),
+    }
+  }
+
   /// Return the metadata for this handle
   pub fn metadata(&self) -> &FileMetadata {
     match self {
