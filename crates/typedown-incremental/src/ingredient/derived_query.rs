@@ -477,7 +477,7 @@ impl<
       return;
     }
     // Sort by verified_at ascending (oldest first)
-    entries.sort_unstable_by_key(|&(_, rev)| rev);
+    entries.sort_unstable_by_key(|&(_, revision)| revision);
     let evict_count = entries.len() - LRU_CAPACITY;
     for &(entry_id, _) in entries.iter().take(evict_count) {
       self.data.remove(&entry_id);
