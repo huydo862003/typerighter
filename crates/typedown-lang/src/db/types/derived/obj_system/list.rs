@@ -1,7 +1,7 @@
 use std::hash::Hasher;
 
+use typedown_incremental::query_derived;
 use typedown_incremental::{QueryDatabase, StableHash, StableHasher};
-use typedown_macros::query_derived;
 use typedown_types::either::Either;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};

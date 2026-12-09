@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use strum::FromRepr;
-use typedown_macros::{StableCompare, query_derived, query_interned};
+use typedown_incremental::{StableCompare, query_derived, query_interned};
 use typedown_types::path::normalize_path;
 
 use crate::db::TypedownDatabase;

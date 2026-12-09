@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::db::derived::builtin_schemas::node_set::get_node_set_typ;
 use crate::syntax::diagnostic::*;
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_node::evaluate_node;

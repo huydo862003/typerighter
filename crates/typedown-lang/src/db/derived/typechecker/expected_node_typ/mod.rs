@@ -25,7 +25,7 @@ use crate::syntax::ast::{
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
 use typedown_incremental::QueryDatabase;
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::types::PathStep;
 

@@ -62,7 +62,7 @@ pub use variable::*;
 use ambassador::Delegate;
 use derive_more::From;
 use enum_as_inner::EnumAsInner;
-use typedown_macros::StableCompare;
+use typedown_incremental::StableCompare;
 
 use crate::db::TypedownDatabase;
 use crate::db::types::{FuncSignature, InstantiateResult, LazyTyp, TypParams};

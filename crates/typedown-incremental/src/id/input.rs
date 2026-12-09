@@ -18,7 +18,7 @@ mod tests {
   use crate::QueryStorage;
   use std::path::PathBuf;
   use std::sync::atomic::Ordering;
-  use typedown_macros::{query_db, query_input};
+  use typedown_incremental_macros::{query_db, query_input};
 
   #[query_db]
   struct Database {

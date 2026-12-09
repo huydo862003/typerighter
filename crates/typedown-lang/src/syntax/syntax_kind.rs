@@ -1,5 +1,5 @@
 use strum::{EnumIter, FromRepr};
-use typedown_macros::StableCompare;
+use typedown_incremental::StableCompare;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, EnumIter, FromRepr, StableCompare)]
 #[repr(u16)]

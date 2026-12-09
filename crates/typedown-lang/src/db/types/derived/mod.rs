@@ -11,14 +11,14 @@ use std::path::PathBuf;
 
 use crate::db::types::FuncSignature;
 use crate::syntax::diagnostic::{TdDiagnostic, TdDiagnosticKind};
-use typedown_macros::{Decodable, Encodable, StableCompare, StableHash, query_derived};
 
 use crate::syntax::ast::{
   AstNode, DictLit, ListLit, SourceFile, YamlFrontmatter, YamlMapping, YamlSequence,
 };
 use crate::syntax::red::RedNode;
 use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
+  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableCompare, StableHash, StableHasher,
+  query_derived,
 };
 
 use super::inputs::{File, FileHandle, Project};

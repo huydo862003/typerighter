@@ -1,6 +1,6 @@
 // Tracked query: validate custom component usage in a file against the component contract
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_component_contract::get_component_contract;

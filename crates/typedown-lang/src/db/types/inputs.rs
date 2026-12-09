@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, fs, io, path::PathBuf, time::SystemTime};
 
-use typedown_macros::{StableCompare, query_input};
+use typedown_incremental::{StableCompare, query_input};
 
 use typedown_types::{file_stream::FileStream, stream::Utf8Stream};
 

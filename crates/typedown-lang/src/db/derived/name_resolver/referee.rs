@@ -1,4 +1,4 @@
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 use typedown_types::either::Either;
 
 use crate::syntax::ast::{

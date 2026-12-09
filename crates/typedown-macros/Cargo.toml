@@ -6,7 +6,7 @@ name = "typedown-macros"
 version.workspace = true
 edition = "2024"
 license = "AGPL-3.0-only"
-description = "Proc macros for the Typedown incremental computation framework"
+description = "Proc macros for Typedown AST nodes, diagnostics, and specialization"
 repository = "https://github.com/Huy-DNA/typerighter"
 authors = ["Huy-DNA <huydo862003@gmail.com>"]
 

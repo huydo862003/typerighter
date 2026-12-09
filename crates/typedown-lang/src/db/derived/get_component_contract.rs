@@ -1,6 +1,6 @@
 // Tracked query to load and parse the component contract from .typedown/components.json
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::types::derived::obj_system::TdStaticTyp;

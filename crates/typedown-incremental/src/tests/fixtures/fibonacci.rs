@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use typedown_macros::{query_db, query_derived, query_interned};
+use typedown_incremental_macros::{query_db, query_derived, query_interned};
 
 pub use super::super::utils::{dump_and_reload, find_entry};
 pub use crate::{QueryDatabase, QueryStorage};

@@ -1,6 +1,6 @@
 //! Derived queries for constructing builtin type singletons
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use std::collections::{BTreeMap, HashSet};

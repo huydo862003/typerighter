@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use typedown_macros::query_interned;
+use typedown_incremental::query_interned;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::bound_variable::TdBoundVariableTyp;

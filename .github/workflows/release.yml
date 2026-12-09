@@ -285,7 +285,7 @@ jobs:
 
       - name: Publish to crates.io
         run: |
-          for crate in typedown-types typedown-macros typedown-incremental typedown-lang typedown-server; do
+          for crate in typedown-types typedown-macros typedown-incremental-macros typedown-incremental typedown-lang typedown-server; do
             cargo publish -p "$crate" --allow-dirty 2>&1 | tee /tmp/cargo-publish.log || {
               if grep -q 'already uploaded' /tmp/cargo-publish.log; then
                 echo "::warning::$crate already published, skipping"

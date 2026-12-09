@@ -1557,8 +1557,18 @@ dependencies = [
  "rand",
  "rustc-stable-hash",
  "tempfile",
+ "typedown-incremental-macros",
  "typedown-macros",
  "typedown-types",
+]
+
+[[package]]
+name = "typedown-incremental-macros"
+version = "0.74.3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

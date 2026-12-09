@@ -1,4 +1,4 @@
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::builtin_schemas::vault::get_vault_typ;

@@ -1,6 +1,6 @@
 mod utils;
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};

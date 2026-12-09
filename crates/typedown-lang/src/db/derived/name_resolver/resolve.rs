@@ -1,4 +1,4 @@
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::derived::name_resolver::members::members;
 use crate::db::derived::name_resolver::scope::scope;

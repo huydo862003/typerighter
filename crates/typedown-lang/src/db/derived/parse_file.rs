@@ -1,6 +1,6 @@
 //! Tracked query to parse a file into an AST
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::{
   db::types::FileHandle,

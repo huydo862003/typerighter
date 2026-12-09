@@ -8,10 +8,10 @@ use crate::db::types::{
 };
 use crate::syntax::diagnostic::TdDiagnostic;
 use strum::FromRepr;
+use typedown_incremental::StableCompare;
 use typedown_incremental::{
   Decodable, Decoder, Encodable, Encoder, Id, QueryDatabase, StableHash, StableHasher,
 };
-use typedown_macros::StableCompare;
 use typedown_types::either::Either;
 
 pub type NativeFunc<'db> = fn(

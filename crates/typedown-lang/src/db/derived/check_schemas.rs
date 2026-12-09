@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 use typedown_types::path::normalize_path;
 
 use crate::db::TypedownDatabase;

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use crate::db::derived::typechecker::expected_node_typ::expected_node_typ;
 use crate::syntax::diagnostic::*;
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::check_custom_components::check_custom_components;

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "editors/zed"]
+members = ["crates/*", "crates/typedown-incremental/macros", "editors/zed"]
 
 [workspace.package]
 version = "0.74.3"

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use typedown_macros::query_derived;
+use typedown_incremental::query_derived;
 
 use super::file_document_symbols::file_document_symbols;
 use crate::db::TypedownDatabase;
