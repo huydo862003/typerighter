@@ -112,7 +112,7 @@ impl<
         })
       })
       .collect();
-    let dependencies = dependencies?;
+    let dependencies = Arc::new(dependencies?);
 
     let deserialized_identities: Vec<_> = derived_identities
       .iter()
