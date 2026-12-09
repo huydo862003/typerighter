@@ -1,3 +1,12 @@
+## [0.74.3] - 2026-12-09
+
+### Performance
+
+- crates/typedown-server
+  - Parallelize various rpc methods
+- crates/typedown-incremental
+  - Avoid some allocations on hot path
+
 ## [0.74.2] - 2026-12-09
 
 ### Fixed
