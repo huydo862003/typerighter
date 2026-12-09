@@ -14,9 +14,8 @@ runs:
   steps:
     - name: Install Rust
       if: inputs.rust == 'true'
-      uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # stable
-      with:
-        toolchain: stable
+      shell: bash
+      run: rustup toolchain install stable --no-self-update && rustup default stable
 
     - name: Cache Rust dependencies
       if: inputs.rust == 'true'
