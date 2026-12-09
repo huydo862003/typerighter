@@ -171,7 +171,9 @@ pub fn copy_dir_recursive(src: &Path, dst: &Path) {
       if let Ok(meta) = entry.metadata()
         && let Ok(mtime) = meta.modified()
       {
-        let _ = std::fs::File::options().write(true).open(&dst_path)
+        let _ = std::fs::File::options()
+          .write(true)
+          .open(&dst_path)
           .and_then(|file| file.set_times(std::fs::FileTimes::new().set_modified(mtime)));
       }
     }
