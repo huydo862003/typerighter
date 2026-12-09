@@ -33,10 +33,10 @@ pub struct Dependency {
 /// A memoized derived query result
 // TIL: verified_at is AtomicU32 so green_check can bump it via get() instead of get_mut()
 pub struct StampedDerivedQuery<K, V: Id + From<u32> + Into<u32>> {
-  pub key: K,                        // The original key, for re-execution
-  pub value: V,                      // The derived struct ID
-  pub changed_at: Revision,          // Revision when the value last actually changed
-  pub verified_at: AtomicU32,        // Revision when last confirmed valid
+  pub key: K,                             // The original key, for re-execution
+  pub value: V,                           // The derived struct ID
+  pub changed_at: Revision,               // Revision when the value last actually changed
+  pub verified_at: AtomicU32,             // Revision when last confirmed valid
   pub dependencies: Arc<Vec<Dependency>>, // What this query read during execution
   pub key_fingerprint: LazyFingerprint,
   pub value_fingerprint: LazyFingerprint,
