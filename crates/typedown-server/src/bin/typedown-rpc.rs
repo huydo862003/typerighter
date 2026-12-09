@@ -10,11 +10,13 @@ use typedown_server::rpc::server::RpcServer;
 pub fn main() -> anyhow::Result<()> {
   // Cancelled panics are expected control flow in the incremental query engine
   // Suppress them so they don't print "Box<dyn Any>" to stderr
+  // For all other panics, print message + backtrace before catch_unwind swallows them
   let default_hook = std::panic::take_hook();
   std::panic::set_hook(Box::new(move |info| {
     if info.payload().downcast_ref::<Cancelled>().is_some() {
       return;
     }
+    log::error!("panic: {info}\n{}", std::backtrace::Backtrace::capture());
     default_hook(info);
   }));
 
