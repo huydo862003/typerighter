@@ -42,8 +42,40 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     #derived_struct_visibility struct #derived_struct_name(::typedown_incremental::TaggedIndex);
 
+    impl #derived_struct_name {
+      #[doc(hidden)]
+      fn __jar_offset() -> &'static ::std::sync::atomic::AtomicUsize {
+        static OFFSET: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(::typedown_incremental::JAR_OFFSET_UNINIT);
+        &OFFSET
+      }
+    }
+
+    // Register this ingredient's jar with inventory
+    ::inventory::submit!(::typedown_incremental::JarDescriptor {
+      db_typ_id: ::std::any::TypeId::of::<#db_typ>(),
+      size: ::std::mem::size_of::<::typedown_incremental::Jar>(),
+      align: ::std::mem::align_of::<::typedown_incremental::Jar>(),
+      init: |ptr| unsafe {
+        ptr.cast::<::typedown_incremental::Jar>().write(::typedown_incremental::Jar::new());
+      },
+      drop: |ptr| unsafe {
+        ::std::ptr::drop_in_place(ptr.cast::<::typedown_incremental::Jar>());
+      },
+      offset: #derived_struct_name::__jar_offset(),
+    });
+
     impl ::typedown_incremental::DerivedIngredient for #derived_struct_name {
       type Database = #db_typ;
+
+      #[inline(always)]
+      fn get_jar(db: &Self::Database) -> &::typedown_incremental::Jar {
+        use ::typedown_incremental::QueryDatabase;
+
+        let offset = Self::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed);
+        let storage = db.storage();
+        // SAFETY: offset was computed by QueryStorage::new() for Jar
+        unsafe { &*storage.as_data_ptr().add(offset).cast::<::typedown_incremental::Jar>() }
+      }
     }
   });
 

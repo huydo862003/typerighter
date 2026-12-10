@@ -13,11 +13,30 @@ pub fn query_db_impl(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
   let db_struct_name = &db_struct_node.ident;
 
+  /* Enforce db must have a "storage" field */
+  let has_storage = db_struct_node
+    .fields
+    .iter()
+    .any(|field| field.ident.as_ref().is_some_and(|ident| ident == "storage"));
+
+  if !has_storage {
+    return syn::Error::new_spanned(
+      &db_struct_node,
+      r#"The database struct must contain a field named "storage" of type QueryStorage"#,
+    )
+    .to_compile_error();
+  }
+
   /* Generate QueryDatabase impl */
   output.extend(quote! {
     #db_struct_node
 
-    impl ::typedown_incremental::QueryDatabase for #db_struct_name {}
+    impl ::typedown_incremental::QueryDatabase for #db_struct_name {
+      #[inline(always)]
+      fn storage(&self) -> &::typedown_incremental::QueryStorage {
+        &self.storage
+      }
+    }
   });
 
   output.into()
