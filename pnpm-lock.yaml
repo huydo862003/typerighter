@@ -373,8 +373,8 @@ importers:
         version: 3.3.13(typescript@6.0.3)
     devDependencies:
       '@hdnax/nuclint':
-        specifier: ^0.17.5
-        version: 0.17.5(313fccfc37be6afd70da573251c7a955)
+        specifier: ^0.18.1
+        version: 0.18.1(313fccfc37be6afd70da573251c7a955)
       '@playwright/test':
         specifier: ^1.65.0
         version: 1.65.0
@@ -739,20 +739,6 @@ packages:
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
-
-  '@hdnax/nuclint@0.17.5':
-    resolution: {integrity: sha512-E7X7Gses+8ObHErsWxb+bmKFaDwlDRQshFR2OFmDrlgGj/I3W+SwCHnh74B1kL3cFCaW9LOSClPP+zr+zMKcSA==}
-    peerDependencies:
-      '@stylistic/eslint-plugin': ^5.10.0
-      eslint: ^10.9.1
-      eslint-plugin-better-tailwindcss: ^4.7.0
-      eslint-plugin-import-x: ^4.17.1
-      eslint-plugin-n: ^18.3.0
-      eslint-plugin-perfectionist: ^5.11.0
-      eslint-plugin-unicorn: ^74.0.0
-      eslint-plugin-vue: ^10.10.0
-      typescript-eslint: ^8.69.0
-      vue-eslint-parser: ^10.4.1
 
   '@hdnax/nuclint@0.18.1':
     resolution: {integrity: sha512-N+F9s2QWtpDCg8QmtBeDtT/CDWh3vouC2K+Q4E0EVZY8+NMlpA9m0jUoTwVRv0I/HmalKjoEChN96mLT3xj7lg==}
@@ -3893,7 +3879,7 @@ snapshots:
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
-  '@hdnax/nuclint@0.17.5(313fccfc37be6afd70da573251c7a955)':
+  '@hdnax/nuclint@0.18.1(313fccfc37be6afd70da573251c7a955)':
     dependencies:
       '@stylistic/eslint-plugin': 5.10.0(eslint@10.11.0(jiti@2.7.0)(supports-color@10.2.2))
       eslint: 10.11.0(jiti@2.7.0)(supports-color@10.2.2)
