@@ -1,6 +1,14 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/typedown-incremental/macros", "editors/zed"]
+members = [
+  "crates/typedown-types",
+  "crates/typedown-macros",
+  "crates/typedown-incremental",
+  "crates/typedown-lang",
+  "crates/typedown-server",
+  "crates/typedown-incremental/macros",
+  "editors/zed",
+]
 
 [workspace.package]
 version = "0.74.3"
