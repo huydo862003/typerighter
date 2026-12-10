@@ -1,5 +1,6 @@
 mod derived;
 mod query_db;
+mod utils;
 
 use proc_macro::TokenStream;
 
