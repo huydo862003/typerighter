@@ -1,3 +1,7 @@
-use std::{hash::Hash, marker::PhantomData};
+pub struct Jar;
 
-pub struct Jar<V: Clone + Hash + PartialEq + Eq>(PhantomData<V>);
+impl Jar {
+  pub fn new() -> Self {
+    Self
+  }
+}
