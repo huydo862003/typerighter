@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use syn::{Fields, GenericParam, ItemStruct, Type};
+use syn::{Fields, GenericParam, ItemStruct};
 
 pub fn asserts_struct_has_db_lifetime(struct_node: &ItemStruct) -> Option<syn::Error> {
   match struct_node
@@ -29,19 +27,31 @@ pub fn asserts_struct_has_db_lifetime(struct_node: &ItemStruct) -> Option<syn::E
   }
 }
 
-pub fn extract_struct_named_fields(
-  struct_node: &ItemStruct,
-) -> Result<HashMap<String, Type>, syn::Error> {
+pub struct FieldInfo {
+  pub name: syn::Ident,
+  pub typ: syn::Type,
+  pub return_ref: bool,
+}
+
+pub fn extract_struct_fields(struct_node: &ItemStruct) -> Result<Vec<FieldInfo>, syn::Error> {
   match &struct_node.fields {
     Fields::Named(named_fields_node) => {
-      let mut fields = HashMap::new();
+      let mut fields = Vec::new();
 
       for field in &named_fields_node.named {
-        let ident = field
+        let name = field
           .ident
-          .to_owned()
+          .clone()
           .expect("NamedFields must contain only named fields");
-        fields.insert(ident.to_string(), field.ty.clone());
+        let return_ref = field
+          .attrs
+          .iter()
+          .any(|attr| attr.path().is_ident("return_ref"));
+        fields.push(FieldInfo {
+          name,
+          typ: field.ty.clone(),
+          return_ref,
+        });
       }
 
       Ok(fields)

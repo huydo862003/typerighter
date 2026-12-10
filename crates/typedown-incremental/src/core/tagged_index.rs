@@ -1,5 +1,7 @@
-//! A slot index paired with a generation tag for ABA-safe lock-free reuse
-//! [  generation (32 bits)  |  index (32 bits)  ]
+//! A slot index paired with a generation tag for ABA-safe reuse
+//! [  generation (16 bits)  |  index (32 bits)  ]
+//!
+//! 16-bit generation is enough since it only needs to survive one prune cycle
 
 use std::fmt::{Debug, Formatter};
 
@@ -16,6 +18,10 @@ impl TaggedIndex {
     Self(index as u64)
   }
 
+  pub const fn with_generation(index: u32, generation: u32) -> Self {
+    Self((generation as u64) << INDEX_BITS | index as u64)
+  }
+
   pub const fn index(self) -> u32 {
     (self.0 & INDEX_MASK) as u32
   }
@@ -30,6 +36,18 @@ impl TaggedIndex {
 
   pub const fn is_none(self) -> bool {
     self.0 == u64::MAX
+  }
+}
+
+impl From<TaggedIndex> for u64 {
+  fn from(tagged: TaggedIndex) -> u64 {
+    tagged.0
+  }
+}
+
+impl From<u64> for TaggedIndex {
+  fn from(value: u64) -> Self {
+    Self(value)
   }
 }
 

@@ -2,7 +2,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{ItemStruct, Type, TypePath};
 
-use crate::utils::{asserts_struct_has_db_lifetime, extract_struct_named_fields};
+use crate::utils::{asserts_struct_has_db_lifetime, extract_struct_fields};
 
 pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
   let mut output = quote! {};
@@ -28,10 +28,44 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
   }
 
   /* Extract all fields of struct */
-  let derived_fields = match extract_struct_named_fields(&derived_struct_node) {
+  let fields = match extract_struct_fields(&derived_struct_node) {
     Ok(fields) => fields,
     Err(error) => return error.to_compile_error(),
   };
+
+  // Build tuple type from field types: (Type1, Type2, ...)
+  let field_types: Vec<_> = fields.iter().map(|field| &field.typ).collect();
+  let fields_tuple = quote! { (#(#field_types),*) };
+
+  // Generate per-field getters
+  let mut getter_tokens = quote! {};
+  for (index, field) in fields.iter().enumerate() {
+    let field_name = &field.name;
+    let field_typ = &field.typ;
+    let tuple_index = syn::Index::from(index);
+
+    if field.return_ref {
+      // Return &T bound to 'db lifetime - no clone
+      getter_tokens.extend(quote! {
+        pub fn #field_name<'db>(self, db: &'db #db_typ) -> &'db #field_typ {
+          use ::typedown_incremental::QueryDatabase;
+          let jar = <Self as ::typedown_incremental::DerivedIngredient<#fields_tuple>>::get_jar(db);
+          let entry = jar.get(self.0).expect("invalid or stale derived id");
+          &entry.#tuple_index
+        }
+      });
+    } else {
+      // Clone the value out
+      getter_tokens.extend(quote! {
+        pub fn #field_name(self, db: &#db_typ) -> #field_typ {
+          use ::typedown_incremental::QueryDatabase;
+          let jar = <Self as ::typedown_incremental::DerivedIngredient<#fields_tuple>>::get_jar(db);
+          let entry = jar.get(self.0).expect("invalid or stale derived id");
+          entry.#tuple_index.clone()
+        }
+      });
+    }
+  }
 
   output.extend(quote! {
     // Assert that the database type implements QueryDatabase
@@ -48,33 +82,35 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         static OFFSET: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(::typedown_incremental::JAR_OFFSET_UNINIT);
         &OFFSET
       }
+
+      #getter_tokens
     }
 
     // Register this ingredient's jar with inventory
     ::inventory::submit!(::typedown_incremental::JarDescriptor {
       db_typ_id: ::std::any::TypeId::of::<#db_typ>(),
-      size: ::std::mem::size_of::<::typedown_incremental::Jar>(),
-      align: ::std::mem::align_of::<::typedown_incremental::Jar>(),
+      size: ::std::mem::size_of::<::typedown_incremental::Jar<#fields_tuple>>(),
+      align: ::std::mem::align_of::<::typedown_incremental::Jar<#fields_tuple>>(),
       init: |ptr| unsafe {
-        ptr.cast::<::typedown_incremental::Jar>().write(::typedown_incremental::Jar::new());
+        ptr.cast::<::typedown_incremental::Jar<#fields_tuple>>().write(::typedown_incremental::Jar::new());
       },
       drop: |ptr| unsafe {
-        ::std::ptr::drop_in_place(ptr.cast::<::typedown_incremental::Jar>());
+        ::std::ptr::drop_in_place(ptr.cast::<::typedown_incremental::Jar<#fields_tuple>>());
       },
       offset: #derived_struct_name::__jar_offset(),
     });
 
-    impl ::typedown_incremental::DerivedIngredient for #derived_struct_name {
+    impl ::typedown_incremental::DerivedIngredient<#fields_tuple> for #derived_struct_name {
       type Database = #db_typ;
 
       #[inline(always)]
-      fn get_jar(db: &Self::Database) -> &::typedown_incremental::Jar {
+      fn get_jar(db: &Self::Database) -> &::typedown_incremental::Jar<#fields_tuple> {
         use ::typedown_incremental::QueryDatabase;
 
         let offset = Self::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed);
         let storage = db.storage();
-        // SAFETY: offset was computed by QueryStorage::new() for Jar
-        unsafe { &*storage.as_data_ptr().add(offset).cast::<::typedown_incremental::Jar>() }
+        // SAFETY: offset was computed by QueryStorage::new() for Jar<Fields>
+        unsafe { &*storage.as_data_ptr().add(offset).cast::<::typedown_incremental::Jar<#fields_tuple>>() }
       }
     }
   });
