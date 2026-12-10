@@ -1,7 +1,12 @@
 extern crate self as typedown_incremental;
 
+mod core;
 mod db;
+mod ingredients;
 mod storage;
 
+#[doc(hidden)]
+pub use core::TaggedIndex;
 pub use db::QueryDatabase;
+pub use ingredients::{DerivedIngredient, InputIngredient, InternedIngredient, QueryIngredient};
 pub use storage::QueryStorage;
