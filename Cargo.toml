@@ -1,11 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-  "crates/typedown-types",
-  "crates/typedown-macros",
-  "crates/typedown-incremental",
-  "crates/typedown-lang",
-  "crates/typedown-server",
+  "crates/typedown-*",
   "crates/typedown-incremental/macros",
   "editors/zed",
 ]
