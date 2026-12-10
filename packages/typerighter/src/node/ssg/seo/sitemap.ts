@@ -26,8 +26,9 @@ export function buildSitemap (
       const lastmod = mtime !== undefined
         ? `<lastmod>${formatIsoDate(mtime * 1000)}</lastmod>`
         : '';
+      const priority = `<priority>${getPagePriority(route)}</priority>`;
 
-      return `  <url><loc>${location}</loc>${lastmod}</url>`;
+      return `  <url><loc>${location}</loc>${lastmod}${priority}</url>`;
     })
     .join('\n');
 
@@ -36,4 +37,13 @@ export function buildSitemap (
 ${urls}
 </urlset>
 `;
+}
+
+function getPagePriority (route: string): string {
+  if (route === '/' || route === '/index') return '1.0';
+  const depth = route.split('/').filter(Boolean).length;
+
+  if (depth === 1) return '0.8';
+
+  return '0.6';
 }

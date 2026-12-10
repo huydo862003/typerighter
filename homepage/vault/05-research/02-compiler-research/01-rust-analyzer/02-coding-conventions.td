@@ -1,6 +1,8 @@
 ---
 _label: "Coding Conventions"
 _icon: icon.document
+_ssg:
+  crawlable: false
 ---
 
 Official site: [Link](https://rust-analyzer.github.io/book/contributing/style.html).

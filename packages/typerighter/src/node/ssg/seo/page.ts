@@ -1,5 +1,5 @@
 import {
-  buildArticleLd, buildBreadcrumbLd, buildWebSiteLd,
+  buildArticleLd, buildBreadcrumbLd, buildSoftwareApplicationLd, buildWebSiteLd,
 } from './jsonld';
 import type {
   OgType, PageData,
@@ -42,6 +42,13 @@ export function buildPageSeo (pageData: PageData, pageRoute: string, config: Pag
     isHomepage
       ? buildWebSiteLd({
         title,
+        canonicalUrl,
+      })
+      : undefined,
+    isHomepage
+      ? buildSoftwareApplicationLd({
+        title,
+        description,
         canonicalUrl,
       })
       : buildArticleLd({

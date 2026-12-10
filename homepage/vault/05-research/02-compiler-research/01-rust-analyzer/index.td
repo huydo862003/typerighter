@@ -1,6 +1,8 @@
 ---
 _label: "rust-analyzer"
 _icon: icon.folder
+_ssg:
+  crawlable: false
 ---
 
 [[[directory-index]]]

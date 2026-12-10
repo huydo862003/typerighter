@@ -19,6 +19,12 @@ export interface BreadcrumbLdOptions {
   base: string;
 }
 
+export interface SoftwareApplicationLdOptions {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+}
+
 export interface WebSiteLdOptions {
   title: string;
   canonicalUrl: string;
@@ -80,6 +86,24 @@ export function buildBreadcrumbLd (options: BreadcrumbLdOptions): string | undef
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: items,
+  });
+}
+
+// Build a SoftwareApplication JSON-LD block for a tool/product homepage
+export function buildSoftwareApplicationLd (options: SoftwareApplicationLdOptions): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: options.title,
+    url: options.canonicalUrl,
+    description: options.description,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Windows, macOS, Linux',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
   });
 }
 

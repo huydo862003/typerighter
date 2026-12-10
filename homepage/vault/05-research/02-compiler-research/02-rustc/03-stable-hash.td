@@ -1,6 +1,8 @@
 ---
 _label: "StableHash Infrastructure"
 _icon: icon.document
+_ssg:
+  crawlable: false
 ---
 
 This document covers how `rustc` hashes values in a way that is stable across compilation sessions, which is required for fingerprint-based change detection.

@@ -1,10 +1,10 @@
 ---
 _meta:
-  title: "Typerighter & Typedown: Typed Knowledge Graph for Markdown Vaults"
-  description: "Build a typed knowledge graph from plain .td files. Schema validation, file references, computed fields, LSP support, and a built-in static site generator."
+  title: "Typedown - Typed Knowledge Graph with Language Services and Static Site Generator"
+  description: "A typed knowledge graph for plain markdown files. Define schemas, type-check frontmatter, traverse typed links, and publish as a static site. LSP for Neovim, VS Code, and Zed."
 ---
 
-Typerighter turns plain markdown files into a **typed knowledge graph** with autocompletion, validation, and a built-in static site generator.
+Typedown turns plain `.td` files into a **typed knowledge graph** with schema validation, language services, and a built-in static site generator.
 
 - Write notes in your favorite editor (Neovim, VS Code, Zed)
 - Define schemas to give your notes structure

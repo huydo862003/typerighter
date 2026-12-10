@@ -1,6 +1,6 @@
 ---
 _icon: icon.palette
-description: "The Typedown default theme: layout, navigation, search, keyboard shortcuts, and appearance."
+description: "The Typedown default theme: sidebar navigation, full-text search, breadcrumbs, dark mode, and keyboard shortcuts. Extend it with custom Vue components or replace it entirely."
 ---
 
 Typerighter ships a default theme optimized for documentation. It gives you a sidebar, full-text search, breadcrumbs, prev/next navigation, dark mode, and syntax highlighting with no configuration required.
