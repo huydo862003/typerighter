@@ -7,12 +7,12 @@ import {
 } from './injectionKeys';
 
 const {
-  // eslint-disable-next-line unicorn/name-replacements
-  colSpan = 1,
+
+  columnSpan = 1,
   rowSpan = 1,
 } = defineProps<{
   /** Number of grid columns this cell spans */
-  colSpan?: number;
+  columnSpan?: number;
   /** Number of grid rows this cell spans */
   rowSpan?: number;
 }>();
@@ -28,9 +28,9 @@ if (!inGrid) {
   <div
     class="td-grid-cell"
     :style="{
-      ...(colSpan
+      ...(columnSpan
         ? {
-          gridColumn: `span ${colSpan}`,
+          gridColumn: `span ${columnSpan}`,
         }
         : {}),
       ...(rowSpan

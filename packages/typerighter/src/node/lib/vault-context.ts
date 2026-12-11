@@ -166,8 +166,10 @@ export class TypedownVaultContext {
     return this.cachedSchemas;
   }
 
-  async checkVault (): Promise<TdDiagnosticReport> {
-    return withRetry(() => this.rpc.checkVault());
+  async checkVault (options?: {
+    includeLint?: boolean;
+  }): Promise<TdDiagnosticReport> {
+    return withRetry(() => this.rpc.checkVault(options));
   }
 
   async formatFile (filepath: string): Promise<TdFormatResult> {

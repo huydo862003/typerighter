@@ -35,7 +35,7 @@ e2e.describe('content', () => {
   }) => {
     await testProject.goto(page, '/notes/index');
 
-    // inline TOC is always rendered in the DOM; CSS media queries control visibility but those cannot be reliably overridden in Playwright/Chromium
+    // inline TOC is always rendered in the DOM, but CSS media queries control visibility and cannot be reliably overridden in Playwright/Chromium
     const inlineToc = page.getByTestId('toc').first();
 
     await expect(inlineToc).toBeAttached({

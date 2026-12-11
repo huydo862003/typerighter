@@ -38,19 +38,19 @@ export function buildArticleLd (options: ArticleLdOptions): string {
     headline: options.title,
     description: options.description,
     url: options.canonicalUrl,
-    ...(options.author !== undefined
-      ? {
+    ...(options.author === undefined
+      ? {}
+      : {
         author: {
           '@type': 'Person',
           name: options.author,
         },
-      }
-      : {}),
-    ...(options.dateModified !== undefined
-      ? {
+      }),
+    ...(options.dateModified === undefined
+      ? {}
+      : {
         dateModified: options.dateModified,
-      }
-      : {}),
+      }),
   });
 }
 

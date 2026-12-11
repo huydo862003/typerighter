@@ -26,7 +26,8 @@ export function createComponentChecker (projectRoot: string) {
     return createChecker(tsconfig);
   }
 
-  // When node_modules is symlinked (e.g. pnpm workspace or temp dirs), TS cannot resolve vue through the symlink. Resolve the real path and add it via paths
+  // When node_modules is symlinked (e.g. pnpm workspace or temp dirs), TS cannot resolve vue through the symlink
+  // Resolve the real path and add it via paths
   const vuePaths = resolveVuePaths(projectRoot);
 
   return createCheckerByJson(projectRoot, {

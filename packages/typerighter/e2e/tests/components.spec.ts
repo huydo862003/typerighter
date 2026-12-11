@@ -330,7 +330,7 @@ components.describe('contract', () => {
   );
 
   components('string prop type is mapped correctly', async () => {
-    // Required props: { type: "string" }; optional props: { type: ["string", "null"] }
+    // Required props have { type: "string" } and optional props have { type: ["string", "null"] }
     expect(contract.TdCard.props.title.schema).toEqual({
       type: 'string',
     });

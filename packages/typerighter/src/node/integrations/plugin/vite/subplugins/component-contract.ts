@@ -144,8 +144,8 @@ function isComponentFile (
 }
 
 // Read builtin-components.json bundled alongside this plugin in dist/
-// Source paths in the JSON are relative to the typerighter package root; rewrite them to
-// typerighter/... so they aren't misinterpreted as relative to the consumer project
+// Source paths in the JSON are relative to the typerighter package root
+// Rewrite them to typerighter/... so they aren't misinterpreted as relative to the consumer project
 function loadBuiltinContract (): Record<string, unknown> {
   try {
     const distDirectory = path.dirname(fileURLToPath(import.meta.url));

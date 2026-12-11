@@ -1,7 +1,7 @@
-use super::super::has_sidebar_metadata_changed;
 use crate::core::analysis::Analysis;
 use crate::rpc::contract::{TdFileMetadata, TdSidebarItem, TdSsgFlags};
 use crate::rpc::link_graph::get_link_graph;
+use crate::rpc::server::watcher::has_sidebar_metadata_changed;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};

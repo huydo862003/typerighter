@@ -111,7 +111,7 @@ export function highlightSelectionOnPage (
 }
 
 /**
- * Find the index of the PDF.js `textLayer` span (`textDivs[i]`) that owns a DOM `Range` boundary node.
+ * Find the index of the PDF.js `textLayer` span (`textDivs[i]`) that owns a DOM `Range` boundary node
  * Returns `-1` if the node does not belong to any span on that page
  */
 function findContainingTextDiv (node: Node, textDivs: HTMLElement[]): number {

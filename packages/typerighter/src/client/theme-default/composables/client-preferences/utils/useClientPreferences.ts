@@ -20,7 +20,7 @@ export function useClientPreferences<T extends string | boolean | number> (
   defaultValue: T,
 ): Ref<T> {
   const stored =
-    typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
 
   const initial = stored === null ? defaultValue : coerce(stored, defaultValue);
   const value = ref(initial) as Ref<T>;

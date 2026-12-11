@@ -70,7 +70,7 @@ export function cli () {
           plugins: [typedown()],
           customLogger: createFilteredLogger(),
           server: {
-            port: options.port !== undefined ? Number(options.port) : undefined,
+            port: options.port === undefined ? undefined : Number(options.port),
             strictPort: options.port !== undefined,
             host: options.host,
           },
@@ -191,7 +191,7 @@ export function cli () {
             base: basePath,
             preview: {
               port:
-                options.port !== undefined ? Number(options.port) : undefined,
+                options.port === undefined ? undefined : Number(options.port),
             },
           });
 

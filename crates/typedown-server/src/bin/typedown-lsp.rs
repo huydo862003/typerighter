@@ -15,6 +15,9 @@ use typedown_server::core::transport::{self, accept_tcp};
 use typedown_server::lsp::server::Server;
 use typedown_server::lsp::service::{commands, semantic_tokens};
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub fn main() -> anyhow::Result<()> {
   // Cancelled panics are expected control flow in the incremental query engine
   let default_hook = std::panic::take_hook();
