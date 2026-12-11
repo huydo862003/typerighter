@@ -8,7 +8,10 @@ repository = "https://github.com/Huy-DNA/typerighter"
 
 [dependencies]
 boxcar = "0.2"
+dashmap = "6"
 inventory = "0.3"
+rayon = "1"
+sharded-slab = "0.1.7"
 typedown-incremental-macros = { version = "0.74.3", path = "macros" }
 typedown-types = { version = "0.74.3", path = "../typedown-types" }
 

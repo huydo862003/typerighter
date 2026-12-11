@@ -1,7 +1,5 @@
 //! A slot index paired with a generation tag for ABA-safe reuse
-//! [  generation (16 bits)  |  index (32 bits)  ]
-//!
-//! 16-bit generation is enough since it only needs to survive one prune cycle
+//! [  generation (32 bits)  |  index (32 bits)  ]
 
 use std::fmt::{Debug, Formatter};
 
