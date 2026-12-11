@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Error;
-use rayon::ThreadPool;
+use crate::rpc::server::utils::request_barrier::RequestBarrier;
 use ropey::Rope;
 use typedown_incremental::Cancelled;
 use typedown_lang::db::utils::is_typ_file;
@@ -40,7 +40,7 @@ pub struct Server {
   connection: Connection,
   multiproject: Multiproject,
   client_capabilities: ClientCapabilities,
-  thread_pool: ThreadPool,
+  request_barrier: RequestBarrier,
 }
 
 impl Server {
@@ -49,30 +49,23 @@ impl Server {
     multiproject: Multiproject,
     client_capabilities: ClientCapabilities,
   ) -> Self {
-    let num_threads = std::thread::available_parallelism()
-      .map(|n| n.get())
-      .unwrap_or(4);
     Self {
       connection,
       multiproject,
       client_capabilities,
-      thread_pool: rayon::ThreadPoolBuilder::new()
-        .num_threads(num_threads)
-        .build()
-        .expect("failed to build thread pool"),
+      request_barrier: RequestBarrier::new(),
     }
   }
 
   pub fn save(self) {
-    // Drop thread pool first: waits for all in-flight requests to complete
-    drop(self.thread_pool);
+    self.request_barrier.wait();
     self.multiproject.save();
   }
 
   /// Called when a client disconnects but the server should keep running for the next client
   /// Waits for in-flight requests to finish and returns the Multiproject for reuse
   pub fn disconnect(self) -> Multiproject {
-    drop(self.thread_pool);
+    self.request_barrier.wait();
     self.multiproject
   }
 
@@ -127,7 +120,7 @@ impl Server {
     let method = request.method.clone();
     let sender = self.connection.sender.clone();
     let request_id = request.id.clone();
-    self.thread_pool.spawn(move || {
+    self.request_barrier.spawn(move || {
       let resp = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         Cancelled::catch(|| service::dispatch(&analysis, request))
       })) {
@@ -385,7 +378,7 @@ impl Server {
   // Compute and send diagnostics on a worker thread using an existing snapshot
   fn send_diagnostics_with_snapshot(&self, analysis: Analysis, path: Option<PathBuf>) {
     let sender = self.connection.sender.clone();
-    self.thread_pool.spawn(move || {
+    self.request_barrier.spawn(move || {
       // Silently drop if cancelled by a newer didChange
       // Outer catch_unwind logs unexpected panics instead of losing them in the thread pool
       let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

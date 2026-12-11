@@ -2,7 +2,7 @@
 mod tests;
 
 mod handlers;
-mod utils;
+pub(crate) mod utils;
 mod watcher;
 
 use std::path::PathBuf;
@@ -10,7 +10,6 @@ use std::sync::Arc;
 
 use lsp_server::{Connection, Message, Request, Response};
 use notify::RecommendedWatcher;
-use rayon::ThreadPool;
 
 use typedown_incremental::{CacheSession, Cancelled, QueryStorage, SerializableQueryDatabase};
 use typedown_lang::db::TypedownDatabase;
@@ -20,11 +19,13 @@ use crate::core::analysis_host::AnalysisHost;
 use crate::core::utils::fs::get_cache_dir;
 use crate::rpc::contract::*;
 
+use utils::request_barrier::RequestBarrier;
+
 /// RPC build server over lsp-server Connection
 pub struct RpcServer {
   connection: Connection,
   host: Arc<std::sync::RwLock<AnalysisHost>>,
-  request_thread_pool: ThreadPool,
+  request_barrier: RequestBarrier,
   cache_session: CacheSession,
   cache_dir: PathBuf,
   // Held to keep the watcher alive
@@ -85,14 +86,6 @@ impl RpcServer {
     let (fs_tx, fs_rx) = crossbeam_channel::unbounded::<watcher::FsEvent>();
     let watcher_handle = watcher::setup_watcher(&root_dir, &vault_root, fs_tx)?;
 
-    /* Build rayon thread pool for parallel request handling */
-    let num_threads = std::thread::available_parallelism()
-      .map(|count| count.get())
-      .unwrap_or(4);
-    let request_thread_pool = rayon::ThreadPoolBuilder::new()
-      .num_threads(num_threads)
-      .build()?;
-
     let fs_host = Arc::clone(&host);
     let fs_thread = std::thread::spawn(move || {
       watcher::fs_watcher_loop(fs_host, sender, fs_rx);
@@ -101,7 +94,7 @@ impl RpcServer {
     Ok(Self {
       connection,
       host,
-      request_thread_pool,
+      request_barrier: RequestBarrier::new(),
       cache_session,
       cache_dir,
       _watcher: watcher_handle,
@@ -111,7 +104,7 @@ impl RpcServer {
 
   pub fn shutdown(self) {
     /* Drain in-flight requests before touching shared state */
-    drop(self.request_thread_pool);
+    self.request_barrier.wait();
     drop(self._watcher);
     let _ = self.fs_thread.join();
 
@@ -122,7 +115,7 @@ impl RpcServer {
       return;
     }
 
-    /* Unwrap the host, only possible after thread pool is drained */
+    /* Unwrap the host, only possible after in-flight requests are drained */
     let host = match Arc::try_unwrap(self.host) {
       Err(_) => {
         log::warn!("Skipping cache save: host still referenced");
@@ -187,7 +180,7 @@ impl RpcServer {
     let request_id = req.id.clone();
     let method = req.method.clone();
 
-    self.request_thread_pool.spawn(move || {
+    self.request_barrier.spawn(move || {
       /* Take a read snapshot of the host, then dispatch off the lock */
       let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let analysis = host.read().unwrap().snapshot();
