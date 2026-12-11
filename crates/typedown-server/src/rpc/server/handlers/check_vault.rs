@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use ropey::Rope;
 
@@ -20,7 +22,16 @@ use crate::core::analysis::Analysis;
 
 use crate::rpc::contract::{RpcResult, TdDiagnosticItem, TdDiagnosticReport};
 
-pub(in crate::rpc::server) fn check_vault(analysis: &Analysis) -> RpcResult<TdDiagnosticReport> {
+#[derive(Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(in crate::rpc::server) struct CheckVaultOptions {
+  pub include_lint: bool,
+}
+
+pub(in crate::rpc::server) fn check_vault(
+  analysis: &Analysis,
+  options: &CheckVaultOptions,
+) -> RpcResult<TdDiagnosticReport> {
   let db = &analysis.db;
   let project = analysis.project;
 
@@ -28,29 +39,40 @@ pub(in crate::rpc::server) fn check_vault(analysis: &Analysis) -> RpcResult<TdDi
   let root_dir = config.root_dir(db);
   let files = project.files(db);
 
-  /* Collect eligible files with their text ropes before the parallel phase */
+  /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| path.starts_with(&*root_dir) && is_content_file(path) && !is_typ_file(path))
     .filter_map(|(path, &file)| {
       let relative_path =
         typedown_types::path::normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
-      let rope = analysis.file_rope(path)?;
-      Some((file, relative_path, rope))
+      Some((file, relative_path, path.clone()))
     })
     .collect();
 
   let file_count = entries.len() as u32;
 
-  /* Diagnose all content files in parallel */
-  let per_file: Vec<Vec<TdDiagnosticItem>> = entries
+  /* Collect raw diagnostics in parallel (no rope needed yet) */
+  let per_file: Vec<(String, PathBuf, Vec<TdDiagnostic>)> = entries
     .into_par_iter()
-    .map(|(file, relative_path, rope)| {
-      collect_file_diagnostics(db, project, file, &relative_path, &rope)
+    .map(|(file, relative_path, path)| {
+      let diagnostics = collect_raw_diagnostics(db, project, file, options.include_lint);
+      (relative_path, path, diagnostics)
     })
     .collect();
 
-  let mut all_diagnostics: Vec<TdDiagnosticItem> = per_file.into_iter().flatten().collect();
+  /* Convert byte offsets to line/column, building ropes only for files with diagnostics */
+  let mut all_diagnostics = Vec::new();
+
+  for (filepath, path, diagnostics) in &per_file {
+    if diagnostics.is_empty() {
+      continue;
+    }
+    let Some(rope) = analysis.file_rope(path) else {
+      continue;
+    };
+    convert_diagnostics(diagnostics, filepath, &rope, &mut all_diagnostics);
+  }
 
   // Check for duplicate schema files
   let schema_check = check_schemas(db, project);
@@ -91,41 +113,57 @@ pub(in crate::rpc::server) fn check_vault(analysis: &Analysis) -> RpcResult<TdDi
   })
 }
 
-fn collect_file_diagnostics(
+// Collect all diagnostics for a file without converting offsets
+fn collect_raw_diagnostics(
   db: &TypedownDatabase,
   project: Project,
   file: File,
-  filepath: &str,
-  rope: &Rope,
-) -> Vec<TdDiagnosticItem> {
-  let mut items = Vec::new();
-
+  include_lint: bool,
+) -> Vec<TdDiagnostic> {
   // Parse errors
   let parse_result = parse_file(db, project, file);
-  let mut typedown_diagnostics: Vec<TdDiagnostic> = parse_result.diagnostics(db).to_vec();
+  let mut diagnostics: Vec<TdDiagnostic> = parse_result.diagnostics(db).to_vec();
 
   // Typecheck and name resolution errors
   let root = parse_result.ast(db).node.clone();
   let project_node = ProjectRedNode::new(project, file, root);
   let typecheck_result = typecheck(db, project_node.clone());
-  typedown_diagnostics.extend(typecheck_result.diagnostics(db).iter().cloned());
+  diagnostics.extend(typecheck_result.diagnostics(db).iter().cloned());
   let resolve_result = resolve(db, project_node);
-  typedown_diagnostics.extend(resolve_result.diagnostics(db).iter().cloned());
+  diagnostics.extend(resolve_result.diagnostics(db).iter().cloned());
 
   // Evaluation errors
   if let Some(symbol) = file_symbol(db, project, file).value(db) {
     if symbol.kind(db).is_schema() {
       let evaluate_result = evaluate_typ(db, symbol);
-      typedown_diagnostics.extend(evaluate_result.diagnostics(db).iter().cloned());
+      diagnostics.extend(evaluate_result.diagnostics(db).iter().cloned());
     } else {
       let evaluate_result = evaluate_resource(db, symbol);
-      typedown_diagnostics.extend(evaluate_result.diagnostics(db).iter().cloned());
+      diagnostics.extend(evaluate_result.diagnostics(db).iter().cloned());
     }
   }
 
+  // Lint warnings
+  if include_lint {
+    let root = parse_result.ast(db).node.clone();
+    if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
+      diagnostics.extend(lint_markdown(&body));
+    }
+  }
+
+  diagnostics
+}
+
+// Convert raw diagnostics to items with line/column coordinates, deduplicating by position
+fn convert_diagnostics(
+  diagnostics: &[TdDiagnostic],
+  filepath: &str,
+  rope: &Rope,
+  output: &mut Vec<TdDiagnosticItem>,
+) {
   // Deduplicate diagnostics by (code, line, column)
   let mut seen = std::collections::HashSet::new();
-  for diagnostic in &typedown_diagnostics {
+  for diagnostic in diagnostics {
     let (start, _) = diagnostic.offsets();
     let start = start.min(rope.len_bytes());
     let char_offset = rope.byte_to_char(start);
@@ -143,7 +181,7 @@ fn collect_file_diagnostics(
       Severity::Error => "error",
       Severity::Warning => "warning",
     };
-    items.push(TdDiagnosticItem {
+    output.push(TdDiagnosticItem {
       filepath: filepath.to_string(),
       line,
       column,
@@ -151,31 +189,5 @@ fn collect_file_diagnostics(
       code,
       message: diagnostic.message(),
     });
-  }
-
-  // Lint warnings
-  let root = parse_result.ast(db).node.clone();
-  if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
-    for diagnostic in lint_markdown(&body) {
-      items.push(convert_lint_diagnostic(&diagnostic, filepath, rope));
-    }
-  }
-
-  items
-}
-
-fn convert_lint_diagnostic(lint: &TdDiagnostic, filepath: &str, rope: &Rope) -> TdDiagnosticItem {
-  let (start, _) = lint.offsets();
-  let start = start.min(rope.len_bytes());
-  let char_offset = rope.byte_to_char(start);
-  let line = rope.char_to_line(char_offset);
-  let column = char_offset - rope.line_to_char(line);
-  TdDiagnosticItem {
-    filepath: filepath.to_string(),
-    line: line as u32 + 1,
-    column: column as u32 + 1,
-    severity: "warning".to_string(),
-    code: lint.code_str().to_string(),
-    message: lint.message(),
   }
 }

@@ -11,7 +11,8 @@ import {
   updateVscode,
 } from './vscode';
 
-// Entry point for `typerighter update`. Updates the vault dep, VS Code extension, and prints Neovim instructions
+// Entry point for `typerighter update`
+// Updates the vault dep, VS Code extension, and prints Neovim instructions
 export async function update (root: string): Promise<void> {
   intro('typerighter update');
 

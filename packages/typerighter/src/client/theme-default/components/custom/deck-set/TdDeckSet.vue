@@ -28,7 +28,8 @@ const {
 } = defineProps<{
   /** Display name shown above the deck set */
   name: string;
-  /** Folder to scan for flashcards. Same format as fref() paths */
+  /** Folder to scan for flashcards
+   * Same format as fref() paths */
   folder?: string;
 }>();
 

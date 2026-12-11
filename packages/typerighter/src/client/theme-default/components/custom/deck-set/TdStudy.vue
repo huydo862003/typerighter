@@ -106,7 +106,7 @@ async function grade (level: 'again' | 'hard' | 'good' | 'easy') {
 
   history.value.push(entry);
 
-  // Review mode persists to scheduler; cram grades but doesn't persist; preview never grades
+  // Review mode persists to scheduler, cram grades but does not persist, and preview never grades
   if (mode === 'review') {
     const next = await reviewCard(entry.filepath, GRADE_INDEX[level]);
 

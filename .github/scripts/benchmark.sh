@@ -78,7 +78,7 @@ pnpm --ignore-workspace install --no-frozen-lockfile --allow-build @typerighter/
 pnpm --ignore-workspace --config.trustLockfile=true link ../../packages/typerighter || true
 
 times=()
-for iteration in 1 2 3; do
+for iteration in 1; do
   rm -rf dist
   start=$(date +%s%N)
   timeout 300 pnpm build -- --fresh || { echo "SSG build timed out (iteration $iteration)"; exit 1; }

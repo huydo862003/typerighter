@@ -81,23 +81,23 @@ export async function createServerHighlighter (): Promise<(string_: string, lang
                 && span.children.length === 0
               ) {
                 span.children.push(
-                  lineNumberStart !== undefined
+                  lineNumberStart === undefined
                     ? {
-                      type: 'text',
-                      value: ' ',
-                    }
-                    : {
                       type: 'element',
                       tagName: 'wbr',
                       properties: {},
                       children: [],
+                    }
+                    : {
+                      type: 'text',
+                      value: ' ',
                     },
                 );
               }
             });
           },
         },
-        ...(lineNumberStart !== undefined ? [transformerLineNumbers(lineNumberStart)] : []),
+        ...(lineNumberStart === undefined ? [] : [transformerLineNumbers(lineNumberStart)]),
       ], attrs);
     } catch {
       consoleLogger.warn(

@@ -12,7 +12,7 @@ import {
   resolveNeovimConfigDirectory,
 } from '../setup-editor/neovim';
 
-// Tries to update via headless nvim; falls back to printing the update command
+// Tries to update via headless nvim, falling back to printing the update command
 export async function updateNeovim (): Promise<void> {
   const configDirectory = resolveNeovimConfigDirectory();
 

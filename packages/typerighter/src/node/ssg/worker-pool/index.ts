@@ -44,10 +44,10 @@ export class WorkerPool<TTask = unknown, TResult = unknown> {
 
         state.pending = undefined;
 
-        if (message.error !== undefined) {
-          pending?.reject(new Error(message.error));
-        } else {
+        if (message.error === undefined) {
           pending?.resolve(message.result as TResult);
+        } else {
+          pending?.reject(new Error(message.error));
         }
 
         this.dispatch(state);

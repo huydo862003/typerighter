@@ -23,9 +23,9 @@ export function buildSitemap (
     .map((route) => {
       const location = escapeHtml(prefix + base + stripLeadingSlash(route));
       const mtime = mtimeMap?.get(route);
-      const lastmod = mtime !== undefined
-        ? `<lastmod>${formatIsoDate(mtime * 1000)}</lastmod>`
-        : '';
+      const lastmod = mtime === undefined
+        ? ''
+        : `<lastmod>${formatIsoDate(mtime * 1000)}</lastmod>`;
       const priority = `<priority>${getPagePriority(route)}</priority>`;
 
       return `  <url><loc>${location}</loc>${lastmod}${priority}</url>`;

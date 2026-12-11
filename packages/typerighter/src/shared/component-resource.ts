@@ -1,13 +1,13 @@
 // Component resource declaration
 //
 // Usage in a Vue SFC:
-//   import { defineResource } from 'typerighter/client';
+//   import { defineResource } from 'typerighter/client'
 //   defineResource({
 //     fields: {
 //       question: { from: 'slot', name: 'default' },
 //       answer: { from: 'slot', name: 'key' },
 //     },
-//   });
+//   })
 
 export interface FieldSource {
   from: 'slot' | 'prop';
@@ -29,8 +29,9 @@ export interface ResourceDeclaration {
 }
 
 /**
- * Declares that this component produces a structured resource.
- * No-op at runtime. The Vite plugin extracts the declaration at build time
+ * Declares that this component produces a structured resource
+ * No-op at runtime
+ * The Vite plugin extracts the declaration at build time
  */
 export function defineResource (_declaration: ResourceDeclaration): void {
   // No-op at runtime

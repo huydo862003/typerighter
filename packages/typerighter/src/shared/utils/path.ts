@@ -84,9 +84,9 @@ export function stripPrefix (filepath: string, prefix: string): string {
   const segment = `/${prefix}/`;
   const index = normalized.lastIndexOf(segment);
 
-  return index !== -1
-    ? normalized.slice(index + segment.length)
-    : normalized;
+  return index === -1
+    ? normalized
+    : normalized.slice(index + segment.length);
 }
 
 function normalize (filepath: string): string {

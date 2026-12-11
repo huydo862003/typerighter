@@ -86,7 +86,10 @@ pub(super) fn dispatch_request(
       .unwrap(),
     ),
     METHOD_GET_CONFIG => Ok(serde_json::to_value(get_config::get_config(analysis)?).unwrap()),
-    METHOD_CHECK_VAULT => Ok(serde_json::to_value(check_vault::check_vault(analysis)?).unwrap()),
+    METHOD_CHECK_VAULT => {
+      let options: check_vault::CheckVaultOptions = parse_params(params).unwrap_or_default();
+      Ok(serde_json::to_value(check_vault::check_vault(analysis, &options)?).unwrap())
+    }
     METHOD_FORMAT_FILE => {
       let params: FilePathParams = parse_params(params)?;
       Ok(serde_json::to_value(format_file::format_file(analysis, &params.file_path)?).unwrap())

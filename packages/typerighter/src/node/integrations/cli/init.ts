@@ -423,7 +423,7 @@ Sitemap: /sitemap.xml
 
 function generateTypedownYaml (options: InitializeOptions): string {
   const originLine =
-    options.siteOrigin !== '' ? `\n  origin: "${options.siteOrigin}"` : '';
+    options.siteOrigin === '' ? '' : `\n  origin: "${options.siteOrigin}"`;
 
   return `# yaml-language-server: $schema=./node_modules/typerighter/dist/typedown.schema.json
 version: "1.0.0"

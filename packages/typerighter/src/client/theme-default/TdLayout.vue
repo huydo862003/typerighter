@@ -134,9 +134,9 @@ watchEffect(() => {
       : siteName;
 
   const description =
-    page.value.frontmatter?.description !== undefined
-      ? String(page.value.frontmatter.description)
-      : (siteConfig.description ?? '');
+    page.value.frontmatter?.description === undefined
+      ? (siteConfig.description ?? '')
+      : String(page.value.frontmatter.description);
   const metaDescription = document.querySelector('meta[name="description"]');
 
   if (metaDescription) {

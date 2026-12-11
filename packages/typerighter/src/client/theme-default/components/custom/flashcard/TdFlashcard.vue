@@ -30,7 +30,8 @@ const {
   questionLabel?: string;
   /** Caption shown above the key */
   keyLabel?: string;
-  /** Deck name(s) for grouping in a deck-set. Use an array for multiple decks */
+  /** Deck name(s) for grouping in a deck-set
+   * Use an array for multiple decks */
   deck?: string | string[];
 }>();
 

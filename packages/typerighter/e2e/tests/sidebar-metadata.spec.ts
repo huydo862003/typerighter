@@ -45,7 +45,7 @@ e2e.describe('sidebar metadata', () => {
 
     await expect(iconSvg).toBeVisible();
     // The custom icon (User) should not have the default File icon's path
-    // File icon has a specific path; custom icons have different paths
+    // File icon has a specific path while custom icons have different paths
     const svgHtml = await iconSvg.innerHTML();
 
     expect(svgHtml).not.toBe('');

@@ -125,10 +125,10 @@ function groupAlphabetically (items: DirectoryEntry[]): AlphaGroup[] {
 
     const existing = grouped.get(letter);
 
-    if (existing !== undefined) {
-      existing.push(item);
-    } else {
+    if (existing === undefined) {
       grouped.set(letter, [item]);
+    } else {
+      existing.push(item);
     }
   }
 

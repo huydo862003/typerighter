@@ -20,11 +20,7 @@ export function getSchemaColor (schema: string | undefined): string {
   const key = schema ?? 'default';
 
   if (!assigned[key]) {
-    if (key === 'default') {
-      assigned[key] = DEFAULT_COLOR;
-    } else {
-      assigned[key] = PALETTE[nextIndex++ % PALETTE.length];
-    }
+    assigned[key] = key === 'default' ? DEFAULT_COLOR : PALETTE[nextIndex++ % PALETTE.length];
   }
 
   return assigned[key];

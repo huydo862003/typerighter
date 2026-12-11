@@ -318,8 +318,8 @@ export class RpcClient {
     return this.rpc.sendRequest(METHOD_GET_CONFIG, {});
   }
 
-  checkVault (): Promise<TdDiagnosticReport> {
-    return this.rpc.sendRequest(METHOD_CHECK_VAULT, {});
+  checkVault (options?: { includeLint?: boolean }): Promise<TdDiagnosticReport> {
+    return this.rpc.sendRequest(METHOD_CHECK_VAULT, { includeLint: options?.includeLint ?? true });
   }
 
   formatFile (path: string): Promise<TdFormatResult> {

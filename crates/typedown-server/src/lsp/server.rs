@@ -2,8 +2,8 @@ use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::Error;
 use crate::rpc::server::utils::request_barrier::RequestBarrier;
+use anyhow::Error;
 use ropey::Rope;
 use typedown_incremental::Cancelled;
 use typedown_lang::db::utils::is_typ_file;

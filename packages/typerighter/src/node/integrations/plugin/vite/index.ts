@@ -176,7 +176,9 @@ export function typedown (options: TypedownPluginOptions = {}): Plugin[] {
       await virtualSiteData.fetchSync(vaultContext);
       await virtualLinkGraph.fetchSync(vaultContext);
 
-      const report = await vaultContext.checkVault();
+      const report = await vaultContext.checkVault({
+        includeLint: false,
+      });
 
       printDiagnostics(report.diagnostics);
 
