@@ -7,6 +7,9 @@ use typedown_server::core::logger;
 use typedown_server::core::transport;
 use typedown_server::rpc::server::RpcServer;
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub fn main() -> anyhow::Result<()> {
   // Cancelled panics are expected control flow in the incremental query engine
   // Suppress them so they don't print "Box<dyn Any>" to stderr
