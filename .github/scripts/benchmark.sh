@@ -87,7 +87,7 @@ for iteration in 1; do
 done
 
 IFS=$'\n' sorted=($(sort -n <<< "${times[*]}")); unset IFS
-ssg_build_ms="${sorted[1]}"
+ssg_build_ms="${sorted[0]}"
 
 # Ensure the final dist/ exists for size measurement
 [ -d dist ] || pnpm build -- --fresh
