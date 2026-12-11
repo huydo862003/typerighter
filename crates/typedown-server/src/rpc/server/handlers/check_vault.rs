@@ -17,6 +17,7 @@ use typedown_lang::db::utils::{is_content_file, is_typ_file};
 use typedown_lang::integrations::lint::lint_markdown;
 use typedown_lang::syntax::ast::{AstNode, SourceFile};
 use typedown_lang::syntax::diagnostic::{Severity, TdDiagnostic, TdDiagnosticKind};
+use typedown_types::path::normalize_path;
 
 use crate::core::analysis::Analysis;
 
@@ -43,10 +44,10 @@ pub(in crate::rpc::server) fn check_vault(
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| path.starts_with(&*root_dir) && is_content_file(path) && !is_typ_file(path))
-    .filter_map(|(path, &file)| {
+    .map(|(path, &file)| {
       let relative_path =
-        typedown_types::path::normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
-      Some((file, relative_path, path.clone()))
+        normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+      (file, relative_path, path.clone())
     })
     .collect();
 
