@@ -45,8 +45,7 @@ pub(in crate::rpc::server) fn check_vault(
     .iter()
     .filter(|(path, _)| path.starts_with(&*root_dir) && is_content_file(path) && !is_typ_file(path))
     .map(|(path, &file)| {
-      let relative_path =
-        normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+      let relative_path = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
       (file, relative_path, path.clone())
     })
     .collect();
