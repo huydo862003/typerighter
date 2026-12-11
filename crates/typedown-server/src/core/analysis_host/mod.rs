@@ -119,21 +119,21 @@ impl AnalysisHost {
     }
 
     // Build desired handles, pruning files that no longer exist on disk
-    let mut desired: HashMap<PathBuf, FileHandle> = HashMap::new();
+    let mut desired_handles: HashMap<PathBuf, FileHandle> = HashMap::new();
     self.project_files.retain(|path| {
       if self.open_files.contains_key(path) {
         return true; // editor-owned files handled below
       }
       match disk_handle(path) {
         Some(handle) => {
-          desired.insert(path.clone(), handle);
+          desired_handles.insert(path.clone(), handle);
           true
         }
         None => false,
       }
     });
     for (path, rope) in self.open_files.iter() {
-      desired.insert(
+      desired_handles.insert(
         path.clone(),
         FileHandle::Content(
           path.clone(),
@@ -155,7 +155,7 @@ impl AnalysisHost {
       let mut file_map = HashMap::new();
       let mut files = HashMap::new();
 
-      for (path, handle) in desired {
+      for (path, handle) in desired_handles {
         let file = if let Some(existing) = old_file_map.get(&path) {
           // Reuse stable ID, update handle for invalidation
           existing.set_handle(db, handle);
