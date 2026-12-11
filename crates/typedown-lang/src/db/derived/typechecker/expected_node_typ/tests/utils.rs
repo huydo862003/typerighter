@@ -13,7 +13,7 @@ fn get_field_node(
   file: File,
   field: &str,
 ) -> Option<ProjectRedNode> {
-  let root = parse_file(db, project, file).ast(db);
+  let root = parse_file(db, project, file).value(db).ast.clone();
   root
     .mapping_entries()?
     .into_iter()
@@ -27,7 +27,7 @@ fn get_nested_field_node(
   file: File,
   fields: &[&str],
 ) -> Option<ProjectRedNode> {
-  let root = parse_file(db, project, file).ast(db);
+  let root = parse_file(db, project, file).value(db).ast.clone();
   let mut current = root;
   for field in fields {
     let entries = current.mapping_entries()?;
@@ -71,7 +71,7 @@ pub(super) fn expect_nested_field_typ(vault: &str, file: &str, fields: &[&str]) 
 // Compute expected_node_typ for the root node of a file and format as a snapshot string
 pub(super) fn expect_root_typ(vault: &str, file: &str) -> String {
   let (db, project, td_file) = load_vault_fixture(vault, file);
-  let root = parse_file(&db, project, td_file).ast(&db);
+  let root = parse_file(&db, project, td_file).value(&db).ast.clone();
   let result = expected_node_typ(&db, root);
   format_typ_result(&db, &result)
 }

@@ -9,7 +9,10 @@ use super::super::utils::render_circular_schemas;
 #[test]
 fn schema_with_no_properties_should_produce_empty_schema() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/NoProperties.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -25,7 +28,10 @@ diagnostics: []"#
 #[test]
 fn schema_with_wrong_properties_typ_should_emit_diagnostics() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/WrongProperties.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -40,7 +46,10 @@ diagnostics:
 fn schema_with_wrong_property_descriptor_should_emit_diagnostics() {
   let (db, project, file) =
     load_vault_fixture("evaluate/my_vault", "_types/WrongPropertyDescriptor.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -57,7 +66,10 @@ diagnostics:
 #[test]
 fn schema_with_duplicate_property_should_emit_duplicate_key_diagnostic() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/DuplicateProperty.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,

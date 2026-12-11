@@ -28,10 +28,10 @@ fn instantiate_list_with_correct_arity() {
   let result_typ = list_typ.instantiate(&db, vec![LazyTyp::eager(string_typ.clone())]);
 
   assert!(
-    result_typ.diagnostics(&db).is_empty(),
+    result_typ.value(&db).diagnostics.clone().is_empty(),
     "expected no diagnostics"
   );
-  let instantiated = result_typ.typ(&db);
+  let instantiated = result_typ.value(&db).typ.clone();
   assert!(
     instantiated.arity(&db) == 0,
     "instantiated list should have arity 0"
@@ -51,11 +51,11 @@ fn instantiate_record_with_correct_arity() {
   );
 
   assert!(
-    result_typ.diagnostics(&db).is_empty(),
+    result_typ.value(&db).diagnostics.clone().is_empty(),
     "expected no diagnostics"
   );
   assert!(
-    result_typ.typ(&db).arity(&db) == 0,
+    result_typ.value(&db).typ.clone().arity(&db) == 0,
     "instantiated record should have arity 0"
   );
 }
@@ -67,7 +67,7 @@ fn instantiate_list_wrong_arity_produces_diagnostic() {
 
   let result_typ = list_typ.instantiate(&db, vec![]);
 
-  let diagnostics = result_typ.diagnostics(&db);
+  let diagnostics = result_typ.value(&db).diagnostics.clone();
   assert_eq!(diagnostics.len(), 1);
   assert!(
     matches!(
@@ -93,7 +93,7 @@ fn instantiate_record_wrong_arity_produces_diagnostic() {
   // Only 1 arg, record needs 2
   let result_typ = record_typ.instantiate(&db, vec![LazyTyp::eager(string_typ)]);
 
-  let diagnostics = result_typ.diagnostics(&db);
+  let diagnostics = result_typ.value(&db).diagnostics.clone();
   assert_eq!(diagnostics.len(), 1);
   assert!(
     matches!(
@@ -119,11 +119,11 @@ fn instantiate_arity0_typ_with_no_args() {
   let result = string_typ.instantiate(&db, vec![]);
 
   assert!(
-    result.diagnostics(&db).is_empty(),
+    result.value(&db).diagnostics.clone().is_empty(),
     "expected no diagnostics"
   );
   assert!(
-    result.typ(&db) == expected_typ,
+    result.value(&db).typ.clone() == expected_typ,
     "arity-0 type instantiated with no args should return itself"
   );
 }
@@ -136,7 +136,7 @@ fn instantiate_arity0_typ_with_extra_args_produces_diagnostic() {
 
   let result = string_typ.instantiate(&db, vec![LazyTyp::eager(number_typ)]);
 
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert_eq!(diagnostics.len(), 1);
   assert!(
     matches!(
@@ -199,7 +199,7 @@ fn sum_typ_flattening() {
     vec![string_typ.clone(), LazyTyp::eager(inner_sum_typ.into())],
   );
 
-  let members = outer_sum_typ.members(&db);
+  let members = outer_sum_typ.value(&db).members.clone();
   assert_eq!(members.len(), 3);
   assert!(members.contains(&string_typ));
   assert!(members.contains(&number_typ));
@@ -212,7 +212,7 @@ fn sum_typ_flattening() {
 fn config_typ_has_expected_fields() {
   let db = make_db();
   let config = get_config_typ(&db);
-  let fields = config.fields(&db);
+  let fields = config.value(&db).fields.clone();
 
   assert!(fields.contains_key("version"), "missing version");
   assert!(fields.contains_key("vault"), "missing vault");
@@ -226,7 +226,7 @@ fn config_typ_has_expected_fields() {
 fn config_version_is_required() {
   let db = make_db();
   let config_typ = get_config_typ(&db);
-  let fields = config_typ.fields(&db);
+  let fields = config_typ.value(&db).fields.clone();
 
   let version_typ = fields["version"].resolve(&db).unwrap();
   assert!(
@@ -239,13 +239,15 @@ fn config_version_is_required() {
 fn config_site_has_expected_fields() {
   let db = make_db();
   let config = get_config_typ(&db);
-  let fields = config.fields(&db);
+  let fields = config.value(&db).fields.clone();
 
   let site_typ = fields["site"].resolve(&db).unwrap();
   // site is nullable, unwrap the sum to get the product
   let site_product = if let TdTypEnum::TdSumTyp(sum) = &site_typ {
     sum
-      .members(&db)
+      .value(&db)
+      .members
+      .clone()
       .iter()
       .find_map(|member| {
         let resolved = member.resolve(&db)?;
@@ -256,7 +258,7 @@ fn config_site_has_expected_fields() {
     panic!("site should be a sum type (nullable)")
   };
 
-  let site_fields = site_product.fields(&db);
+  let site_fields = site_product.value(&db).fields.clone();
   assert!(site_fields.contains_key("title"), "missing title");
   assert!(
     site_fields.contains_key("description"),

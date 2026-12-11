@@ -59,7 +59,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
   let test_path = root.join("file.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -67,7 +67,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     (
       root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("typedown.yaml"),
           VAULT_CONFIG.to_string(),
@@ -78,7 +78,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     (
       types_root.join("Task.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           types_root.join("Task.td"),
           SCHEMA_TASK.to_string(),
@@ -89,7 +89,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     (
       types_root.join("Person.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           types_root.join("Person.td"),
           SCHEMA_PERSON.to_string(),
@@ -100,7 +100,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     (
       test_path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(test_path, content.to_string(), FileMetadata::default()),
       ),
     ),
@@ -111,7 +111,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     files.insert(
       schema_path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           schema_path,
           schema_content.to_string(),
@@ -121,9 +121,9 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     );
   }
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

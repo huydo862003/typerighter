@@ -6,7 +6,10 @@ use crate::tests::utils::fixture::load_relative_vault;
 #[test]
 fn tag_expression_should_strip_tag_and_evaluate_inner_value() {
   let (db, project, file) = load_relative_vault(file!(), "fixture", "tag_expr.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,

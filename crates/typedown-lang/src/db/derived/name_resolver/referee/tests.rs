@@ -40,15 +40,24 @@ fn find_ident_node(node: &RedNode, target_name: &str) -> Option<RedNode> {
 #[test]
 fn fref_resolves_to_target_resource_symbol() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "with_fref.td");
-  let root = parse_file(&db, project, file).ast(&db).node.clone();
+  let root = parse_file(&db, project, file)
+    .value(&db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let call_node = find_call_node(&root).expect("should find fref call in AST");
   let project_node = ProjectRedNode::new(project, file, call_node);
   let resolved = referee(&db, project_node);
   let symbol = resolved
     .value(&db)
+    .value
     .expect("fref should resolve to a symbol");
   assert!(
-    matches!(symbol.kind(&db), SymbolKind::UserDefinedResource(..)),
+    matches!(
+      symbol.value(&db).kind.clone(),
+      SymbolKind::UserDefinedResource(..)
+    ),
     "fref target should be a resource"
   );
   assert_eq!(symbol.name(&db), "valid_person");
@@ -59,12 +68,18 @@ fn fref_resolves_to_target_resource_symbol() {
 fn fref_relative_path_resolves_from_source_file_directory() {
   let (db, project, source_file) =
     load_vault_fixture("evaluate/my_vault", "subdir/relative_fref.td");
-  let root = parse_file(&db, project, source_file).ast(&db).node.clone();
+  let root = parse_file(&db, project, source_file)
+    .value(&db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let call_node = find_call_node(&root).expect("should find fref call in AST");
   let project_node = ProjectRedNode::new(project, source_file, call_node);
   let resolved = referee(&db, project_node);
   let symbol = resolved
     .value(&db)
+    .value
     .expect(r#"fref("./peer.td") from subdir/ should resolve to subdir/peer.td"#);
   assert_eq!(
     symbol.name(&db),
@@ -87,7 +102,7 @@ value: fref("./nonexistent.td")
   let project_node = ProjectRedNode::new(project, file, call_node);
   let resolved = referee(&db, project_node);
   assert!(
-    resolved.value(&db).is_none(),
+    resolved.value(&db).value.is_none(),
     "nonexistent path should not resolve"
   );
 }
@@ -108,17 +123,25 @@ fn: (a, b) -> a + b
   let project_node_a = ProjectRedNode::new(project, file, a_node);
   let resolved_a = referee(&db, project_node_a)
     .value(&db)
+    .value
     .expect("a should resolve");
   assert_eq!(resolved_a.name(&db), "a");
-  assert!(matches!(resolved_a.kind(&db), SymbolKind::FuncParam(..)));
+  assert!(matches!(
+    resolved_a.value(&db).kind.clone(),
+    SymbolKind::FuncParam(..)
+  ));
 
   let b_node = find_ident_node(&red_root, "b").expect("should find ident 'b'");
   let project_node_b = ProjectRedNode::new(project, file, b_node);
   let resolved_b = referee(&db, project_node_b)
     .value(&db)
+    .value
     .expect("b should resolve");
   assert_eq!(resolved_b.name(&db), "b");
-  assert!(matches!(resolved_b.kind(&db), SymbolKind::FuncParam(..)));
+  assert!(matches!(
+    resolved_b.value(&db).kind.clone(),
+    SymbolKind::FuncParam(..)
+  ));
 }
 
 #[test]
@@ -135,9 +158,13 @@ fn: (a) -> (b) -> a + b
   let project_node_a = ProjectRedNode::new(project, file, a_node);
   let resolved_a = referee(&db, project_node_a)
     .value(&db)
+    .value
     .expect("a should resolve");
   assert_eq!(resolved_a.name(&db), "a");
-  assert!(matches!(resolved_a.kind(&db), SymbolKind::FuncParam(..)));
+  assert!(matches!(
+    resolved_a.value(&db).kind.clone(),
+    SymbolKind::FuncParam(..)
+  ));
 }
 
 #[test]
@@ -153,7 +180,7 @@ fn: (a) -> a + unknown_var
   let project_node = ProjectRedNode::new(project, file, unknown_node);
   let resolved = referee(&db, project_node);
   assert!(
-    resolved.value(&db).is_none(),
+    resolved.value(&db).value.is_none(),
     "unknown_var in closure should resolve to None"
   );
 }
@@ -161,7 +188,7 @@ fn: (a) -> a + unknown_var
 #[test]
 fn referee_on_file_root_node_returns_none() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let project_node = parse_file(&db, project, file).ast(&db);
+  let project_node = parse_file(&db, project, file).value(&db).ast.clone();
   let resolved = referee(&db, project_node);
-  assert!(resolved.value(&db).is_none());
+  assert!(resolved.value(&db).value.is_none());
 }

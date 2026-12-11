@@ -11,10 +11,16 @@ fn layout_string_form() {
   );
   let config = get_vault_config(&db, project);
   assert_eq!(
-    config.layout(&db).unwrap().component.as_deref(),
+    config
+      .value(&db)
+      .layout
+      .clone()
+      .unwrap()
+      .component
+      .as_deref(),
     Some("./theme/MyLayout.vue")
   );
-  assert!(config.layout(&db).unwrap().slots.is_empty());
+  assert!(config.value(&db).layout.clone().unwrap().slots.is_empty());
 }
 
 #[test]
@@ -24,7 +30,7 @@ fn layout_slots_form() {
     "page.td",
   );
   let config = get_vault_config(&db, project);
-  let binding = config.layout(&db);
+  let binding = config.value(&db).layout.clone();
   let layout = binding.as_ref().expect("layout should be Some");
   assert!(layout.component.is_none());
   let slots = &layout.slots;
@@ -43,7 +49,7 @@ fn layout_not_found() {
     "page.td",
   );
   let config = get_vault_config(&db, project);
-  let binding = config.layout(&db);
+  let binding = config.value(&db).layout.clone();
   let layout = binding.as_ref().expect("layout should be Some");
   assert_eq!(layout.component.as_deref(), Some("./theme/MyLayout.vue"));
   assert_eq!(layout.not_found.as_deref(), Some("./theme/NotFound.vue"));

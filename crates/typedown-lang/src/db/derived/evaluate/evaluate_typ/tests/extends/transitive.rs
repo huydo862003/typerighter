@@ -9,7 +9,10 @@ use super::super::utils::render_subtype_relation;
 #[test]
 fn extends_transitive_chain_should_inherit_all_ancestor_fields() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/GradStudent.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -42,7 +45,10 @@ Person <: GradStudent = false"#
 fn extends_with_no_own_properties_should_inherit_all_parent_fields() {
   // A schema with _extends but no properties block still inherits all parent fields
   let (db, project, file) = load_local_vault(file!(), "extends_vault", "_types/NoPropsChild.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -62,7 +68,10 @@ diagnostics: []"#
 fn extends_with_self_referential_field_override_should_not_panic() {
   let (db, project, file) =
     load_local_vault(file!(), "computed_self_ref_cycle", "_types/PltBook.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -71,7 +80,7 @@ fn extends_with_self_referential_field_override_should_not_panic() {
   parent: Book
   fields:
     children: list[PltBook] | null [computed]
-    parent: null | Book
+    parent: Book | null
     tags: list[string] | null
     title: string
 diagnostics: []"#

@@ -31,12 +31,17 @@ pub fn resolve_semantic_tokens_full(
   // Resolve file
   let path = uri_to_path(&params.text_document.uri)?;
   let rope = analysis.file_rope(&path)?;
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let file = *project.files(db).get(&path)?;
+  let file = *project.value(db).files.clone().get(&path)?;
 
   // Collect tokens from the AST
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let mut raw: Vec<(usize, usize, SemanticTokenType, u32)> = Vec::new();
   collect_tokens(root, &mut raw);
 

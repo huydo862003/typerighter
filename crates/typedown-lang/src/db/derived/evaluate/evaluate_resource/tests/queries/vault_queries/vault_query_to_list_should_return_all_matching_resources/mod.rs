@@ -6,7 +6,10 @@ use crate::tests::utils::fixture::load_relative_vault;
 #[test]
 fn vault_query_to_list_should_return_all_matching_resources() {
   let (db, project, file) = load_relative_vault(file!(), "fixture", "vault_query_to_list.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, true);
   assert_eq!(
     output,

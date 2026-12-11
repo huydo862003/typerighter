@@ -1,8 +1,5 @@
 use std::collections::BTreeMap;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
-};
-use typedown_incremental::{StableCompare, query_derived};
+use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::null::TdNullObj;
@@ -16,71 +13,21 @@ use crate::db::types::{LazyTyp, ProjectRedNode, Symbol};
 use crate::db::utils::static_type::format_field_map;
 use typedown_types::either::Either;
 
-#[derive(Debug, Clone, PartialEq, Eq, StableCompare)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyDescriptor<'db> {
   pub field_typ: LazyTyp<'db>,
   pub default_value: Option<TdObjEnum<'db>>,
   pub computed_func: Option<Either<ProjectRedNode, TdObjEnum<'db>>>,
 }
 
-impl<'db> StableHash for PropertyDescriptor<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    self.field_typ.stable_hash(db, hasher);
-    self.default_value.stable_hash(db, hasher);
-    self.computed_func.stable_hash(db, hasher);
-  }
-}
-
-impl<'db> Encodable for PropertyDescriptor<'db> {
-  fn encode(&self, buf: &mut Vec<u8>, encoder: &mut Encoder) {
-    self.field_typ.encode(buf, encoder);
-    self.default_value.encode(buf, encoder);
-    self.computed_func.encode(buf, encoder);
-  }
-}
-
-impl<'db> Decodable for PropertyDescriptor<'db> {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let field_typ = LazyTyp::decode(data, decoder);
-    let default_value = Option::<TdObjEnum>::decode(data, decoder);
-    let computed_func = Option::<Either<ProjectRedNode, TdObjEnum<'db>>>::decode(data, decoder);
-    PropertyDescriptor {
-      field_typ,
-      default_value,
-      computed_func,
-    }
-  }
-}
-
 // Structural data bag with optional display name
-#[query_derived(custom_hash)]
+#[query_derived(TypedownDatabase)]
 pub struct TdProductTyp<'db> {
   pub name: Option<String>,
   pub fields: BTreeMap<String, LazyTyp<'db>>,
 }
 
 // Hash name + field keys (not field type values)
-impl<'db> StableHash for TdProductTyp<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    let storage = unsafe { db.storage() };
-    let cache_key = (Self::ingredient_start_index(), self.0);
-    if let Some(cached) = storage.derived_fingerprints.get(&cache_key) {
-      ::std::hash::Hasher::write(hasher, &cached.0);
-      return;
-    }
-    let mut inner_hasher = StableHasher::new();
-    Self::try_name(*self, db).stable_hash(db, &mut inner_hasher);
-    if let Some(fields) = Self::try_fields(*self, db) {
-      fields.len().stable_hash(db, &mut inner_hasher);
-      for key in fields.keys() {
-        key.stable_hash(db, &mut inner_hasher);
-      }
-    }
-    let fingerprint = typedown_incremental::Fingerprint::from_hasher(inner_hasher);
-    storage.derived_fingerprints.insert(cache_key, fingerprint);
-    ::std::hash::Hasher::write(hasher, &fingerprint.0);
-  }
-}
 
 impl<'db> TdRuntimeObj<'db> for TdProductTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
@@ -99,10 +46,10 @@ impl<'db> TdRuntimeObj<'db> for TdProductTyp<'db> {
 
 impl<'db> TdStaticTyp<'db> for TdProductTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    if let Some(name) = self.name(db) {
+    if let Some(name) = self.value(db).name.clone() {
       return name;
     }
-    format_field_map(db, &self.fields(db))
+    format_field_map(db, &self.value(db).fields)
   }
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     None
@@ -111,12 +58,12 @@ impl<'db> TdStaticTyp<'db> for TdProductTyp<'db> {
     Some(get_obj_typ(db).into())
   }
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
-    self.fields(db)
+    self.value(db).fields.clone()
   }
 }
 
 // Runtime instance of a product type, plain data bag
-#[query_derived(custom_hash)]
+#[query_derived(TypedownDatabase)]
 pub struct TdProductObj<'db> {
   pub product_typ: TdTypEnum<'db>,
   pub file_symbol: Option<Symbol>,
@@ -126,49 +73,32 @@ pub struct TdProductObj<'db> {
 
 // If file_symbol is present, hash only (product_type, file_symbol) for O(1)
 // Otherwise fall back to hashing all fields
-impl<'db> StableHash for TdProductObj<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    let storage = unsafe { db.storage() };
-    let cache_key = (Self::ingredient_start_index(), self.0);
-    if let Some(cached) = storage.derived_fingerprints.get(&cache_key) {
-      ::std::hash::Hasher::write(hasher, &cached.0);
-      return;
-    }
-    let mut inner_hasher = StableHasher::new();
-    let file_symbol = Self::try_file_symbol(*self, db);
-    if let Some(Some(symbol)) = &file_symbol {
-      Self::try_product_typ(*self, db).stable_hash(db, &mut inner_hasher);
-      symbol.stable_hash(db, &mut inner_hasher);
-    } else {
-      Self::try_product_typ(*self, db).stable_hash(db, &mut inner_hasher);
-      Self::try_builtins(*self, db).stable_hash(db, &mut inner_hasher);
-      Self::try_fields(*self, db).stable_hash(db, &mut inner_hasher);
-    }
-    let fingerprint = typedown_incremental::Fingerprint::from_hasher(inner_hasher);
-    storage.derived_fingerprints.insert(cache_key, fingerprint);
-    ::std::hash::Hasher::write(hasher, &fingerprint.0);
-  }
-}
 
 impl<'db> TdRuntimeObj<'db> for TdProductObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    self.product_typ(db)
+    self.value(db).product_typ.clone()
   }
   fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.fields(db).get(key).cloned() {
+    match self.value(db).fields.get(key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-        evaluate_node(db, project_node, file_scope).value(db)
+        evaluate_node(db, project_node, file_scope)
+          .value(db)
+          .value
+          .clone()
       }
       Some(Either::Right(obj)) => Some(obj),
       None => Some(TdNullObj::get(db).into()),
     }
   }
   fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.builtins(db).get(key).cloned() {
+    match self.value(db).builtins.get(key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-        evaluate_node(db, project_node, file_scope).value(db)
+        evaluate_node(db, project_node, file_scope)
+          .value(db)
+          .value
+          .clone()
       }
       Some(Either::Right(obj)) => Some(obj),
       None => None,

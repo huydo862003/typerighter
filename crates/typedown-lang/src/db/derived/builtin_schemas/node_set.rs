@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
@@ -14,7 +13,7 @@ use crate::db::types::{
   TypFn, TypParams, Variance,
 };
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   let element_bound_variable = TdBoundVariableTyp::new(
     db,
@@ -160,7 +159,9 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   // Instantiate node_set with the unwrapped type as element
   let follow_return: TdTypEnum = node_set_base_schema
     .instantiate(db, vec![LazyTyp::eager(unwrapped)])
-    .typ(db);
+    .value(db)
+    .typ
+    .clone();
   let follow_params = TypParams::new(db, vec![follow_key_variable], vec![]);
   vtable.insert(
     "follow".to_string(),
@@ -190,7 +191,9 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     TdMetatypeInstanceTyp::new(db, follow_back_source_typ.clone()).into();
   let follow_back_return: TdTypEnum = node_set_base_schema
     .instantiate(db, vec![LazyTyp::eager(follow_back_element)])
-    .typ(db);
+    .value(db)
+    .typ
+    .clone();
   let follow_back_params = TypParams::new(db, vec![follow_back_source_variable], vec![]);
   vtable.insert(
     "follow_back".to_string(),

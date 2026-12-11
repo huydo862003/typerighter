@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use typedown_incremental::InputId;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -9,14 +8,10 @@ use typedown_lang::db::utils::{is_content_file, is_internal_file};
 use typedown_lang::integrations::export::{export_page_resource_nav, export_ssg_flags};
 use typedown_types::path::normalize_path;
 
-pub fn list_sidebar_paths(db: &TypedownDatabase) -> Vec<String> {
-  let project = Project::iter(db)
-    .into_iter()
-    .next()
-    .expect("project should exist");
+pub fn list_sidebar_paths(db: &TypedownDatabase, project: Project) -> Vec<String> {
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let root_dir = config.value(db).root_dir.clone();
+  let files = project.value(db).files.clone();
 
   let mut paths: Vec<String> = files
     .iter()
@@ -36,14 +31,14 @@ pub fn list_sidebar_paths(db: &TypedownDatabase) -> Vec<String> {
 
 // Build an in-memory vault and return vault-relative sidebar paths using the same two-pass filtering logic as list_sidebar in server.rs
 pub fn get_sidebar_paths_for_vault(
-  db: &TypedownDatabase,
+  db: &mut TypedownDatabase,
   vault: &Path,
   files: HashMap<PathBuf, File>,
 ) -> Vec<String> {
   let project = Project::new(db, vault.into(), files, None);
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let project_files = project.files(db);
+  let root_dir = config.value(db).root_dir.clone();
+  let project_files = project.value(db).files.clone();
 
   let entries: Vec<_> = project_files
     .iter()
@@ -72,7 +67,7 @@ pub fn get_sidebar_paths_for_vault(
 }
 
 pub fn make_vault(
-  db: &TypedownDatabase,
+  db: &mut TypedownDatabase,
   vault: &Path,
   td_files: &[(&str, &str)],
 ) -> HashMap<PathBuf, File> {

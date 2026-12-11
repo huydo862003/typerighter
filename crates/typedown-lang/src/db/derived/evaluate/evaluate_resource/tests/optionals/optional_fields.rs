@@ -11,7 +11,10 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn optional_field_should_accept_null() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "with_null.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,
@@ -30,7 +33,10 @@ diagnostics: []"#
 #[test]
 fn optional_field_should_accept_value() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "with_value.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,
@@ -49,7 +55,10 @@ diagnostics: []"#
 #[test]
 fn optional_field_should_allow_omission() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "without_optional.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,
@@ -67,13 +76,13 @@ diagnostics: []"#
 #[test]
 fn optional_field_should_reject_wrong_type() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "wrong_type.td");
-  let root_node = parse_file(&db, project, file).ast(&db);
+  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let result = typecheck(&db, root_node);
-  let output = render_diagnostics_section(&result.diagnostics(&db));
+  let output = render_diagnostics_section(&result.value(&db).diagnostics.clone());
   assert_eq!(
     output,
     r#"diagnostics:
-  field-typ-mismatch [47..49]: Field 'nickname' type mismatch: expected string | null"#
+  field-typ-mismatch [47..49]: Field 'nickname' type mismatch: expected null | string"#
   );
 }
 
@@ -81,9 +90,9 @@ fn optional_field_should_reject_wrong_type() {
 #[test]
 fn nullable_type_reference_should_produce_unresolved_schema_diagnostic() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "nullable_type_ref.td");
-  let root_node = parse_file(&db, project, file).ast(&db);
+  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let result = typecheck(&db, root_node);
-  let output = render_diagnostics_section(&result.diagnostics(&db));
+  let output = render_diagnostics_section(&result.value(&db).diagnostics.clone());
   assert_eq!(
     output,
     r#"diagnostics:
@@ -95,7 +104,10 @@ fn nullable_type_reference_should_produce_unresolved_schema_diagnostic() {
 #[test]
 fn omitted_optional_field_should_evaluate_to_null() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "without_optional.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,

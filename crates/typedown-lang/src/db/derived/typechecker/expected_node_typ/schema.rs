@@ -73,6 +73,8 @@ fn get_schema_self_type<'db>(
   db: &'db TypedownDatabase,
   project_node: &ProjectRedNode,
 ) -> Option<TdTypEnum<'db>> {
-  let symbol = file_symbol(db, project_node.project, project_node.file).value(db)?;
-  evaluate_typ(db, symbol).typ(db)
+  let symbol = file_symbol(db, project_node.project, project_node.file)
+    .value(db)
+    .value?;
+  evaluate_typ(db, symbol).value(db).typ.clone()
 }

@@ -8,10 +8,6 @@ use crate::db::types::{
 };
 use crate::syntax::diagnostic::TdDiagnostic;
 use strum::FromRepr;
-use typedown_incremental::StableCompare;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, Id, QueryDatabase, StableHash, StableHasher,
-};
 use typedown_types::either::Either;
 
 pub type NativeFunc<'db> = fn(
@@ -21,7 +17,7 @@ pub type NativeFunc<'db> = fn(
   Vec<TdObjEnum<'db>>,
 ) -> Result<TdObjEnum<'db>, Vec<TdDiagnostic>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr, StableCompare)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr)]
 #[repr(u8)]
 pub enum NativeFuncKind {
   ToStringMethod = 0,
@@ -34,25 +30,6 @@ pub enum NativeFuncKind {
   NodeSetCount = 7,
   NodeSetContains = 8,
   NodeSetFromNode = 9,
-}
-
-impl StableHash for NativeFuncKind {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    (*self as u8).stable_hash(db, hasher);
-  }
-}
-
-impl Encodable for NativeFuncKind {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    encoder.emit_u8(buffer, *self as u8);
-  }
-}
-
-impl Decodable for NativeFuncKind {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let tag = decoder.read_u8(data);
-    NativeFuncKind::from_repr(tag).expect("unknown NativeFuncKind tag")
-  }
 }
 
 impl NativeFuncKind {
@@ -161,7 +138,7 @@ fn node_set_follow<'db>(
   let Some(field_name) = args
     .first()
     .and_then(|arg| arg.as_td_string_obj())
-    .map(|string_obj| string_obj.value(db))
+    .map(|string_obj| string_obj.value(db).value.clone())
   else {
     return Err(vec![]);
   };
@@ -207,7 +184,7 @@ fn node_set_follow_back<'db>(
   let Some(field_name) = args
     .get(1)
     .and_then(|arg| arg.as_td_string_obj())
-    .map(|string_obj| string_obj.value(db))
+    .map(|string_obj| string_obj.value(db).value.clone())
   else {
     return Err(vec![]);
   };
@@ -249,7 +226,9 @@ fn node_set_first<'db>(
     return Err(vec![]);
   };
   let first = materialize_as_list(db, node_set)
-    .items(db)
+    .value(db)
+    .items
+    .clone()
     .into_iter()
     .find_map(|entry| match entry {
       Either::Right(obj) => Some(obj),
@@ -267,7 +246,13 @@ fn node_set_count<'db>(
   let Some(TdObjEnum::TdNodeSetObj(node_set)) = this else {
     return Err(vec![]);
   };
-  Ok(TdNumberObj::new(db, materialize_as_list(db, node_set).items(db).len() as f64).into())
+  Ok(
+    TdNumberObj::new(
+      db,
+      materialize_as_list(db, node_set).value(db).items.len() as f64,
+    )
+    .into(),
+  )
 }
 
 fn node_set_contains<'db>(
@@ -284,7 +269,9 @@ fn node_set_contains<'db>(
   };
   let target_id = target.as_id();
   let found = materialize_as_list(db, node_set)
-    .items(db)
+    .value(db)
+    .items
+    .clone()
     .into_iter()
     .filter_map(|entry| match entry {
       Either::Right(obj) => Some(obj),
@@ -294,59 +281,10 @@ fn node_set_contains<'db>(
   Ok(TdBoolObj::new(db, found).into())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, StableCompare)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FuncKind<'db> {
   Native(NativeFuncKind),
   UserDefined(ProjectRedNode, RuntimeScope<'db>),
-}
-
-#[derive(FromRepr)]
-#[repr(u8)]
-enum FuncKindTag {
-  Native = 0,
-  UserDefined = 1,
-}
-
-impl<'db> StableHash for FuncKind<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    std::mem::discriminant(self).stable_hash(db, hasher);
-    match self {
-      FuncKind::Native(kind) => kind.stable_hash(db, hasher),
-      FuncKind::UserDefined(hir, runtime_scope) => {
-        hir.stable_hash(db, hasher);
-        runtime_scope.stable_hash(db, hasher);
-      }
-    }
-  }
-}
-
-impl<'db> Encodable for FuncKind<'db> {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    match self {
-      FuncKind::Native(kind) => {
-        encoder.emit_u8(buffer, FuncKindTag::Native as u8);
-        kind.encode(buffer, encoder);
-      }
-      FuncKind::UserDefined(hir, runtime_scope) => {
-        encoder.emit_u8(buffer, FuncKindTag::UserDefined as u8);
-        hir.field_encode(buffer, encoder);
-        runtime_scope.field_encode(buffer, encoder);
-      }
-    }
-  }
-}
-
-impl<'db> Decodable for FuncKind<'db> {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let tag = decoder.read_u8(data);
-    match FuncKindTag::from_repr(tag).expect("unknown FuncKind tag") {
-      FuncKindTag::Native => FuncKind::Native(NativeFuncKind::decode(data, decoder)),
-      FuncKindTag::UserDefined => FuncKind::UserDefined(
-        ProjectRedNode::field_decode(data, decoder),
-        RuntimeScope::field_decode(data, decoder),
-      ),
-    }
-  }
 }
 
 #[cfg(test)]
@@ -359,10 +297,10 @@ mod tests {
   use std::path::PathBuf;
 
   fn make_db() -> (TypedownDatabase, Project) {
-    let db = TypedownDatabase {
+    let mut db = TypedownDatabase {
       storage: QueryStorage::default(),
     };
-    let project = Project::new(&db, PathBuf::from("/test"), HashMap::new(), None);
+    let project = Project::new(&mut db, PathBuf::from("/test"), HashMap::new(), None);
     (db, project)
   }
 
@@ -460,7 +398,7 @@ mod tests {
     let list = result.unwrap();
     assert!(list.is_td_list_obj());
     let list_obj = list.as_td_list_obj().unwrap();
-    assert_eq!(list_obj.items(&db).len(), 2);
+    assert_eq!(list_obj.value(&db).items.clone().len(), 2);
   }
 
   /* missing this argument errors */
@@ -508,7 +446,17 @@ mod tests {
     let list = NativeFuncKind::NodeSetToList.resolve()(&db, project, Some(node_set), vec![]);
 
     assert_eq!(count.unwrap().to_display_string(&db), "2");
-    assert_eq!(list.unwrap().as_td_list_obj().unwrap().items(&db).len(), 2);
+    assert_eq!(
+      list
+        .unwrap()
+        .as_td_list_obj()
+        .unwrap()
+        .value(&db)
+        .items
+        .clone()
+        .len(),
+      2
+    );
   }
 
   /* filter argument validation */
@@ -572,7 +520,9 @@ mod graph_query_tests {
 
   fn get_file(db: &TypedownDatabase, project: Project, suffix: &str) -> File {
     *project
-      .files(db)
+      .value(db)
+      .files
+      .clone()
       .iter()
       .find(|(path, _)| path.ends_with(suffix))
       .unwrap_or_else(|| panic!("{suffix} not found in project"))
@@ -585,8 +535,8 @@ mod graph_query_tests {
     suffix: &str,
   ) -> TdObjEnum<'db> {
     let file = get_file(db, project, suffix);
-    let symbol = file_symbol(db, project, file).value(db).unwrap();
-    TdObjEnum::TdTypObj(evaluate_typ(db, symbol).typ(db).unwrap())
+    let symbol = file_symbol(db, project, file).value(db).value.unwrap();
+    TdObjEnum::TdTypObj(evaluate_typ(db, symbol).value(db).typ.clone().unwrap())
   }
 
   fn get_resource_obj<'db>(
@@ -595,8 +545,12 @@ mod graph_query_tests {
     suffix: &str,
   ) -> TdObjEnum<'db> {
     let file = get_file(db, project, suffix);
-    let symbol = file_symbol(db, project, file).value(db).unwrap();
-    evaluate_resource(db, symbol).value(db).unwrap()
+    let symbol = file_symbol(db, project, file).value(db).value.unwrap();
+    evaluate_resource(db, symbol)
+      .value(db)
+      .value
+      .clone()
+      .unwrap()
   }
 
   fn from_nodes<'db>(
@@ -669,7 +623,13 @@ mod graph_query_tests {
     let list =
       NativeFuncKind::NodeSetToList.resolve()(&db, project, Some(node_set.clone()), vec![])
         .unwrap();
-    let list_len = list.as_td_list_obj().unwrap().items(&db).len();
+    let list_len = list
+      .as_td_list_obj()
+      .unwrap()
+      .value(&db)
+      .items
+      .clone()
+      .len();
     assert_eq!(list_len, count(&db, project, node_set));
   }
 

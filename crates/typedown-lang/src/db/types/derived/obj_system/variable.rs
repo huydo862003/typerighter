@@ -8,7 +8,7 @@ use crate::db::TypedownDatabase;
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp, ProjectRedNode};
 
 // Free variable instantiated from a bound variable at a specific site
-#[query_interned]
+#[query_interned(TypedownDatabase)]
 pub struct TdFreeVariableTyp<'db> {
   pub bound_origin: TdBoundVariableTyp<'db>,
   pub instantiation_site: ProjectRedNode,
@@ -16,15 +16,15 @@ pub struct TdFreeVariableTyp<'db> {
 
 impl<'db> TdFreeVariableTyp<'db> {
   fn resolve_bound(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    let bound = Self::bound_origin(*self, db);
-    TdBoundVariableTyp::upper_bound(bound, db).resolve(db)
+    let bound = self.value(db).bound_origin;
+    bound.value(db).upper_bound.clone().resolve(db)
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdFreeVariableTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    let bound = Self::bound_origin(*self, db);
-    let name = format!("T{}", TdBoundVariableTyp::offset(bound, db));
+    let bound = self.value(db).bound_origin;
+    let name = format!("T{}", bound.value(db).offset);
     match self.resolve_bound(db) {
       Some(bound) if bound.as_td_obj_typ().is_none() => {
         format!("{} <: {}", name, bound.display_name(db))
@@ -104,7 +104,7 @@ mod tests {
   #[test]
   fn free_variable_should_delegate_field_lookup_to_upper_bound() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-    let site = parse_file(&db, project, file).ast(&db);
+    let site = parse_file(&db, project, file).value(&db).ast.clone();
 
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let mut fields = BTreeMap::new();
@@ -133,11 +133,11 @@ mod tests {
   #[test]
   fn free_variable_should_be_distinct_across_instantiation_sites() {
     let (db, project, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-    let files: Vec<_> = project.files(&db).values().copied().collect();
+    let files: Vec<_> = project.value(&db).files.clone().values().copied().collect();
     let upper_bound = LazyTyp::eager(get_obj_typ(&db).into());
 
-    let site_a = parse_file(&db, project, files[0]).ast(&db);
-    let site_b = parse_file(&db, project, files[1]).ast(&db);
+    let site_a = parse_file(&db, project, files[0]).value(&db).ast.clone();
+    let site_b = parse_file(&db, project, files[1]).value(&db).ast.clone();
 
     let bound_a = TdBoundVariableTyp::new(
       &db,

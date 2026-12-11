@@ -6,7 +6,10 @@ use crate::tests::utils::fixture::load_relative_vault;
 #[test]
 fn binary_add_should_evaluate_to_sum() {
   let (db, project, file) = load_relative_vault(file!(), "fixture", "binary_valid.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,

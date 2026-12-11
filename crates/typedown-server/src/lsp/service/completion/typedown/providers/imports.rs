@@ -18,13 +18,15 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
 // Suggest file paths as bare vault-root-relative strings for _imports values
 fn collect_imports_completions(db: &TypedownDatabase, project: Project) -> Vec<CompletionItem> {
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let root_dir = config.value(db).root_dir.clone();
   project
-    .files(db)
+    .value(db)
+    .files
+    .clone()
     .iter()
     .filter(|(path, _)| path.starts_with(&root_dir) && is_content_file(path) && !is_typ_file(path))
     .filter_map(|(path, target_file)| {
-      let symbol = file_symbol(db, project, *target_file).value(db)?;
+      let symbol = file_symbol(db, project, *target_file).value(db).value?;
       let relative = path.strip_prefix(&root_dir).ok()?;
       let vault_path = format!("/{}", relative.to_string_lossy());
       let label = get_resource_label(db, symbol);
@@ -41,7 +43,9 @@ fn collect_imports_completions(db: &TypedownDatabase, project: Project) -> Vec<C
         .unwrap_or_default()
         .to_string();
       let schema = get_symbol_typ(db, symbol)
-        .typ(db)
+        .value(db)
+        .typ
+        .clone()
         .map(|typ| typ.display_name(db));
       let mut filter_parts = vec![vault_path.clone(), basename];
       if let Some(ref label) = label {

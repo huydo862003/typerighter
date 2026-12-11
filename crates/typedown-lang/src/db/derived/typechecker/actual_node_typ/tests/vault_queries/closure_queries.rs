@@ -10,7 +10,7 @@ fn closure_from_node_should_not_have_bound_violation() {
     output,
     r#"type: <none>
 diagnostics:
-  - [unknown-field] Unknown field 'name' on type 'null | T0 <: metatype_instance<schema>'"#
+  - [unknown-field] Unknown field 'name' on type 'T0 <: metatype_instance<schema> | null'"#
   );
 }
 

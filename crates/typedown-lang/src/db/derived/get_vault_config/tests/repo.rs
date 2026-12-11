@@ -11,10 +11,10 @@ fn repo_string_shorthand() {
   );
   let config = get_vault_config(&db, project);
   assert_eq!(
-    config.repo_url(&db).as_deref(),
+    config.value(&db).repo_url.clone().as_deref(),
     Some("https://github.com/example/repo")
   );
-  assert_eq!(config.repo_root(&db).as_ref(), None);
+  assert_eq!(config.value(&db).repo_root.clone().as_ref(), None);
 }
 
 #[test]
@@ -25,8 +25,8 @@ fn repo_object_form() {
   );
   let config = get_vault_config(&db, project);
   assert_eq!(
-    config.repo_url(&db).as_deref(),
+    config.value(&db).repo_url.clone().as_deref(),
     Some("https://github.com/example/repo")
   );
-  assert_eq!(config.repo_root(&db).as_deref(), Some("docs"));
+  assert_eq!(config.value(&db).repo_root.clone().as_deref(), Some("docs"));
 }

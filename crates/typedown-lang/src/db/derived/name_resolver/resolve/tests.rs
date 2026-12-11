@@ -33,7 +33,7 @@ fn: (a, b) -> a + b
   );
 
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     diagnostics.is_empty(),
     "closure parameters 'a' and 'b' should resolve cleanly, got: {:?}",
@@ -54,7 +54,7 @@ fn: (a) -> a + missing_variable
   );
 
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert_eq!(diagnostics.len(), 1);
   match &diagnostics[0] {
     TdDiagnostic {
@@ -87,7 +87,7 @@ name: missing.foo
   );
 
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -116,7 +116,7 @@ name: missing.foo
   );
 
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -146,7 +146,7 @@ value: fref("./nonexistent_file_that_does_not_exist.td")
   );
 
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -164,9 +164,9 @@ value: fref("./nonexistent_file_that_does_not_exist.td")
 #[test]
 fn resolve_fref_existing_in_yaml_is_clean() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "with_fref.td");
-  let root = parse_file(&db, project, file).ast(&db);
+  let root = parse_file(&db, project, file).value(&db).ast.clone();
   let result = resolve(&db, root);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     !diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -196,7 +196,7 @@ ${fref("./nonexistent_file_that_does_not_exist.td")}"#,
   );
 
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -223,7 +223,7 @@ value: fref("bare/path.td")
 ---"#,
   );
   let result = resolve(&db, project_node);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,

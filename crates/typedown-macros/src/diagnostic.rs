@@ -82,7 +82,7 @@ pub fn typedown_diagnostic_kind_impl(_attr: TokenStream, item: TokenStream) -> T
 
   let output = quote! {
     #(#attrs)*
-    #[derive(Debug, Clone, PartialEq, Eq, Encodable, Decodable, StableHash, StableCompare)]
+    #[derive(Debug, Clone, PartialEq, Eq)]
     #visibility enum #name {
       #variants
     }

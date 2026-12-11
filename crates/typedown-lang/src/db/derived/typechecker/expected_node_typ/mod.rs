@@ -14,8 +14,8 @@ use crate::db::types::TdSchemaTyp;
 use crate::db::types::derived::obj_system::TdStaticTyp;
 use crate::db::types::typecheck::is_subtyp_of;
 use crate::db::types::{
-  File, FuncSignature, LazyTyp, Project, ProjectRedNode, StaticAccessPath, Symbol,
-  TdBoundVariableTyp, TdProductTyp, TdTypEnum, TypResult,
+  File, FuncSignature, LazyTyp, Project, ProjectRedNode, StaticAccessPath, Symbol, TdProductTyp,
+  TdTypEnum, TypResult,
 };
 use crate::db::utils::is_schemaless_file;
 use crate::db::utils::is_typ_file;
@@ -24,7 +24,6 @@ use crate::syntax::ast::{
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::types::PathStep;
@@ -38,14 +37,15 @@ struct AnchorResult<'db> {
   path: Vec<(PathStep, RedNode)>,
 }
 
-#[query_derived(no_hash)]
+#[query_derived(TypedownDatabase)]
 pub fn expected_node_typ<'db>(
   db: &'db TypedownDatabase,
   project_node: ProjectRedNode,
 ) -> TypResult<'db> {
   if project_node
     .file
-    .handle(db)
+    .value(db)
+    .handle
     .path()
     .is_some_and(|path| is_typ_file(path))
   {
@@ -184,17 +184,21 @@ fn get_expected_call_arg_typ<'db>(
     None => return TypResult::new(db, None, vec![]),
   };
   let callee_project_node = ProjectRedNode::new(project, file, callee_node.syntax().clone());
-  let callee_typ = actual_node_typ(db, callee_project_node).typ(db);
+  let callee_typ = actual_node_typ(db, callee_project_node)
+    .value(db)
+    .typ
+    .clone();
 
   if let Some(TdTypEnum::TdFuncTyp(func)) = callee_typ {
-    let params = func.signature(db).params(db);
+    let params = func.value(db).signature.value(db).params.clone();
     if let Some(param_typ) = params.get(arg_index).and_then(|lazy| lazy.resolve(db)) {
       let resolved_param = match &param_typ {
-        TdTypEnum::TdBoundVariableTyp(bound_variable) => {
-          TdBoundVariableTyp::upper_bound(*bound_variable, db)
-            .resolve(db)
-            .unwrap_or(param_typ)
-        }
+        TdTypEnum::TdBoundVariableTyp(bound_variable) => (*bound_variable)
+          .value(db)
+          .upper_bound
+          .clone()
+          .resolve(db)
+          .unwrap_or(param_typ),
         _ => param_typ,
       };
       return TypResult::new(db, Some(resolved_param), vec![]);
@@ -212,7 +216,7 @@ fn get_expected_call_callee_typ<'db>(
   call: &CallExpr,
 ) -> TypResult<'db> {
   let call_node = ProjectRedNode::new(project, file, call.syntax().clone());
-  let ret = match expected_node_typ(db, call_node).typ(db) {
+  let ret = match expected_node_typ(db, call_node).value(db).typ.clone() {
     Some(typ) => typ,
     None => return TypResult::new(db, None, vec![]),
   };
@@ -220,7 +224,7 @@ fn get_expected_call_callee_typ<'db>(
   let mut param_typs = vec![];
   for arg in call.args() {
     let arg_node = ProjectRedNode::new(project, file, arg.syntax().clone());
-    match actual_node_typ(db, arg_node).typ(db) {
+    match actual_node_typ(db, arg_node).value(db).typ.clone() {
       Some(typ) => param_typs.push(typ),
       None => return TypResult::new(db, None, vec![]),
     }
@@ -240,10 +244,10 @@ fn get_expected_closure_body_typ<'db>(
   closure: &ClosureExpr,
 ) -> TypResult<'db> {
   let closure_node = ProjectRedNode::new(project, file, closure.syntax().clone());
-  let expected = expected_node_typ(db, closure_node).typ(db);
+  let expected = expected_node_typ(db, closure_node).value(db).typ.clone();
   match expected {
     Some(TdTypEnum::TdFuncTyp(func)) => {
-      let ret = func.signature(db).ret(db).resolve(db);
+      let ret = func.value(db).signature.value(db).ret.clone().resolve(db);
       TypResult::new(db, ret, vec![])
     }
     _ => TypResult::new(db, None, vec![]),
@@ -466,8 +470,8 @@ fn resolve_typ_anchor<'db>(
     let entry_value = entry.children().find(|child| child.kind() == value_kind)?;
     let value_expr = entry_value.children().find_map(Expr::cast)?;
     let value_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
-    let symbol = referee(db, value_node).value(db)?;
-    let typ = evaluate_typ(db, symbol).typ(db)?;
+    let symbol = referee(db, value_node).value(db).value?;
+    let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
     return Some((symbol, typ));
   }
   None
@@ -483,7 +487,7 @@ fn resolve_lazy_typ<'db>(
     return lazy.clone();
   };
   if let TdTypEnum::TdSumTyp(sum) = &typ {
-    let members = sum.members(db);
+    let members = sum.value(db).members.clone();
     // For nullable types, strip null and return the non-null arm without calling
     // actual_node_typ to avoid re-entering the type query for the same node
     let non_null: Vec<_> = members
@@ -507,7 +511,7 @@ fn pick_most_specific_arm<'db>(
   arms: &HashSet<LazyTyp<'db>>,
   project_node: ProjectRedNode,
 ) -> Option<LazyTyp<'db>> {
-  let actual_typ = actual_node_typ(db, project_node).typ(db)?;
+  let actual_typ = actual_node_typ(db, project_node).value(db).typ.clone()?;
 
   let matching: Vec<_> = arms
     .iter()
@@ -544,7 +548,11 @@ fn traverse_field<'db>(
   }
   // Dict: any key maps to the value type
   if let Some(dict) = typ.as_td_dict_typ().copied()
-    && let Some(value_typ) = dict.value(db).and_then(|lit_typ| lit_typ.resolve(db))
+    && let Some(value_typ) = dict
+      .value(db)
+      .value_typ
+      .as_ref()
+      .and_then(|lit_typ| lit_typ.resolve(db))
   {
     return Some(LazyTyp::eager(value_typ));
   }

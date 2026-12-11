@@ -15,9 +15,8 @@ use crate::db::derived::name_resolver::members::members;
 use crate::db::derived::name_resolver::scope::{parent_scope, scope};
 use crate::db::types::{File, Project, ProjectRedNode, Scope, ScopeKind};
 use crate::db::utils::{find_file_by_resource_name, resolve_fref_path, slugify};
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> MaybeSymbol {
   let node = project_node.node.clone();
   if let Some(ident) = IdentLit::cast(node.clone()) {
@@ -62,10 +61,10 @@ fn resolve_ident(db: &TypedownDatabase, project_node: ProjectRedNode, name: Stri
   let mut current_scope = scope(db, project_node);
   loop {
     let result = members(db, current_scope);
-    if let Some(symbol) = result.members(db).get(&name) {
+    if let Some(symbol) = result.value(db).members.get(&name) {
       return MaybeSymbol::new(db, Some(*symbol));
     }
-    match parent_scope(db, current_scope).value(db) {
+    match parent_scope(db, current_scope).value(db).value {
       Some(parent) => current_scope = parent,
       None => return MaybeSymbol::new(db, None),
     }
@@ -106,15 +105,16 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
     return MaybeSymbol::new(db, None);
   }
   let project = project_node.project;
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   let file_dir = project_node
     .file
-    .handle(db)
+    .value(db)
+    .handle
     .path()
     .and_then(|path| path.parent().map(|diagnostic| diagnostic.to_path_buf()))
     .unwrap_or_else(|| root_dir.clone());
   let target_path = resolve_fref_path(&path, &file_dir, &root_dir);
-  match target_path.and_then(|path| project.files(db).get(&path).copied()) {
+  match target_path.and_then(|path| project.value(db).files.get(&path).copied()) {
     Some(target_file) => file_symbol(db, project, target_file),
     None => MaybeSymbol::new(db, None),
   }
@@ -143,7 +143,12 @@ fn resolve_wiki_link(
     Some(WikiLinkFragment::Heading(heading)) => {
       let key = format!("@heading:{}", slugify(&heading));
       let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
-      match members(db, target_scope).members(db).get(&key).copied() {
+      match members(db, target_scope)
+        .value(db)
+        .members
+        .get(&key)
+        .copied()
+      {
         Some(symbol) => MaybeSymbol::new(db, Some(symbol)),
         None => MaybeSymbol::new(db, None),
       }
@@ -151,7 +156,12 @@ fn resolve_wiki_link(
     Some(WikiLinkFragment::BlockId(block_id)) => {
       let key = format!("@block_id:{block_id}");
       let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
-      match members(db, target_scope).members(db).get(&key).copied() {
+      match members(db, target_scope)
+        .value(db)
+        .members
+        .get(&key)
+        .copied()
+      {
         Some(symbol) => MaybeSymbol::new(db, Some(symbol)),
         None => MaybeSymbol::new(db, None),
       }

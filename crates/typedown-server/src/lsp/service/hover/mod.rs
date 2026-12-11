@@ -33,7 +33,7 @@ use crate::core::utils::uri::uri_to_path;
 use crate::lsp::service::utils::symbol::get_resource_label;
 
 pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
 
   // Get the current file that requests hover information
   let project = analysis.project;
@@ -41,8 +41,13 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
   let path = uri_to_path(uri)?;
 
   // Parse the current file
-  let file = *project.files(db).get(&path)?;
-  let root_node = parse_file(db, project, file).ast(db).node.clone();
+  let file = *project.value(db).files.clone().get(&path)?;
+  let root_node = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let rope = analysis.file_rope(&path)?;
 
   // Get the hovered node
@@ -80,8 +85,11 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
     // Value position: show declared type if available, otherwise inferred type
     let expr = get_nearest_expr_ancestor(&hovered_node)?;
     let project_node = ProjectRedNode::new(project, file, expr.syntax().clone());
-    let expected = expected_node_typ(db, project_node.clone()).typ(db);
-    let actual = actual_node_typ(db, project_node).typ(db)?;
+    let expected = expected_node_typ(db, project_node.clone())
+      .value(db)
+      .typ
+      .clone();
+    let actual = actual_node_typ(db, project_node).value(db).typ.clone()?;
 
     match expected {
       Some(expected_typ) => format_typ_label(db, &expected_typ),
@@ -96,7 +104,7 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
       .find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)?;
     let value_expr = entry_value.children().find_map(Expr::cast)?;
     let project_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
-    let typ = expected_node_typ(db, project_node).typ(db)?;
+    let typ = expected_node_typ(db, project_node).value(db).typ.clone()?;
     let key_text = entry_key.text().trim().to_string();
 
     format!("{key_text}: {}", format_typ_label(db, &typ))
@@ -121,10 +129,10 @@ fn build_fref_hover(db: &TypedownDatabase, project: Project, node: &RedNode) -> 
   })?;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let root_dir = config.value(db).root_dir.clone();
   let target_path = root_dir.join(&path_string);
-  let target_file = *project.files(db).get(&target_path)?;
-  let symbol = file_symbol(db, project, target_file).value(db)?;
+  let target_file = *project.value(db).files.clone().get(&target_path)?;
+  let symbol = file_symbol(db, project, target_file).value(db).value?;
 
   Some(format_resource_hover(db, symbol, &path_string))
 }
@@ -132,7 +140,9 @@ fn build_fref_hover(db: &TypedownDatabase, project: Project, node: &RedNode) -> 
 // Format hover text for a resolved resource file
 fn format_resource_hover(db: &TypedownDatabase, symbol: Symbol, path: &str) -> String {
   let schema_name = get_symbol_typ(db, symbol)
-    .typ(db)
+    .value(db)
+    .typ
+    .clone()
     .map(|typ| typ.display_name(db));
   let label = get_resource_label(db, symbol);
 
@@ -150,7 +160,7 @@ fn format_resource_hover(db: &TypedownDatabase, symbol: Symbol, path: &str) -> S
 
 fn format_typ_label(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
   if let Some(sum) = typ.as_td_sum_typ() {
-    let members = sum.members(db);
+    let members = sum.value(db).members.clone();
     let has_null = members.iter().any(|member| {
       member
         .resolve(db)
@@ -204,9 +214,9 @@ fn resolve_schema_hover(db: &TypedownDatabase, project: Project, node: &RedNode)
 
   let scope = Scope::new(db, ScopeKind::Project(project));
   let project_members = members(db, scope);
-  let member_map = project_members.members(db);
+  let member_map = project_members.value(db).members.clone();
   let symbol = member_map.get(schema_name)?;
-  let typ = evaluate_typ(db, *symbol).typ(db)?;
+  let typ = evaluate_typ(db, *symbol).value(db).typ.clone()?;
   typ.as_td_schema_typ()?;
 
   Some(build_schema_hover_text(db, &typ))
@@ -253,17 +263,17 @@ fn build_link_hover(
   }
 
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let root_dir = config.value(db).root_dir.clone();
   let target_path = if url.starts_with('/') {
     root_dir.join(url.trim_start_matches('/'))
   } else {
-    let handle = file.handle(db);
+    let handle = file.value(db).handle.clone();
     let file_dir = handle.path()?.parent()?;
     file_dir.join(&url)
   };
 
-  let target_file = *project.files(db).get(&target_path)?;
-  let symbol = file_symbol(db, project, target_file).value(db)?;
+  let target_file = *project.value(db).files.clone().get(&target_path)?;
+  let symbol = file_symbol(db, project, target_file).value(db).value?;
 
   Some(format_resource_hover(
     db,
@@ -295,9 +305,9 @@ fn build_component_hover(
     .or_else(|| MdContainerShorthand::cast(container).and_then(|container| container.label()))?;
   let pascal = kebab_to_pascal(&component_name);
 
-  let contract_file = project.custom_component_contract(db)?;
+  let contract_file = project.value(db).custom_component_contract?;
   let contract = get_component_contract(db, contract_file);
-  let entries = contract.entries(db).clone();
+  let entries = contract.value(db).entries.clone().clone();
   let entry = entries
     .iter()
     .find(|entry| entry.name == component_name || entry.name == pascal)?;
@@ -345,10 +355,12 @@ fn build_footnote_hover(
   node: &RedNode,
 ) -> Option<String> {
   let ref_node = find_ancestor(node, SyntaxKind::MdFootnoteRef)?;
-  let symbol = referee(db, ProjectRedNode::new(project, file, ref_node)).value(db)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, ref_node))
+    .value(db)
+    .value?;
 
   if let SymbolKind::DocumentFootnoteDefinition(_, _, ref definition_node, ref label) =
-    symbol.kind(db)
+    symbol.value(db).kind
   {
     let definition_text = MdFootnoteDefinition::cast(definition_node.node.clone())
       .map(|definition| {

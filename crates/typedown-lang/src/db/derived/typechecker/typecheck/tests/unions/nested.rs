@@ -57,7 +57,7 @@ fn typecheck_should_flag_contrived_wrong_literal_number() {
 fn typecheck_should_flag_contrived_missing_required_nested_field() {
   let input = "contrived_missing_required.td";
   let expected_output = r#"[missing-required-field] Missing required field 'required_field'
-[field-typ-mismatch] Field 'nested_with_optional' type mismatch: expected { optional_field: number | null, required_field: string }"#;
+[field-typ-mismatch] Field 'nested_with_optional' type mismatch: expected { optional_field: null | number, required_field: string }"#;
   let output = typecheck_file("typecheck/narrow_vault", input);
   assert_eq!(output, expected_output);
 }

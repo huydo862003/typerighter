@@ -7,7 +7,10 @@ use crate::tests::utils::fixture::load_vault_fixture;
 #[test]
 fn schema_with_valid_default_should_have_no_diagnostics() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/DefaultValid.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -25,7 +28,10 @@ diagnostics: []"#
 #[test]
 fn schema_with_mismatched_default_should_defer_validation_to_typecheck() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/DefaultInvalid.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,

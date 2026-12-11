@@ -7,17 +7,16 @@ use crate::db::derived::evaluate::utils::construct_from_node;
 use crate::db::derived::typechecker::typecheck::{typecheck, typecheck_with_expected};
 use crate::db::types::{ProjectRedNode, ResourceResult, RuntimeScope, TdTypEnum};
 use crate::syntax::diagnostic::TdDiagnostic;
-use typedown_incremental::QueryDatabase;
 
 // Evaluate with schema-resolved expected type
-#[query_derived(no_hash)]
+#[query_derived(TypedownDatabase)]
 pub fn evaluate_node<'db>(
   db: &'db TypedownDatabase,
   project_node: ProjectRedNode,
   runtime_scope: RuntimeScope<'db>,
 ) -> ResourceResult<'db> {
   let typecheck_result = typecheck(db, project_node.clone());
-  let diagnostics = typecheck_result.diagnostics(db).to_vec();
+  let diagnostics = typecheck_result.value(db).diagnostics.to_vec();
   evaluate_body(db, project_node, runtime_scope, diagnostics)
 }
 
@@ -29,7 +28,7 @@ pub fn evaluate_node_with_expected<'db>(
   runtime_scope: RuntimeScope<'db>,
 ) -> ResourceResult<'db> {
   let typecheck_result = typecheck_with_expected(db, project_node.clone(), expected_typ);
-  let diagnostics = typecheck_result.diagnostics(db).to_vec();
+  let diagnostics = typecheck_result.value(db).diagnostics.to_vec();
   evaluate_body(db, project_node, runtime_scope, diagnostics)
 }
 

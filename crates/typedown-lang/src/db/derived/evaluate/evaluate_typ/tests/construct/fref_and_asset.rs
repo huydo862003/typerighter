@@ -10,7 +10,7 @@ use super::super::utils::render_asset_typ_and_resource;
 #[test]
 fn fref_should_resolve_to_referenced_typ() {
   let (db, project, target_file) = load_vault_fixture("evaluate/my_vault", "with_fref.td");
-  let root = parse_file(&db, project, target_file).ast(&db);
+  let root = parse_file(&db, project, target_file).value(&db).ast.clone();
   let field_node = get_field_node(&root, "friend");
   let typ_result = actual_node_typ(&db, field_node);
   let output = render_typ_result(&db, &typ_result);

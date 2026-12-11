@@ -16,11 +16,16 @@ pub fn resolve_completion(
   let rope = analysis.file_rope(&path)?;
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position.position)?;
 
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let file = *project.files(db).get(&path)?;
+  let file = *project.value(db).files.clone().get(&path)?;
 
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let lookup = offset.saturating_sub(1);
   let node = node_at_offset(root, lookup)?;
 

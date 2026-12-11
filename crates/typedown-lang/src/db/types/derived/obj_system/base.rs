@@ -10,10 +10,11 @@ use ambassador::delegatable_trait;
 use super::func::TdFuncObj;
 use super::typecheck::validate_typ_params;
 use super::{TdObjEnum, TdTypEnum};
+use typedown_incremental::QueryDependencyId;
+
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_obj_typ, get_typ_typ};
 use crate::db::types::{CallTypResult, FuncSignature, InstantiateResult, LazyTyp, TypParams};
-use typedown_incremental::Id;
 use typedown_incremental::query_derived;
 
 use crate::syntax::diagnostic::TdDiagnostic;
@@ -116,7 +117,7 @@ pub trait TdStaticTyp<'x0> {
     _key_typ: &TdTypEnum<'x0>,
   ) -> Option<FuncSignature<'x0>> {
     if let Some(TdTypEnum::TdFuncTyp(func)) = self.lookup_field_typ(db, PROTOCOL_INDEX) {
-      return Some(func.signature(db));
+      return Some(func.value(db).signature);
     }
     None
   }
@@ -128,7 +129,7 @@ pub trait TdStaticTyp<'x0> {
   ) -> ::typedown_lang::db::types::CallTypResult<'x0> {
     if let Some(TdTypEnum::TdFuncTyp(func)) = self.lookup_field_typ(db, PROTOCOL_CALL) {
       return CallTypResult {
-        signature: Some(func.signature(db)),
+        signature: Some(func.value(db).signature),
         diagnostics: vec![],
       };
     }
@@ -141,7 +142,7 @@ pub trait TdStaticTyp<'x0> {
 
 // Runtime object protocol for the evaluator
 #[delegatable_trait]
-pub trait TdRuntimeObj<'x0>: Id {
+pub trait TdRuntimeObj<'x0>: QueryDependencyId {
   fn get_typ(&self, db: &'x0 TypedownDatabase) -> TdTypEnum<'x0>;
 
   fn lookup_method(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdFuncObj<'x0>> {
@@ -215,7 +216,7 @@ pub trait TdRuntimeObj<'x0>: Id {
 
 // The metatype is the type of all types
 // It is an instance of itself and the type of every type
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdTypTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdTypTyp<'db> {

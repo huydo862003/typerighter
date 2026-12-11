@@ -15,7 +15,7 @@ use crate::tests::utils::fixture::load_vault_fixture;
 #[test]
 fn generalize_product_should_replace_free_variable_with_bound() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let site = parse_file(&db, project, file).ast(&db);
+  let site = parse_file(&db, project, file).value(&db).ast.clone();
   let (free_variables, _bound_variables, mapping) = create_test_mapping(&db, site, 1);
 
   let product: TdTypEnum = TdProductTyp::new(
@@ -36,7 +36,7 @@ fn generalize_product_should_replace_free_variable_with_bound() {
 #[test]
 fn generalize_list_should_replace_free_variable_with_bound() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let site = parse_file(&db, project, file).ast(&db);
+  let site = parse_file(&db, project, file).value(&db).ast.clone();
   let (free_variables, _bound_variables, mapping) = create_test_mapping(&db, site, 1);
 
   let list: TdTypEnum = TdListTyp::new(&db, Some(LazyTyp::eager(free_variables[0].into()))).into();
@@ -52,7 +52,7 @@ fn generalize_list_should_replace_free_variable_with_bound() {
 #[test]
 fn generalize_function_should_replace_free_variables_in_params_and_return() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let site = parse_file(&db, project, file).ast(&db);
+  let site = parse_file(&db, project, file).value(&db).ast.clone();
   let (free_variables, _bound_variables, mapping) = create_test_mapping(&db, site, 1);
 
   let func: TdTypEnum = TdFuncTyp::get(
@@ -73,17 +73,19 @@ fn generalize_function_should_replace_free_variables_in_params_and_return() {
 #[test]
 fn generalize_should_skip_unmapped_free_variable() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let site = parse_file(&db, project, file).ast(&db);
+  let site = parse_file(&db, project, file).value(&db).ast.clone();
   let (free_variables, _bound_variables, mapping) = create_test_mapping(&db, site, 1);
 
   let other_site = {
     let other_file = project
-      .files(&db)
+      .value(&db)
+      .files
+      .clone()
       .iter()
       .find(|(path, _)| !path.ends_with("valid_person.td"))
       .map(|(_, file)| *file)
       .expect("fixture must have more than one file");
-    parse_file(&db, project, other_file).ast(&db)
+    parse_file(&db, project, other_file).value(&db).ast.clone()
   };
   let other_bound = TdBoundVariableTyp::new(
     &db,
@@ -116,7 +118,7 @@ fn generalize_should_skip_unmapped_free_variable() {
 #[test]
 fn generalize_mixed_product_should_replace_only_free_variables() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let site = parse_file(&db, project, file).ast(&db);
+  let site = parse_file(&db, project, file).value(&db).ast.clone();
   let (free_variables, _bound_variables, mapping) = create_test_mapping(&db, site, 1);
   let number_typ: TdTypEnum = get_number_typ(&db).into();
 

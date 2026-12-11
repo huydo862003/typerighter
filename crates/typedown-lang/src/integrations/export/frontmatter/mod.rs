@@ -63,10 +63,10 @@ pub fn export_page_resource_summary(
 
 /// Extract SSG flags from the _ssg builtin field
 pub fn export_ssg_flags(db: &TypedownDatabase, project: Project, file: File) -> ExportedSsgFlags {
-  let Some(symbol) = file_symbol(db, project, file).value(db) else {
+  let Some(symbol) = file_symbol(db, project, file).value(db).value else {
     return ExportedSsgFlags::default();
   };
-  let Some(obj) = evaluate_resource(db, symbol).value(db) else {
+  let Some(obj) = evaluate_resource(db, symbol).value(db).value.clone() else {
     return ExportedSsgFlags::default();
   };
   let Some(ssg_obj) = obj.get_builtin_field(db, "_ssg") else {
@@ -79,7 +79,11 @@ pub fn export_ssg_flags(db: &TypedownDatabase, project: Project, file: File) -> 
   let extract_bool = |key: &str| -> bool {
     ssg_obj
       .get_owned_field(db, key)
-      .and_then(|field| field.as_td_bool_obj().map(|bool_obj| bool_obj.value(db)))
+      .and_then(|field| {
+        field
+          .as_td_bool_obj()
+          .map(|bool_obj| bool_obj.value(db).value)
+      })
       .unwrap_or(true)
   };
 
@@ -114,14 +118,14 @@ pub(crate) fn extract_resource(
   project: Project,
   file: File,
 ) -> Option<ResourceKind> {
-  let symbol = file_symbol(db, project, file).value(db)?;
-  if symbol.kind(db).is_schema() {
+  let symbol = file_symbol(db, project, file).value(db).value?;
+  if symbol.value(db).kind.is_schema() {
     return None;
   }
 
-  let metadata = export_file_metadata(&file.handle(db));
+  let metadata = export_file_metadata(&file.value(db).handle);
 
-  let obj = evaluate_resource(db, symbol).value(db);
+  let obj = evaluate_resource(db, symbol).value(db).value.clone();
 
   if let Some(ref obj) = obj
     && obj.as_td_blob_obj().is_some()
@@ -134,7 +138,7 @@ pub(crate) fn extract_resource(
 
   let (schema, header, label, icon, seo_metadata, ssg_flags) = if let Some(ref obj) = obj {
     let schema = if let Some(schema_obj) = obj.as_td_schema_obj() {
-      Some(schema_obj.schema(db).display_name(db))
+      Some(schema_obj.value(db).schema.display_name(db))
     } else if obj.as_td_product_obj().is_some() || obj.as_td_dict_obj().is_some() {
       None
     } else {
@@ -156,12 +160,12 @@ pub(crate) fn extract_resource(
     let label = obj.get_builtin_field(db, "_label").map(|field| {
       field
         .as_td_string_obj()
-        .map(|string| string.value(db))
+        .map(|string| string.value(db).value.clone())
         .unwrap_or_else(|| field.to_display_string(db))
     });
     let icon = obj.get_builtin_field(db, "_icon").and_then(|obj| {
       obj.as_td_icon_obj().map(|icon| ExportedIcon {
-        name: icon.lucide_name(db),
+        name: icon.value(db).lucide_name.clone(),
       })
     });
 
@@ -181,7 +185,7 @@ pub(crate) fn extract_resource(
   };
 
   let parse_result = parse_file(db, project, file);
-  let root = parse_result.ast(db).node.clone();
+  let root = parse_result.value(db).ast.node.clone();
   let source_file = SourceFile::cast(root)?;
   let body = source_file.body()?;
 
@@ -190,11 +194,17 @@ pub(crate) fn extract_resource(
     .and_then(|obj| {
       obj
         .get_owned_field(db, "description")
-        .and_then(|field| field.as_td_string_obj().map(|string| string.value(db)))
+        .and_then(|field| {
+          field
+            .as_td_string_obj()
+            .map(|string| string.value(db).value.clone())
+        })
         .or_else(|| {
-          obj
-            .get_owned_field(db, "summary")
-            .and_then(|field| field.as_td_string_obj().map(|string| string.value(db)))
+          obj.get_owned_field(db, "summary").and_then(|field| {
+            field
+              .as_td_string_obj()
+              .map(|string| string.value(db).value.clone())
+          })
         })
         .filter(|string| !string.is_empty())
     })
@@ -232,27 +242,33 @@ fn export_seo_metadata(
     return None;
   }
 
-  let title = meta_obj
-    .get_owned_field(db, "title")
-    .and_then(|obj| obj.as_td_string_obj().map(|string| string.value(db)));
-  let description = meta_obj
-    .get_owned_field(db, "description")
-    .and_then(|obj| obj.as_td_string_obj().map(|string| string.value(db)));
+  let title = meta_obj.get_owned_field(db, "title").and_then(|obj| {
+    obj
+      .as_td_string_obj()
+      .map(|string| string.value(db).value.clone())
+  });
+  let description = meta_obj.get_owned_field(db, "description").and_then(|obj| {
+    obj
+      .as_td_string_obj()
+      .map(|string| string.value(db).value.clone())
+  });
   let image = meta_obj.get_owned_field(db, "image").and_then(|obj| {
     obj.as_td_string_obj().map(|string| {
-      let raw = string.value(db);
+      let raw = string.value(db).value.clone();
       if is_external_url(&raw) || raw.starts_with('/') {
         raw
       } else {
         let config = get_vault_config(db, project);
-        prepend_base_path(&config.base_path(db), &raw)
+        prepend_base_path(&config.value(db).base_path, &raw)
       }
     })
   });
 
-  let lang = meta_obj
-    .get_owned_field(db, "lang")
-    .and_then(|obj| obj.as_td_string_obj().map(|string| string.value(db)));
+  let lang = meta_obj.get_owned_field(db, "lang").and_then(|obj| {
+    obj
+      .as_td_string_obj()
+      .map(|string| string.value(db).value.clone())
+  });
 
   if title.is_none() && description.is_none() && image.is_none() && lang.is_none() {
     return None;

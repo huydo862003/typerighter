@@ -153,7 +153,8 @@ fn parse_typ_array<'db>(
 pub fn is_optional(db: &TypedownDatabase, typ: &TdTypEnum) -> bool {
   typ.as_td_sum_typ().is_some_and(|sum| {
     sum
-      .members(db)
+      .value(db)
+      .members
       .iter()
       .any(|member| member.resolve(db).is_some_and(|typ| typ.is_td_null_typ()))
   })
@@ -166,7 +167,9 @@ pub fn unwrap_optional<'db>(db: &'db TypedownDatabase, typ: TdTypEnum<'db>) -> T
   };
   // Filter out null members and return the single remaining type
   let non_null: Vec<_> = sum
-    .members(db)
+    .value(db)
+    .members
+    .clone()
     .into_iter()
     .filter(|member| !member.resolve(db).is_some_and(|typ| typ.is_td_null_typ()))
     .collect();
@@ -199,7 +202,9 @@ fn parse_typ_string<'db>(
       Some(
         list_typ
           .instantiate(db, vec![LazyTyp::eager(element)])
-          .typ(db),
+          .value(db)
+          .typ
+          .clone(),
       )
     }
     "object" => {
@@ -217,7 +222,9 @@ fn parse_typ_string<'db>(
               db,
               vec![LazyTyp::eager(string_typ), LazyTyp::eager(value_typ)],
             )
-            .typ(db),
+            .value(db)
+            .typ
+            .clone(),
         )
       } else if let Some(props) = schema.get("properties").and_then(|prop| prop.as_object()) {
         // Named properties -> anonymous product type

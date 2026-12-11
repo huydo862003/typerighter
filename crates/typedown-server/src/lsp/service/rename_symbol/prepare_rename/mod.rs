@@ -15,7 +15,11 @@ pub fn prepare_rename(
 
   // Locate the file of the rename request
   let path = uri_to_path(&params.text_document.uri)?;
-  let file = *project.files(&analysis.db).get(&path)?;
+  let file = *project
+    .value(analysis.db.as_ref())
+    .files
+    .clone()
+    .get(&path)?;
   let rope = analysis.file_rope(&path)?;
 
   // Locate the offset of the rename request
@@ -23,19 +27,25 @@ pub fn prepare_rename(
   let offset = lsp_position_to_byte_offset(&rope, editor_position)?;
 
   // Find the symbol that is requested a rename + qualifying information
-  if let Some(range) = reference_link_label_range(&analysis.db, project, file, &rope, offset) {
+  if let Some(range) =
+    reference_link_label_range(analysis.db.as_ref(), project, file, &rope, offset)
+  {
     return Some(PrepareRenameResponse::Range(range));
   }
 
-  if let Some((_symbol, range)) = heading_at_offset(&analysis.db, project, file, &rope, offset) {
+  if let Some((_symbol, range)) =
+    heading_at_offset(analysis.db.as_ref(), project, file, &rope, offset)
+  {
     return Some(PrepareRenameResponse::Range(range));
   }
 
-  if let Some((_symbol, range)) = block_id_at_offset(&analysis.db, project, file, &rope, offset) {
+  if let Some((_symbol, range)) =
+    block_id_at_offset(analysis.db.as_ref(), project, file, &rope, offset)
+  {
     return Some(PrepareRenameResponse::Range(range));
   }
 
-  let rename_symbol = find_symbol_at_cursor(&analysis.db, project, file, offset)?;
+  let rename_symbol = find_symbol_at_cursor(analysis.db.as_ref(), project, file, offset)?;
 
   Some(PrepareRenameResponse::Range(rename_symbol.get_range(&rope)))
 }

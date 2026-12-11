@@ -13,15 +13,14 @@ use crate::{
 
 use crate::db::TypedownDatabase;
 use crate::db::types::{File, FileAstResult, Project, ProjectRedNode};
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn parse_file<'db>(
   db: &'db TypedownDatabase,
   project: Project,
   file: File,
 ) -> FileAstResult<'db> {
-  let handle = file.handle(db);
+  let handle = file.value(db).handle.clone();
   let stream = handle.open();
 
   if stream.is_err() {
@@ -45,7 +44,7 @@ pub fn parse_file<'db>(
   let root = RedNode::new_root(ast.as_node().expect("AST root must be a node").clone());
   FileAstResult::new(
     db,
-    file.handle(db).clone(),
+    file.value(db).handle.clone(),
     project,
     file,
     ProjectRedNode::new(project, file, root),

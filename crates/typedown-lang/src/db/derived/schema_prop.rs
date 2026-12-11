@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
@@ -20,7 +19,7 @@ fn get_schema_prop_symbol(db: &TypedownDatabase) -> Symbol {
   Symbol::new(db, SymbolKind::BuiltinSchema(BuiltinSchemaKind::SchemaProp))
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   let typ_typ = get_typ_typ(db).into();
   let string_typ = get_string_typ(db).into();
@@ -51,7 +50,9 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   let list = get_list_typ(db);
   let list_typ = list
     .instantiate(db, vec![LazyTyp::eager(list_element_sum.into())])
-    .typ(db);
+    .value(db)
+    .typ
+    .clone();
 
   // dict[base | self]
   let dict_element_sum = get_sum_typ(
@@ -69,7 +70,9 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
         LazyTyp::eager(dict_element_sum.into()),
       ],
     )
-    .typ(db);
+    .value(db)
+    .typ
+    .clone();
 
   // type field: sum of [base types, list[...], dict[...]]
   let typ_field_typ = LazyTyp::eager(

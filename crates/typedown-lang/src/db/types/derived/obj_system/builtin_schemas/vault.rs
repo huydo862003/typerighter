@@ -5,7 +5,7 @@ use crate::db::derived::builtin_schemas::vault::get_vault_typ;
 use crate::db::types::Project;
 use crate::db::types::{TdObjEnum, TdRuntimeObj, TdTypEnum};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdVaultObj<'db> {
   pub project: Project,
 }

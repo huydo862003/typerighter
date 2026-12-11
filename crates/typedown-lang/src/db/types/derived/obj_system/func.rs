@@ -2,7 +2,6 @@ use hashbrown::HashMap;
 use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
-use super::bound_variable::TdBoundVariableTyp;
 use super::native_func::FuncKind;
 use super::typecheck::{infer_bindings, is_subtyp_of, substitute_bound_variables};
 use super::{TdObjEnum, TdTypEnum};
@@ -16,7 +15,7 @@ use crate::syntax::ast::{AstNode, ClosureExpr, IdentLit};
 use crate::syntax::diagnostic::{TdDiagnostic, TdDiagnosticKind};
 use typedown_types::either::Either;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdFuncTyp<'db> {
   #[id]
   pub signature: FuncSignature<'db>,
@@ -36,15 +35,17 @@ impl<'db> TdRuntimeObj<'db> for TdFuncTyp<'db> {
   }
 
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
-    let signature = self.signature(db);
+    let signature = self.value(db).signature;
     let params: Vec<String> = signature
-      .params(db)
+      .value(db)
+      .params
       .iter()
       .filter_map(|param| param.resolve(db))
       .map(|param| param.source_path(db))
       .collect();
     let ret = signature
-      .ret(db)
+      .value(db)
+      .ret
       .resolve(db)
       .map(|typ| typ.source_path(db))
       .unwrap_or_default();
@@ -54,15 +55,17 @@ impl<'db> TdRuntimeObj<'db> for TdFuncTyp<'db> {
 
 impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    let signature = self.signature(db);
+    let signature = self.value(db).signature;
     let params: Vec<String> = signature
-      .params(db)
+      .value(db)
+      .params
       .iter()
       .filter_map(|param| param.resolve(db))
       .map(|param| param.display_name(db))
       .collect();
     let ret = signature
-      .ret(db)
+      .value(db)
+      .ret
       .resolve(db)
       .map(|typ| typ.display_name(db))
       .unwrap_or_default();
@@ -78,8 +81,8 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
     db: &'db TypedownDatabase,
     arg_typs: Vec<TdTypEnum<'db>>,
   ) -> CallTypResult<'db> {
-    let signature = self.signature(db);
-    let Some(typ_params) = signature.typ_params(db) else {
+    let signature = self.value(db).signature;
+    let Some(typ_params) = signature.value(db).typ_params else {
       return CallTypResult {
         signature: Some(signature),
         diagnostics: vec![],
@@ -87,12 +90,13 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
     };
 
     let params: Vec<TdTypEnum<'db>> = signature
-      .params(db)
+      .value(db)
+      .params
       .iter()
       .filter_map(|param| param.resolve(db))
       .collect();
-    let bound_vars = typ_params.params(db);
-    let target_binder = TdBoundVariableTyp::binder(bound_vars[0], db);
+    let bound_vars = &typ_params.value(db).params;
+    let target_binder = (bound_vars[0]).value(db).binder.clone();
 
     // Iterative inference: infer, substitute known bindings, re-infer to propagate
     let mut bindings = infer_bindings(db, &params, &arg_typs);
@@ -127,7 +131,7 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
       .filter(|((binder, _), _)| binder == &target_binder)
       .map(|((_, offset), inferred)| {
         if let Some(bound_variable) = bound_vars.get(*offset) {
-          let upper_bound = TdBoundVariableTyp::upper_bound(*bound_variable, db);
+          let upper_bound = (*bound_variable).value(db).upper_bound.clone();
           if let Some(bound) = upper_bound.resolve(db)
             && !is_subtyp_of(db, inferred, &bound)
           {
@@ -149,7 +153,8 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
       .map(|param| substitute_bound_variables(db, param, &target_binder, &resolved))
       .collect();
     let ret_typ = signature
-      .ret(db)
+      .value(db)
+      .ret
       .resolve(db)
       .unwrap_or_else(|| get_func_typ(db, signature).into());
     let new_ret = substitute_bound_variables(db, &ret_typ, &target_binder, &resolved);
@@ -184,7 +189,7 @@ impl<'db> TdFuncTyp<'db> {
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdFuncObj<'db> {
   #[id]
   pub name: String,
@@ -195,7 +200,7 @@ pub struct TdFuncObj<'db> {
 
 impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    get_func_typ(db, self.signature(db)).into()
+    get_func_typ(db, self.value(db).signature).into()
   }
 
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
@@ -211,7 +216,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
   }
 
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.name(db)
+    self.value(db).name.clone()
   }
 
   fn call(
@@ -221,7 +226,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
     this: Option<TdObjEnum<'db>>,
     args: Vec<TdObjEnum<'db>>,
   ) -> Result<TdObjEnum<'db>, Vec<TdDiagnostic>> {
-    match self.func(db) {
+    match self.value(db).func.clone() {
       FuncKind::Native(kind) => (kind.resolve())(db, project, this, args),
       FuncKind::UserDefined(closure_project_node, defining_scope) => {
         let Some(closure) = ClosureExpr::cast(closure_project_node.node.clone()) else {
@@ -240,7 +245,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
         // Chain the defining scope as parent so nested closures can resolve outer params
         let runtime_scope = RuntimeScope::new(
           db,
-          defining_scope.scope(db),
+          defining_scope.value(db).scope,
           bindings,
           Some(Box::new(defining_scope)),
         );
@@ -253,10 +258,10 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
           body_expr.syntax().clone(),
         );
         let result = evaluate_node(db, body_project_node, runtime_scope);
-        if let Some(value) = result.value(db) {
+        if let Some(value) = result.value(db).value.clone() {
           Ok(value)
         } else {
-          Err(result.diagnostics(db).clone())
+          Err(result.value(db).diagnostics.clone())
         }
       }
     }

@@ -1,13 +1,9 @@
 //! Per-file index mapping each symbol to the AST nodes that reference it
 
 use std::collections::BTreeMap;
-use std::hash::Hasher;
 
 use strum::FromRepr;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
-};
-use typedown_incremental::{StableCompare, query_derived};
+use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_vault_config::get_vault_config;
@@ -25,7 +21,7 @@ use crate::syntax::red::RedNode;
 use typedown_types::either::Either;
 
 /// How a symbol is referenced at a particular site
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, FromRepr, StableCompare)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, FromRepr)]
 #[repr(u8)]
 pub enum ReferenceKind {
   /// An identifier that resolves to the symbol (e.g. `_type: Person`)
@@ -40,56 +36,14 @@ pub enum ReferenceKind {
   FootnoteRef = 4,
 }
 
-impl Encodable for ReferenceKind {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    (*self as u8).encode(buffer, encoder);
-  }
-}
-
-impl Decodable for ReferenceKind {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let tag = u8::decode(data, decoder);
-    ReferenceKind::from_repr(tag).expect("unknown ReferenceKind tag")
-  }
-}
-
-impl StableHash for ReferenceKind {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, _db: &DB, hasher: &mut StableHasher) {
-    hasher.write_u8(*self as u8);
-  }
-}
-
 /// A single reference to a symbol
-#[derive(Clone, Debug, PartialEq, Eq, Hash, StableCompare)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Reference {
   pub node: ProjectRedNode,
   pub kind: ReferenceKind,
 }
 
-impl Encodable for Reference {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    self.node.encode(buffer, encoder);
-    self.kind.encode(buffer, encoder);
-  }
-}
-
-impl Decodable for Reference {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    Reference {
-      node: ProjectRedNode::decode(data, decoder),
-      kind: ReferenceKind::decode(data, decoder),
-    }
-  }
-}
-
-impl StableHash for Reference {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    self.node.stable_hash(db, hasher);
-    self.kind.stable_hash(db, hasher);
-  }
-}
-
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct ResolutionIndex<'db> {
   // Keyed by Symbol.def_id for stable ordering (Symbol is interned with session-local IDs)
   references: BTreeMap<String, Vec<Reference>>,
@@ -99,7 +53,8 @@ impl<'db> ResolutionIndex<'db> {
   /// Look up all references to a given symbol
   pub fn get_references(&self, db: &'db TypedownDatabase, symbol: Symbol) -> Vec<Reference> {
     self
-      .references(db)
+      .value(db)
+      .references
       .get(&symbol.definition_id(db).to_string())
       .cloned()
       .unwrap_or_default()
@@ -107,19 +62,19 @@ impl<'db> ResolutionIndex<'db> {
 
   /// Get all def_ids referenced in this file
   pub fn definition_ids(&self, db: &'db TypedownDatabase) -> Vec<String> {
-    self.references(db).keys().cloned().collect()
+    self.value(db).references.keys().cloned().collect()
   }
 }
 
 /// Build an index of all symbol references in a file
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn resolution_index<'db>(
   db: &'db TypedownDatabase,
   project: Project,
   file: File,
 ) -> ResolutionIndex<'db> {
   let mut map: BTreeMap<String, Vec<Reference>> = BTreeMap::new();
-  let root = parse_file(db, project, file).ast(db);
+  let root = parse_file(db, project, file).value(db).ast.clone();
   collect_references_in_source(db, root, &mut map);
   ResolutionIndex::new(db, map)
 }
@@ -362,7 +317,7 @@ fn collect_references_in_md_inline(
     MdInlineElement::MdComment(_) => {}
     MdInlineElement::MdFootnoteRef(footnote_ref) => {
       let project_node = ProjectRedNode::new(project, file, footnote_ref.syntax().clone());
-      if let Some(target_symbol) = referee(db, project_node.clone()).value(db) {
+      if let Some(target_symbol) = referee(db, project_node.clone()).value(db).value {
         map
           .entry(target_symbol.definition_id(db).to_string())
           .or_default()
@@ -417,22 +372,24 @@ fn collect_references_in_md_link_url(
   }
 
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let base_path = config.base_path(db);
+  let config_value = config.value(db);
+  let root_dir = &config_value.root_dir;
+  let base_path = &config_value.base_path;
 
-  let handle = file.handle(db);
+  let file_value = file.value(db);
+  let handle = &file_value.handle;
   let file_dir = match handle.path().and_then(|path| path.parent()) {
     Some(dir) => dir.to_path_buf(),
     None => return,
   };
-  let target_path = resolve_md_link_path(&url_text, &file_dir, &root_dir, &base_path);
+  let target_path = resolve_md_link_path(&url_text, &file_dir, root_dir, base_path);
 
-  let target_file = match project.files(db).get(&target_path) {
+  let target_file = match project.value(db).files.get(&target_path) {
     Some(file) => *file,
     None => return,
   };
 
-  let target_symbol = match file_symbol(db, project, target_file).value(db) {
+  let target_symbol = match file_symbol(db, project, target_file).value(db).value {
     Some(symbol) => symbol,
     None => return,
   };
@@ -456,7 +413,7 @@ fn collect_references_in_md_wiki_link(
   map: &mut BTreeMap<String, Vec<Reference>>,
 ) {
   let project_node = ProjectRedNode::new(project, file, wiki_link.syntax().clone());
-  let Some(target_symbol) = referee(db, project_node.clone()).value(db) else {
+  let Some(target_symbol) = referee(db, project_node.clone()).value(db).value else {
     return;
   };
   map
@@ -550,7 +507,7 @@ fn collect_references_in_ident(
     return;
   }
   let resolved = referee(db, project_node.clone());
-  if let Some(symbol) = resolved.value(db) {
+  if let Some(symbol) = resolved.value(db).value {
     map
       .entry(symbol.definition_id(db).to_string())
       .or_default()
@@ -595,9 +552,9 @@ fn collect_references_in_call(
   let callee_ref = referee(db, callee_project_node.clone());
 
   // fref call: record the call node as a Fref reference to the target symbol
-  if let Some(callee_symbol) = callee_ref.value(db)
-    && matches!(callee_symbol.kind(db), SymbolKind::BuiltinMacro(_))
-    && let Some(target_symbol) = referee(db, call_project_node.clone()).value(db)
+  if let Some(callee_symbol) = callee_ref.value(db).value
+    && matches!(callee_symbol.value(db).kind, SymbolKind::BuiltinMacro(_))
+    && let Some(target_symbol) = referee(db, call_project_node.clone()).value(db).value
   {
     map
       .entry(target_symbol.definition_id(db).to_string())
@@ -691,7 +648,7 @@ fn collect_references_in_closure(
 /// Find all references to a symbol across the project
 pub fn references(db: &TypedownDatabase, project: Project, symbol: Symbol) -> Vec<Reference> {
   let mut references = vec![];
-  for (path, file) in project.files(db).iter() {
+  for (path, file) in project.value(db).files.iter() {
     if !is_content_file(path) {
       continue;
     }
@@ -705,7 +662,7 @@ const MAX_AFFECTED_DEPTH: usize = 5;
 
 // Collect files that transitively reference the given file, up to MAX_AFFECTED_DEPTH levels
 pub fn find_transitive_referrers(db: &TypedownDatabase, project: Project, file: File) -> Vec<File> {
-  let symbol = match file_symbol(db, project, file).value(db) {
+  let symbol = match file_symbol(db, project, file).value(db).value {
     Some(symbol) => symbol,
     None => return vec![],
   };
@@ -722,7 +679,7 @@ pub fn find_transitive_referrers(db: &TypedownDatabase, project: Project, file: 
           continue;
         }
         if affected.insert(ref_file)
-          && let Some(ref_symbol) = file_symbol(db, project, ref_file).value(db)
+          && let Some(ref_symbol) = file_symbol(db, project, ref_file).value(db).value
         {
           next_level.push(ref_symbol);
         }

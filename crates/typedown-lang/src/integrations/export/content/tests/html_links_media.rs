@@ -69,14 +69,14 @@ fn export_html_should_relative_fref_image() {
 
 #[test]
 fn export_html_should_reference_links() {
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let root = PathBuf::from("/vault");
   let config_path = root.join("typedown.yaml");
   let page_path = root.join("page.td");
   let file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       page_path.clone(),
       r#"See [full link][ref] and [collapsed][].
@@ -92,7 +92,7 @@ fn export_html_should_reference_links() {
     (
       config_path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           config_path,
           "version: \"1\"\nvault:\n  root_dir: \".\"\n".to_string(),
@@ -102,7 +102,7 @@ fn export_html_should_reference_links() {
     ),
     (page_path, file),
   ]);
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let exported = export_page_resource_html(&db, project, file).expect("should export");
   assert!(
     exported

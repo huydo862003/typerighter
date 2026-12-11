@@ -16,7 +16,9 @@ fn resolution_index_finds_typ_reference() {
   assert!(!definition_ids.is_empty(), "should have symbols");
   // Look up the first symbol by def_id
   let references: Vec<_> = index
-    .references(&db)
+    .value(&db)
+    .references
+    .clone()
     .values()
     .next()
     .cloned()
@@ -41,7 +43,7 @@ fn resolution_index_empty_for_untyped() {
 fn references_finds_usages_across_files() {
   let (db, project, _) = load_vault_fixture("typecheck/my_vault", "valid_person.td");
   // Get the Person schema symbol
-  let schema_files = project.files(&db);
+  let schema_files = project.value(&db).files.clone();
   let person_path = schema_files
     .keys()
     .find(|path| path.to_string_lossy().contains("Person.td"))
@@ -49,6 +51,7 @@ fn references_finds_usages_across_files() {
   let person_file = schema_files[person_path];
   let person_symbol = file_symbol(&db, project, person_file)
     .value(&db)
+    .value
     .expect("Person.td should have a symbol");
 
   // valid_person.td references Person via _type
@@ -66,7 +69,9 @@ fn resolution_index_finds_fref() {
   // article_fref_status.td has fref("summary.td") which resolves to a symbol
   let index = resolution_index(&db, project, file);
   let all_references: Vec<_> = index
-    .references(&db)
+    .value(&db)
+    .references
+    .clone()
     .values()
     .flat_map(|references| references.iter().cloned())
     .collect();
@@ -94,7 +99,7 @@ fn get_references_filters_correctly() {
   let index = resolution_index(&db, project, file);
 
   // Get the Article schema symbol
-  let schema_files = project.files(&db);
+  let schema_files = project.value(&db).files.clone();
   let article_path = schema_files
     .keys()
     .find(|path| path.to_string_lossy().contains("Article.td"))
@@ -102,6 +107,7 @@ fn get_references_filters_correctly() {
   let article_file = schema_files[article_path];
   let article_symbol = file_symbol(&db, project, article_file)
     .value(&db)
+    .value
     .expect("Article.td should have a symbol");
 
   let article_references = index.get_references(&db, article_symbol);
@@ -119,6 +125,7 @@ fn get_references_filters_correctly() {
   let summary_file = schema_files[summary_path];
   let summary_symbol = file_symbol(&db, project, summary_file)
     .value(&db)
+    .value
     .expect("summary.td should have a symbol");
 
   let summary_references = index.get_references(&db, summary_symbol);
@@ -137,6 +144,7 @@ fn references_finds_asset_referrers() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "icon.svg");
   let symbol = file_symbol(&db, project, file)
     .value(&db)
+    .value
     .expect("asset should have a symbol");
   let references = references(&db, project, symbol);
   assert!(

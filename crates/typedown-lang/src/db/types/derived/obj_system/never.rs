@@ -6,7 +6,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_never_typ;
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdNeverTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNeverTyp<'db> {
@@ -97,7 +97,7 @@ mod tests {
     let number_typ: TdTypEnum = get_number_typ(&db).into();
     let index_signature = never_typ.index_typ(&db, &number_typ).unwrap();
     assert_eq!(
-      index_signature.ret(&db).resolve(&db),
+      index_signature.value(&db).ret.clone().resolve(&db),
       Some(never_enum.clone())
     );
 
@@ -105,7 +105,13 @@ mod tests {
     let call_result = never_typ.call_typ(&db, vec![number_typ]);
     assert!(call_result.diagnostics.is_empty());
     assert_eq!(
-      call_result.signature.unwrap().ret(&db).resolve(&db),
+      call_result
+        .signature
+        .unwrap()
+        .value(&db)
+        .ret
+        .clone()
+        .resolve(&db),
       Some(never_enum)
     );
   }

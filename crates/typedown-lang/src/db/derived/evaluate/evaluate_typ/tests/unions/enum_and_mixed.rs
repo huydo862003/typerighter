@@ -7,7 +7,10 @@ use crate::tests::utils::fixture::load_vault_fixture;
 #[test]
 fn enum_schema_should_produce_sum_typ_with_correct_member_count() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Status.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -24,7 +27,10 @@ diagnostics: []"#
 #[test]
 fn mixed_union_schema_should_include_string_literal_member() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Mixed.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -32,7 +38,7 @@ fn mixed_union_schema_should_include_string_literal_member() {
   schema Mixed
   parent: Object
   fields:
-    value: boolean | number | "draft"
+    value: "draft" | boolean | number
 diagnostics: []"#
   );
 }

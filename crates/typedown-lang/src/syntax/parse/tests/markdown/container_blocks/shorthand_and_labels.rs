@@ -73,7 +73,7 @@ fn parse_body_should_produce_container_block_with_hyphen_tokens_for_kebab_case_l
   );
 }
 
-// Space after ::: is optional — ::: td-alert produces no diagnostics
+// Space after ::: is optional - ::: td-alert produces no diagnostics
 #[test]
 fn parse_body_should_produce_no_diagnostics_for_container_with_spaced_kebab_label() {
   let (_, diagnostics) = parse_body_with_diagnostics(
@@ -87,7 +87,7 @@ fn parse_body_should_produce_no_diagnostics_for_container_with_spaced_kebab_labe
   );
 }
 
-// No space after ::: — :::td-alert produces no diagnostics
+// No space after ::: - :::td-alert produces no diagnostics
 #[test]
 fn parse_body_should_produce_no_diagnostics_for_container_with_no_space_before_kebab_label() {
   let (_, diagnostics) = parse_body_with_diagnostics(

@@ -189,14 +189,14 @@ friend: fref("./alice.td")
 "#;
   let (content, offset) = cursor(content_raw);
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let files = HashMap::from([
     (
       root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("typedown.yaml"),
           VAULT_CONFIG.to_string(),
@@ -207,7 +207,7 @@ friend: fref("./alice.td")
     (
       root.join("_types/Person.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("_types/Person.td"),
           SCHEMA_PERSON.to_string(),
@@ -218,7 +218,7 @@ friend: fref("./alice.td")
     (
       root.join("alice.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("alice.td"),
           CONTENT_ALICE.to_string(),
@@ -229,15 +229,15 @@ friend: fref("./alice.td")
     (
       test_path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(test_path, content.clone(), FileMetadata::default()),
       ),
     ),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

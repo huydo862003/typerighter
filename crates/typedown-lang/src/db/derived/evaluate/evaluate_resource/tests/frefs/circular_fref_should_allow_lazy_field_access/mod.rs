@@ -9,8 +9,15 @@ use std::collections::HashSet;
 #[test]
 fn circular_fref_should_allow_lazy_field_access() {
   let (db, project, file) = load_relative_vault(file!(), "fixture", "circular_a.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
-  let root = evaluate_resource(&db, symbol).value(&db).expect("object");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
+  let root = evaluate_resource(&db, symbol)
+    .value(&db)
+    .value
+    .clone()
+    .expect("object");
   let render = |obj: Option<_>| match obj {
     Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
     None => "none".to_string(),

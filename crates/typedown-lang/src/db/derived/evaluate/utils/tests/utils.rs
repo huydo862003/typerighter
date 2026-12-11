@@ -47,7 +47,9 @@ pub(super) fn render_runtime_typ_mappings() -> String {
   .into();
   let list_string: TdTypEnum = get_list_typ(&db)
     .instantiate(&db, vec![LazyTyp::eager(string_typ.clone())])
-    .typ(&db);
+    .value(&db)
+    .typ
+    .clone();
   let dict_string_number: TdTypEnum = get_dict_typ(&db)
     .instantiate(
       &db,
@@ -56,7 +58,9 @@ pub(super) fn render_runtime_typ_mappings() -> String {
         LazyTyp::eager(number_typ.clone()),
       ],
     )
-    .typ(&db);
+    .value(&db)
+    .typ
+    .clone();
 
   let cases: Vec<(&str, TdTypEnum<'_>)> = vec![
     (
@@ -96,7 +100,7 @@ pub(super) fn render_runtime_typ_mappings() -> String {
 }
 
 pub(super) fn render_non_constructible_and_literal(content: &str) -> String {
-  let db = make_db();
+  let mut db = make_db();
   let sum_typ: TdTypEnum<'_> = get_sum_typ(
     &db,
     vec![
@@ -117,15 +121,15 @@ pub(super) fn render_non_constructible_and_literal(content: &str) -> String {
   };
 
   let file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       PathBuf::from("test.td"),
       content.to_string(),
       FileMetadata::default(),
     ),
   );
-  let project = Project::new(&db, PathBuf::from("/vault"), HashMap::new(), None);
-  let root_node = parse_file(&db, project, file).ast(&db);
+  let project = Project::new(&mut db, PathBuf::from("/vault"), HashMap::new(), None);
+  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
 
   let mut diagnostics = vec![];
   let scope = get_file_runtime_scope(&db, project, file);

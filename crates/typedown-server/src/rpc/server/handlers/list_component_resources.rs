@@ -13,11 +13,11 @@ pub(in crate::rpc::server) fn list_component_resources(
   analysis: &Analysis,
   component_type: &str,
 ) -> RpcResult<Vec<serde_json::Value>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let root_dir = config.value(db).root_dir.clone();
+  let files = project.value(db).files.clone();
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files

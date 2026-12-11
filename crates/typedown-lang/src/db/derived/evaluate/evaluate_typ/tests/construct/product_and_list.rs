@@ -15,7 +15,7 @@ use super::super::utils::render_list_number_construct;
 #[test]
 fn product_typ_should_construct_from_mapping_node() {
   let (db, project, target_file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let root = parse_file(&db, project, target_file).ast(&db);
+  let root = parse_file(&db, project, target_file).value(&db).ast.clone();
   let scope = get_file_runtime_scope(&db, project, target_file);
   let mut diagnostics = vec![];
   let value_str = match construct_from_node(&db, root, scope, &mut diagnostics) {

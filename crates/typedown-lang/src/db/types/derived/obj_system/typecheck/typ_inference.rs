@@ -29,24 +29,28 @@ pub(crate) fn substitute_bound_variables<'db>(
 ) -> TdTypEnum<'db> {
   match typ {
     TdTypEnum::TdBoundVariableTyp(bound_variable) => {
-      let binder = TdBoundVariableTyp::binder(*bound_variable, db);
+      let binder = (*bound_variable).value(db).binder.clone();
       if &binder != target_binder {
         return typ.clone();
       }
-      let offset = TdBoundVariableTyp::offset(*bound_variable, db);
+      let offset = (*bound_variable).value(db).offset;
       if let Some(binding) = bindings.get(&offset) {
         binding.resolve(db).unwrap_or_else(|| typ.clone())
       } else {
-        TdBoundVariableTyp::upper_bound(*bound_variable, db)
+        (*bound_variable)
+          .value(db)
+          .upper_bound
+          .clone()
           .resolve(db)
           .unwrap_or_else(|| typ.clone())
       }
     }
     TdTypEnum::TdFreeVariableTyp(_) | TdTypEnum::TdExistentialVariableTyp(_) => typ.clone(),
     TdTypEnum::TdFuncTyp(func) => {
-      let signature = func.signature(db);
+      let signature = func.value(db).signature;
       let new_params: Vec<LazyTyp<'db>> = signature
-        .params(db)
+        .value(db)
+        .params
         .iter()
         .filter_map(|param| {
           let resolved = param.resolve(db)?;
@@ -59,7 +63,8 @@ pub(crate) fn substitute_bound_variables<'db>(
         })
         .collect();
       let new_ret = signature
-        .ret(db)
+        .value(db)
+        .ret
         .resolve(db)
         .map(|resolved| {
           LazyTyp::eager(substitute_bound_variables(
@@ -69,10 +74,10 @@ pub(crate) fn substitute_bound_variables<'db>(
             bindings,
           ))
         })
-        .unwrap_or(signature.ret(db));
+        .unwrap_or(signature.value(db).ret.clone());
       get_func_typ(
         db,
-        FuncSignature::new(db, signature.typ_params(db), new_params, new_ret),
+        FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret),
       )
       .into()
     }
@@ -87,16 +92,23 @@ pub(crate) fn substitute_bound_variables<'db>(
       typ.clone()
     }
     TdTypEnum::TdDictTyp(dict) => {
-      let new_key = dict.key(db).and_then(|key| key.resolve(db)).map(|key| {
-        LazyTyp::eager(substitute_bound_variables(
-          db,
-          &key,
-          target_binder,
-          bindings,
-        ))
-      });
+      let new_key = dict
+        .value(db)
+        .key_typ
+        .as_ref()
+        .and_then(|key| key.resolve(db))
+        .map(|key| {
+          LazyTyp::eager(substitute_bound_variables(
+            db,
+            &key,
+            target_binder,
+            bindings,
+          ))
+        });
       let new_value = dict
         .value(db)
+        .value_typ
+        .as_ref()
         .and_then(|value| value.resolve(db))
         .map(|value| {
           LazyTyp::eager(substitute_bound_variables(
@@ -113,7 +125,8 @@ pub(crate) fn substitute_bound_variables<'db>(
     }
     TdTypEnum::TdSumTyp(sum) => {
       let new_members: Vec<LazyTyp<'db>> = sum
-        .members(db)
+        .value(db)
+        .members
         .iter()
         .map(|member| {
           member
@@ -133,7 +146,9 @@ pub(crate) fn substitute_bound_variables<'db>(
     }
     TdTypEnum::TdProductTyp(product) => {
       let new_fields: BTreeMap<String, LazyTyp<'db>> = product
-        .fields(db)
+        .value(db)
+        .fields
+        .clone()
         .into_iter()
         .map(|(name, lazy)| {
           let substituted = lazy
@@ -153,15 +168,16 @@ pub(crate) fn substitute_bound_variables<'db>(
       TdProductTyp::new(db, None, new_fields).into()
     }
     TdTypEnum::TdSchemaTyp(schema) => {
-      let vtable = schema.vtable(db);
+      let vtable = schema.value(db).vtable.clone();
       let has_variables = vtable.values().any(|func| {
-        let signature = func.signature(db);
-        signature.params(db).iter().any(|lazy| {
+        let signature = func.value(db).signature;
+        signature.value(db).params.iter().any(|lazy| {
           lazy
             .resolve(db)
             .is_some_and(|typ| contains_variable(db, &typ))
         }) || signature
-          .ret(db)
+          .value(db)
+          .ret
           .resolve(db)
           .is_some_and(|typ| contains_variable(db, &typ))
       });
@@ -171,9 +187,10 @@ pub(crate) fn substitute_bound_variables<'db>(
       let new_vtable: BTreeMap<String, TdFuncObj<'db>> = vtable
         .into_iter()
         .map(|(name, func)| {
-          let signature = func.signature(db);
+          let signature = func.value(db).signature;
           let new_params: Vec<LazyTyp<'db>> = signature
-            .params(db)
+            .value(db)
+            .params
             .iter()
             .filter_map(|param| {
               let resolved = param.resolve(db)?;
@@ -186,7 +203,8 @@ pub(crate) fn substitute_bound_variables<'db>(
             })
             .collect();
           let new_ret = signature
-            .ret(db)
+            .value(db)
+            .ret
             .resolve(db)
             .map(|resolved| {
               LazyTyp::eager(substitute_bound_variables(
@@ -196,37 +214,44 @@ pub(crate) fn substitute_bound_variables<'db>(
                 bindings,
               ))
             })
-            .unwrap_or(signature.ret(db));
-          let new_signature = FuncSignature::new(db, signature.typ_params(db), new_params, new_ret);
-          let new_func = TdFuncObj::new(db, name.clone(), new_signature, func.func(db));
+            .unwrap_or(signature.value(db).ret.clone());
+          let new_signature =
+            FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret);
+          let new_func =
+            TdFuncObj::new(db, name.clone(), new_signature, func.value(db).func.clone());
           (name, new_func)
         })
         .collect();
       TdSchemaTyp::new(
         db,
-        schema.name(db),
-        schema.builtins(db),
-        schema.fields(db),
+        schema.value(db).name.clone(),
+        schema.value(db).builtins.clone(),
+        schema.value(db).fields.clone(),
         new_vtable,
-        schema.parent(db),
-        schema.schema_typ_params(db),
+        schema.value(db).parent.clone(),
+        schema.value(db).schema_typ_params,
       )
       .into()
     }
     TdTypEnum::TdComputedTyp(computed) => {
       let new_args: Vec<TdTypEnum<'db>> = computed
-        .args(db)
+        .value(db)
+        .args
         .iter()
         .map(|arg| substitute_bound_variables(db, arg, target_binder, bindings))
         .collect();
-      let result = TdComputedTyp::new(db, computed.func(db), new_args);
+      let result = TdComputedTyp::new(db, computed.value(db).func, new_args);
       result.simplify(db)
     }
     // Existentials bind their own variables, substituting outer bindings would be incorrect
     TdTypEnum::TdExistentialTyp(_) => typ.clone(),
     TdTypEnum::TdMetatypeInstanceTyp(instance_typ) => {
-      let substituted =
-        substitute_bound_variables(db, &instance_typ.inner(db), target_binder, bindings);
+      let substituted = substitute_bound_variables(
+        db,
+        &instance_typ.value(db).inner.clone(),
+        target_binder,
+        bindings,
+      );
       let result = TdMetatypeInstanceTyp::new(db, substituted);
       // metatype_instance<lit<X>> -> X (normalize after substitution)
       result.resolve_to_typ(db).unwrap_or_else(|| result.into())
@@ -251,8 +276,8 @@ pub(crate) fn infer_bindings<'db>(
   ) {
     match param {
       TdTypEnum::TdBoundVariableTyp(bound_variable) => {
-        let binder = TdBoundVariableTyp::binder(*bound_variable, db);
-        let offset = TdBoundVariableTyp::offset(*bound_variable, db);
+        let binder = (*bound_variable).value(db).binder.clone();
+        let offset = (*bound_variable).value(db).offset;
         bindings
           .entry((binder, offset))
           .and_modify(|existing| {
@@ -272,20 +297,21 @@ pub(crate) fn infer_bindings<'db>(
       TdTypEnum::TdFreeVariableTyp(_) | TdTypEnum::TdExistentialVariableTyp(_) => {}
       TdTypEnum::TdFuncTyp(func_param) => {
         if let TdTypEnum::TdFuncTyp(func_arg) = arg {
-          let param_signature = func_param.signature(db);
-          let arg_signature = func_arg.signature(db);
+          let param_signature = func_param.value(db).signature;
+          let arg_signature = func_arg.value(db).signature;
           for (param_lazy, arg_lazy) in param_signature
-            .params(db)
+            .value(db)
+            .params
             .iter()
-            .zip(arg_signature.params(db).iter())
+            .zip(arg_signature.value(db).params.iter())
           {
             if let (Some(param), Some(arg)) = (param_lazy.resolve(db), arg_lazy.resolve(db)) {
               infer_from_pair(db, &param, &arg, bindings);
             }
           }
           if let (Some(param_ret), Some(arg_ret)) = (
-            param_signature.ret(db).resolve(db),
-            arg_signature.ret(db).resolve(db),
+            param_signature.value(db).ret.resolve(db),
+            arg_signature.value(db).ret.resolve(db),
           ) {
             infer_from_pair(db, &param_ret, &arg_ret, bindings);
           }
@@ -335,16 +361,20 @@ pub fn substitute_variables<'db>(
       if let Some(binding) = bindings.get(bound_variable) {
         binding.resolve(db).unwrap_or_else(|| typ.clone())
       } else {
-        TdBoundVariableTyp::upper_bound(*bound_variable, db)
+        (*bound_variable)
+          .value(db)
+          .upper_bound
+          .clone()
           .resolve(db)
           .unwrap_or_else(|| typ.clone())
       }
     }
     TdTypEnum::TdFreeVariableTyp(_) | TdTypEnum::TdExistentialVariableTyp(_) => typ.clone(),
     TdTypEnum::TdFuncTyp(func) => {
-      let signature = func.signature(db);
+      let signature = func.value(db).signature;
       let new_params: Vec<TdTypEnum<'db>> = signature
-        .params(db)
+        .value(db)
+        .params
         .iter()
         .filter_map(|param| {
           let resolved = param.resolve(db)?;
@@ -352,7 +382,8 @@ pub fn substitute_variables<'db>(
         })
         .collect();
       let new_ret = signature
-        .ret(db)
+        .value(db)
+        .ret
         .resolve(db)
         .map(|resolved| substitute_variables(db, &resolved, bindings))
         .unwrap_or_else(|| typ.clone());
@@ -369,11 +400,15 @@ pub fn substitute_variables<'db>(
     }
     TdTypEnum::TdDictTyp(dict) => {
       let new_key = dict
-        .key(db)
+        .value(db)
+        .key_typ
+        .as_ref()
         .and_then(|key| key.resolve(db))
         .map(|key| LazyTyp::eager(substitute_variables(db, &key, bindings)));
       let new_value = dict
         .value(db)
+        .value_typ
+        .as_ref()
         .and_then(|value| value.resolve(db))
         .map(|value| LazyTyp::eager(substitute_variables(db, &value, bindings)));
       if new_key.is_some() || new_value.is_some() {
@@ -383,7 +418,8 @@ pub fn substitute_variables<'db>(
     }
     TdTypEnum::TdSumTyp(sum) => {
       let new_members: Vec<LazyTyp<'db>> = sum
-        .members(db)
+        .value(db)
+        .members
         .iter()
         .map(|member| {
           member
@@ -396,7 +432,9 @@ pub fn substitute_variables<'db>(
     }
     TdTypEnum::TdProductTyp(product) => {
       let new_fields: BTreeMap<String, LazyTyp<'db>> = product
-        .fields(db)
+        .value(db)
+        .fields
+        .clone()
         .into_iter()
         .map(|(name, lazy)| {
           let substituted = lazy
@@ -409,22 +447,23 @@ pub fn substitute_variables<'db>(
       TdProductTyp::new(db, None, new_fields).into()
     }
     TdTypEnum::TdMetatypeInstanceTyp(instance_typ) => {
-      let substituted = substitute_variables(db, &instance_typ.inner(db), bindings);
+      let substituted = substitute_variables(db, &instance_typ.value(db).inner.clone(), bindings);
       let result = TdMetatypeInstanceTyp::new(db, substituted);
       // metatype_instance<lit<X>> -> X (normalize after substitution)
       result.resolve_to_typ(db).unwrap_or_else(|| result.into())
     }
     TdTypEnum::TdSchemaTyp(schema) => {
-      let vtable = schema.vtable(db);
+      let vtable = schema.value(db).vtable.clone();
       // Check for variables in eager types only (skip lazy to avoid resolving self-references)
       let has_variables = vtable.values().any(|func| {
-        let signature = func.signature(db);
-        signature.params(db).iter().any(|lazy| {
+        let signature = func.value(db).signature;
+        signature.value(db).params.iter().any(|lazy| {
           lazy
             .resolve(db)
             .is_some_and(|typ| contains_variable(db, &typ))
         }) || signature
-          .ret(db)
+          .value(db)
+          .ret
           .resolve(db)
           .is_some_and(|typ| contains_variable(db, &typ))
       });
@@ -434,9 +473,10 @@ pub fn substitute_variables<'db>(
       let new_vtable: BTreeMap<String, TdFuncObj<'db>> = vtable
         .into_iter()
         .map(|(name, func)| {
-          let signature = func.signature(db);
+          let signature = func.value(db).signature;
           let new_params: Vec<LazyTyp<'db>> = signature
-            .params(db)
+            .value(db)
+            .params
             .iter()
             .filter_map(|param| {
               let resolved = param.resolve(db)?;
@@ -446,17 +486,20 @@ pub fn substitute_variables<'db>(
             })
             .collect();
           let new_ret = signature
-            .ret(db)
+            .value(db)
+            .ret
             .resolve(db)
             .map(|resolved| LazyTyp::eager(substitute_variables(db, &resolved, bindings)))
-            .unwrap_or(signature.ret(db));
-          let new_signature = FuncSignature::new(db, signature.typ_params(db), new_params, new_ret);
-          let new_func = TdFuncObj::new(db, name.clone(), new_signature, func.func(db));
+            .unwrap_or(signature.value(db).ret.clone());
+          let new_signature =
+            FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret);
+          let new_func =
+            TdFuncObj::new(db, name.clone(), new_signature, func.value(db).func.clone());
           (name, new_func)
         })
         .collect();
       let new_name = {
-        let base = schema.name(db);
+        let base = schema.value(db).name.clone();
         let substituted_display: Vec<String> = bindings
           .values()
           .filter_map(|lazy| lazy.resolve(db))
@@ -479,10 +522,10 @@ pub fn substitute_variables<'db>(
       TdSchemaTyp::new(
         db,
         new_name,
-        schema.builtins(db),
-        schema.fields(db),
+        schema.value(db).builtins.clone(),
+        schema.value(db).fields.clone(),
         new_vtable,
-        schema.parent(db),
+        schema.value(db).parent.clone(),
         None,
       )
       .into()
@@ -490,11 +533,12 @@ pub fn substitute_variables<'db>(
     // Substitute args, then simplify (resolve if all args are now concrete)
     TdTypEnum::TdComputedTyp(computed) => {
       let new_args: Vec<TdTypEnum<'db>> = computed
-        .args(db)
+        .value(db)
+        .args
         .iter()
         .map(|arg| substitute_variables(db, arg, bindings))
         .collect();
-      let result = TdComputedTyp::new(db, computed.func(db), new_args);
+      let result = TdComputedTyp::new(db, computed.value(db).func, new_args);
       result.simplify(db)
     }
     TdTypEnum::TdExistentialTyp(_) => typ.clone(),
@@ -507,10 +551,11 @@ pub fn contains_variable<'db>(db: &'db TypedownDatabase, typ: &TdTypEnum<'db>) -
   match typ {
     TdTypEnum::TdBoundVariableTyp(_) => true,
     TdTypEnum::TdMetatypeInstanceTyp(instance_typ) => {
-      contains_variable(db, &instance_typ.inner(db))
+      contains_variable(db, &instance_typ.value(db).inner)
     }
     TdTypEnum::TdSumTyp(sum) => sum
-      .members(db)
+      .value(db)
+      .members
       .iter()
       .filter_map(|member| member.as_eager())
       .any(|member| contains_variable(db, &member)),
@@ -519,7 +564,8 @@ pub fn contains_variable<'db>(db: &'db TypedownDatabase, typ: &TdTypEnum<'db>) -
       .and_then(|element| element.as_eager())
       .is_some_and(|element| contains_variable(db, &element)),
     TdTypEnum::TdComputedTyp(computed) => computed
-      .args(db)
+      .value(db)
+      .args
       .iter()
       .any(|arg| contains_variable(db, arg)),
     _ => false,
@@ -716,7 +762,14 @@ mod tests {
 
     if let TdTypEnum::TdFuncTyp(func) = result {
       assert_eq!(
-        func.signature(&db).ret(&db).resolve(&db).unwrap(),
+        func
+          .value(&db)
+          .signature
+          .value(&db)
+          .ret
+          .clone()
+          .resolve(&db)
+          .unwrap(),
         string_typ
       );
     } else {
@@ -811,9 +864,14 @@ mod tests {
     let call_result = func.call_typ(&db, vec![string_typ.clone()]);
     assert!(call_result.diagnostics.is_empty());
     let instantiated = call_result.signature.unwrap();
-    assert_eq!(instantiated.ret(&db).resolve(&db).unwrap(), string_typ);
     assert_eq!(
-      instantiated.params(&db)[0].resolve(&db).unwrap(),
+      instantiated.value(&db).ret.clone().resolve(&db).unwrap(),
+      string_typ
+    );
+    assert_eq!(
+      instantiated.value(&db).params.clone()[0]
+        .resolve(&db)
+        .unwrap(),
       string_typ
     );
   }
@@ -881,7 +939,7 @@ mod tests {
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
     let bound_variable_u_typ: TdTypEnum = bound_variable_u.into();
 
-    // <T, U>(T) -> U — U is not constrained by arguments
+    // <T, U>(T) -> U - U is not constrained by arguments
     let typ_params = TypParams::new(&db, vec![bound_variable_t, bound_variable_u], vec![]);
     let signature = FuncSignature::new(
       &db,
@@ -897,7 +955,9 @@ mod tests {
       call_result
         .signature
         .unwrap()
-        .ret(&db)
+        .value(&db)
+        .ret
+        .clone()
         .resolve(&db)
         .unwrap(),
       obj_typ
@@ -906,7 +966,7 @@ mod tests {
 
   /* iterative inference */
 
-  // filter: <T>(list[T], (T) -> bool) -> list[T] — T is inferred from the list arg first
+  // filter: <T>(list[T], (T) -> bool) -> list[T] - T is inferred from the list arg first
   // and then confirmed from the closure arg in a second round
   #[test]
   fn call_typ_should_infer_iteratively_when_closure_param_depends_on_list_arg() {
@@ -953,21 +1013,23 @@ mod tests {
     let instantiated = call_result.signature.unwrap();
     assert_eq!(
       instantiated
-        .ret(&db)
+        .value(&db)
+        .ret
+        .clone()
         .resolve(&db)
         .unwrap()
         .display_name(&db),
       list_of_string.display_name(&db)
     );
     assert_eq!(
-      instantiated.params(&db)[0]
+      instantiated.value(&db).params.clone()[0]
         .resolve(&db)
         .unwrap()
         .display_name(&db),
       list_of_string.display_name(&db)
     );
     assert_eq!(
-      instantiated.params(&db)[1]
+      instantiated.value(&db).params.clone()[1]
         .resolve(&db)
         .unwrap()
         .display_name(&db),
@@ -980,7 +1042,7 @@ mod tests {
     );
   }
 
-  // filter: <T>((T) -> bool, list[T]) — T is discoverable even when the list arg comes second
+  // filter: <T>((T) -> bool, list[T]) - T is discoverable even when the list arg comes second
   #[test]
   fn call_typ_should_infer_iteratively_when_list_arg_comes_after_closure() {
     let db = make_db();
@@ -1026,7 +1088,9 @@ mod tests {
     let instantiated = call_result.signature.unwrap();
     assert_eq!(
       instantiated
-        .ret(&db)
+        .value(&db)
+        .ret
+        .clone()
         .resolve(&db)
         .unwrap()
         .display_name(&db),
@@ -1034,7 +1098,7 @@ mod tests {
     );
   }
 
-  // ((x) -> (y) -> x)(number)("hello") — the return of the outer call is a function,
+  // ((x) -> (y) -> x)(number)("hello") - the return of the outer call is a function,
   // calling that with string gives back number
   #[test]
   fn call_typ_should_support_nested_generic_closures() {
@@ -1087,7 +1151,7 @@ mod tests {
     let first_sig = first_result
       .signature
       .expect("first call should return a signature");
-    let first_ret = first_sig.ret(&db).resolve(&db).unwrap();
+    let first_ret = first_sig.value(&db).ret.clone().resolve(&db).unwrap();
     assert!(
       first_ret.as_td_func_typ().is_some(),
       "first call result should be a function, got {}",
@@ -1105,7 +1169,13 @@ mod tests {
       .signature
       .expect("second call should return a signature");
     assert_eq!(
-      second_sig.ret(&db).resolve(&db).unwrap().display_name(&db),
+      second_sig
+        .value(&db)
+        .ret
+        .clone()
+        .resolve(&db)
+        .unwrap()
+        .display_name(&db),
       number_typ.display_name(&db),
       "second call result should be number"
     );

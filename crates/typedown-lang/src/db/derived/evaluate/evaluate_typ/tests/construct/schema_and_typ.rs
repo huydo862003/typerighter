@@ -17,7 +17,10 @@ use crate::tests::utils::obj::render_obj;
 #[test]
 fn schema_typ_should_contain_declared_fields() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -35,7 +38,7 @@ diagnostics: []"#
 #[test]
 fn typ_typ_should_wrap_schema_from_type_file() {
   let (db, project, target_file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-  let root = parse_file(&db, project, target_file).ast(&db);
+  let root = parse_file(&db, project, target_file).value(&db).ast.clone();
   let scope = get_file_runtime_scope(&db, project, target_file);
   let mut diagnostics = vec![];
   let value_str = match construct_from_node(&db, root, scope, &mut diagnostics) {
@@ -56,8 +59,9 @@ diagnostics: []"#
 // TdTypTyp construct with no args returns None
 #[test]
 fn typ_typ_should_reject_non_schema_obj() {
-  let (db, _, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
-  let obj = TdTypTyp::get(&db).construct(&db, make_project(&db), vec![]);
+  let (mut db, _, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+  let project = make_project(&mut db);
+  let obj = TdTypTyp::get(&db).construct(&db, project, vec![]);
   let output = match obj {
     Some(value) => format!(
       "Some({})",

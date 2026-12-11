@@ -15,12 +15,12 @@ use crate::rpc::contract::{RpcResult, TdContentSummary, TdFileMetadata, TdIcon};
 pub(in crate::rpc::server) fn list_files_grouped_by_schema(
   analysis: &Analysis,
 ) -> RpcResult<BTreeMap<String, Vec<TdContentSummary>>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let root_dir = config.value(db).root_dir.clone();
+  let files = project.value(db).files.clone();
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files

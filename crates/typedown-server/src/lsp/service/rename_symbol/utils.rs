@@ -35,11 +35,11 @@ pub fn collect_reference_edits(
   new_absolute: &Path,
   root_dir: &Path,
 ) -> BTreeMap<PathBuf, Vec<TextEdit>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let mut edits: BTreeMap<PathBuf, Vec<TextEdit>> = BTreeMap::new();
 
   for reference in references {
-    let Some(ref_path) = reference.node.file.handle(db).path().cloned() else {
+    let Some(ref_path) = reference.node.file.value(db).handle.clone().path().cloned() else {
       continue;
     };
     let Some(ref_rope) = analysis.file_rope(&ref_path) else {
@@ -221,7 +221,12 @@ fn find_reference_link_label_at_offset(
   file: File,
   offset: usize,
 ) -> Option<(RedNode, String)> {
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let label_node = find_ancestor(&node, SyntaxKind::MdLinkLabel)?;
   let label = label_node.text().trim().to_lowercase();
@@ -258,7 +263,12 @@ pub fn rename_reference_link_label(
     return None;
   }
   let (_, target_label) = find_reference_link_label_at_offset(db, project, file, offset)?;
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let mut edits = Vec::new();
   collect_matching_label_edits(&root, &target_label, rope, new_name, &mut edits);
   if edits.is_empty() {
@@ -314,7 +324,12 @@ pub fn heading_at_offset(
 ) -> Option<(Symbol, Range)> {
   let symbol = find_heading_symbol_at_offset(db, project, file, offset)?;
 
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let heading_node = find_ancestor(&node, SyntaxKind::MdHeading)?;
   let heading = MdHeading::cast(heading_node)?;
@@ -351,7 +366,12 @@ pub fn block_id_at_offset(
 ) -> Option<(Symbol, Range)> {
   let symbol = find_block_id_symbol_at_offset(db, project, file, offset)?;
 
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let block_id_node = if node.kind() == SyntaxKind::MdBlockId {
     node
@@ -375,14 +395,14 @@ pub fn collect_wiki_fragment_edits(
   references: &[Reference],
   fragment_new_text: &str,
 ) -> BTreeMap<PathBuf, Vec<TextEdit>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let mut edits: BTreeMap<PathBuf, Vec<TextEdit>> = BTreeMap::new();
 
   for reference in references {
     if reference.kind != ReferenceKind::WikiLink {
       continue;
     }
-    let Some(ref_path) = reference.node.file.handle(db).path().cloned() else {
+    let Some(ref_path) = reference.node.file.value(db).handle.clone().path().cloned() else {
       continue;
     };
     let Some(ref_rope) = analysis.file_rope(&ref_path) else {

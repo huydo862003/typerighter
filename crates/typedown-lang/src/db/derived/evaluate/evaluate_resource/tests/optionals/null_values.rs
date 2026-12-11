@@ -8,7 +8,10 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn null_value_should_evaluate_to_null_obj() {
   let (db, project, file) = load_local_vault(file!(), "null_type", "null_value.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_resource(&db, symbol, false);
   assert_eq!(
     output,

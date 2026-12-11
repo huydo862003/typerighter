@@ -1,3 +1,4 @@
+use typedown_incremental::QueryDependencyId;
 #[cfg(test)]
 mod tests;
 mod utils;
@@ -9,14 +10,13 @@ use super::{TdObjEnum, TdTypEnum};
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_date_typ, get_datetime_typ, get_time_typ};
 use crate::db::types::Project;
-use typedown_incremental::Id;
 pub(crate) use utils::{
   is_valid_iso_date, is_valid_iso_datetime, is_valid_iso_time, normalize_to_iso_date,
 };
 
 // DateTime
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdDateTimeTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdDateTimeTyp<'db> {
@@ -49,7 +49,7 @@ impl<'db> TdStaticTyp<'db> for TdDateTimeTyp<'db> {
   ) -> Option<TdObjEnum<'db>> {
     let arg = args.into_iter().next()?;
     let string_obj = arg.as_td_string_obj()?;
-    let value = string_obj.value(db);
+    let value = string_obj.value(db).value.clone();
     if is_valid_iso_datetime(&value) {
       return Some(TdDateTimeObj::new(db, value).into());
     }
@@ -63,7 +63,7 @@ impl<'db> TdDateTimeTyp<'db> {
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdDateTimeObj<'db> {
   pub value: String,
 }
@@ -82,39 +82,39 @@ impl<'db> TdRuntimeObj<'db> for TdDateTimeObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db)
+    self.value(db).value.clone()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateTimeObj(other) = other {
-      self.value(db) == other.value(db)
+      self.value(db).value.clone() == other.value(db).value.clone()
     } else {
       self.as_id() == other.as_id()
     }
   }
   fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateTimeObj(other) = other {
-      self.value(db) < other.value(db)
+      self.value(db).value < other.value(db).value
     } else {
       self.as_id() < other.as_id()
     }
   }
   fn gt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateTimeObj(other) = other {
-      self.value(db) > other.value(db)
+      self.value(db).value > other.value(db).value
     } else {
       self.as_id() > other.as_id()
     }
   }
   fn le(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateTimeObj(other) = other {
-      self.value(db) <= other.value(db)
+      self.value(db).value <= other.value(db).value
     } else {
       self.as_id() <= other.as_id()
     }
   }
   fn ge(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateTimeObj(other) = other {
-      self.value(db) >= other.value(db)
+      self.value(db).value >= other.value(db).value
     } else {
       self.as_id() >= other.as_id()
     }
@@ -123,7 +123,7 @@ impl<'db> TdRuntimeObj<'db> for TdDateTimeObj<'db> {
 
 // Date
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdDateTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdDateTyp<'db> {
@@ -156,7 +156,7 @@ impl<'db> TdStaticTyp<'db> for TdDateTyp<'db> {
   ) -> Option<TdObjEnum<'db>> {
     let arg = args.into_iter().next()?;
     let string_obj = arg.as_td_string_obj()?;
-    let value = string_obj.value(db);
+    let value = string_obj.value(db).value.clone();
     if let Some(canonical) = normalize_to_iso_date(&value) {
       return Some(TdDateObj::new(db, canonical).into());
     }
@@ -170,7 +170,7 @@ impl<'db> TdDateTyp<'db> {
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdDateObj<'db> {
   pub value: String,
 }
@@ -189,39 +189,39 @@ impl<'db> TdRuntimeObj<'db> for TdDateObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db)
+    self.value(db).value.clone()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateObj(other) = other {
-      self.value(db) == other.value(db)
+      self.value(db).value.clone() == other.value(db).value.clone()
     } else {
       self.as_id() == other.as_id()
     }
   }
   fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateObj(other) = other {
-      self.value(db) < other.value(db)
+      self.value(db).value < other.value(db).value
     } else {
       self.as_id() < other.as_id()
     }
   }
   fn gt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateObj(other) = other {
-      self.value(db) > other.value(db)
+      self.value(db).value > other.value(db).value
     } else {
       self.as_id() > other.as_id()
     }
   }
   fn le(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateObj(other) = other {
-      self.value(db) <= other.value(db)
+      self.value(db).value <= other.value(db).value
     } else {
       self.as_id() <= other.as_id()
     }
   }
   fn ge(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateObj(other) = other {
-      self.value(db) >= other.value(db)
+      self.value(db).value >= other.value(db).value
     } else {
       self.as_id() >= other.as_id()
     }
@@ -230,7 +230,7 @@ impl<'db> TdRuntimeObj<'db> for TdDateObj<'db> {
 
 // Time
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdTimeTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdTimeTyp<'db> {
@@ -263,7 +263,7 @@ impl<'db> TdStaticTyp<'db> for TdTimeTyp<'db> {
   ) -> Option<TdObjEnum<'db>> {
     let arg = args.into_iter().next()?;
     let string_obj = arg.as_td_string_obj()?;
-    let value = string_obj.value(db);
+    let value = string_obj.value(db).value.clone();
     if is_valid_iso_time(&value) {
       return Some(TdTimeObj::new(db, value).into());
     }
@@ -277,7 +277,7 @@ impl<'db> TdTimeTyp<'db> {
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdTimeObj<'db> {
   pub value: String,
 }
@@ -296,39 +296,39 @@ impl<'db> TdRuntimeObj<'db> for TdTimeObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db)
+    self.value(db).value.clone()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdTimeObj(other) = other {
-      self.value(db) == other.value(db)
+      self.value(db).value.clone() == other.value(db).value.clone()
     } else {
       self.as_id() == other.as_id()
     }
   }
   fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdTimeObj(other) = other {
-      self.value(db) < other.value(db)
+      self.value(db).value < other.value(db).value
     } else {
       self.as_id() < other.as_id()
     }
   }
   fn gt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdTimeObj(other) = other {
-      self.value(db) > other.value(db)
+      self.value(db).value > other.value(db).value
     } else {
       self.as_id() > other.as_id()
     }
   }
   fn le(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdTimeObj(other) = other {
-      self.value(db) <= other.value(db)
+      self.value(db).value <= other.value(db).value
     } else {
       self.as_id() <= other.as_id()
     }
   }
   fn ge(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdTimeObj(other) = other {
-      self.value(db) >= other.value(db)
+      self.value(db).value >= other.value(db).value
     } else {
       self.as_id() >= other.as_id()
     }

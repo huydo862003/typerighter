@@ -48,11 +48,15 @@ pub fn typecheck_schema<'db>(
 
   // 4. Other nodes (expressions, nested mappings): standard typecheck flow
   let typ_result = actual_node_typ(db, project_node.clone());
-  let mut diagnostics = typ_result.diagnostics(db).clone();
+  let mut diagnostics = typ_result.value(db).diagnostics.clone();
 
-  let declared_typ = match expected_node_typ(db, project_node.clone()).typ(db) {
+  let declared_typ = match expected_node_typ(db, project_node.clone())
+    .value(db)
+    .typ
+    .clone()
+  {
     Some(typ) => typ,
-    None => match typ_result.typ(db) {
+    None => match typ_result.value(db).typ.clone() {
       Some(typ) => typ,
       None => return TypecheckResult::new(db, diagnostics),
     },
@@ -76,8 +80,8 @@ fn typecheck_schema_top_level<'db>(
     // 1. Validate _type/_extends resolve to schema symbols
     if key == "_type" || key == "_extends" {
       let resolved = referee(db, value_node.clone());
-      if let Some(symbol) = resolved.value(db)
-        && !symbol.kind(db).is_schema()
+      if let Some(symbol) = resolved.value(db).value
+        && !symbol.value(db).kind.is_schema()
       {
         let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
         diagnostics.push(
@@ -128,7 +132,7 @@ fn typecheck_schema_top_level<'db>(
 
     // 3. Other entries: recurse normally
     let result = typecheck(db, value_node.clone());
-    diagnostics.extend(result.diagnostics(db).iter().cloned());
+    diagnostics.extend(result.value(db).diagnostics.iter().cloned());
   }
 
   TypecheckResult::new(db, diagnostics)
@@ -147,14 +151,17 @@ fn typecheck_descriptor_fields(
   for (field_key, field_value_node) in &fields {
     // 1. Recurse into value to catch body errors (e.g., 1 + true)
     let typecheck_result = typecheck(db, field_value_node.clone());
-    diagnostics.extend(typecheck_result.diagnostics(db).iter().cloned());
+    diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
 
     // 2. Check actual type against expected type
     let actual_result = actual_node_typ(db, field_value_node.clone());
-    diagnostics.extend(actual_result.diagnostics(db).iter().cloned());
+    diagnostics.extend(actual_result.value(db).diagnostics.iter().cloned());
 
-    let expected_typ = expected_node_typ(db, field_value_node.clone()).typ(db);
-    let actual_typ = actual_result.typ(db);
+    let expected_typ = expected_node_typ(db, field_value_node.clone())
+      .value(db)
+      .typ
+      .clone();
+    let actual_typ = actual_result.value(db).typ.clone();
 
     if let (Some(expected), Some(actual)) = (expected_typ, actual_typ)
       && !is_subtyp_of(db, &actual, &expected)

@@ -19,13 +19,13 @@ use crate::lsp::service::rename_symbol::utils::{
 use crate::lsp::service::utils::symbol::{CursorSymbol, find_symbol_at_cursor, symbol_file_path};
 
 pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
   let new_name = params.new_name.trim();
 
   // Locate the file and offset of the rename request
   let path = uri_to_path(&params.text_document_position.text_document.uri)?;
-  let file = *project.files(db).get(&path)?;
+  let file = *project.value(db).files.clone().get(&path)?;
   let rope = analysis.file_rope(&path)?;
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position.position)?;
 
@@ -58,7 +58,7 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
   // Resolve to the underlying symbol
   let symbol = match &rename_symbol {
     CursorSymbol::MdLinkUrl { target_file, .. } => {
-      file_symbol(db, project, *target_file).value(db)?
+      file_symbol(db, project, *target_file).value(db).value?
     }
     _ => {
       let syntax = match &rename_symbol {
@@ -66,20 +66,22 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
         CursorSymbol::Identifier { ident_node } => ident_node.syntax().clone(),
         CursorSymbol::MdLinkUrl { .. } => unreachable!(),
       };
-      referee(db, ProjectRedNode::new(project, file, syntax)).value(db)?
+      referee(db, ProjectRedNode::new(project, file, syntax))
+        .value(db)
+        .value?
     }
   };
 
   // Builtins cannot be renamed
   if matches!(
-    symbol.kind(db),
+    symbol.value(db).kind.clone(),
     SymbolKind::BuiltinMacro(_) | SymbolKind::BuiltinSchema(_)
   ) {
     return None;
   }
 
   let old_path = symbol_file_path(db, symbol)?;
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
 
   // Compute new file path and identifier stem based on rename kind
   let (new_path, new_stem) = match &rename_symbol {
@@ -110,7 +112,7 @@ fn rename_heading_or_block_id(
   def_new_text: &str,
   fragment_new_text: &str,
 ) -> Option<WorkspaceEdit> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   // Edit for the definition itself
@@ -153,7 +155,7 @@ fn compute_fref_target(new_name: &str, root_dir: &Path) -> (PathBuf, String) {
 }
 
 fn compute_ident_target(
-  db: &dyn typedown_incremental::QueryDatabase,
+  db: &typedown_lang::db::TypedownDatabase,
   new_name: &str,
   symbol: typedown_lang::db::types::Symbol,
   old_path: &Path,
@@ -163,7 +165,10 @@ fn compute_ident_target(
     .file_name()
     .and_then(|name| Path::new(name).extension())
     .is_some();
-  let is_schema = matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(_, _));
+  let is_schema = matches!(
+    symbol.value(db).kind.clone(),
+    SymbolKind::UserDefinedSchema(_, _)
+  );
   // Schemas must have a content file extension
   if is_schema && has_extension && !is_content_file(new_path) {
     return None;

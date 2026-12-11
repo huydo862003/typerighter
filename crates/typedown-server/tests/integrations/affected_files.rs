@@ -1,15 +1,12 @@
-use typedown_incremental::InputId;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
-use typedown_lang::db::types::Project;
 
 use super::utils::{get_affected_paths, get_shared_example_db};
 
 // alice.td is referenced by several tasks, milestones, and projects
 #[test]
 fn affected_files_should_include_direct_referrers() {
-  let db = get_shared_example_db();
-  let project = Project::iter(db).into_iter().next().unwrap();
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let (db, project) = get_shared_example_db();
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   let alice_path = root_dir.join("people/alice.td");
 
   let mut affected = get_affected_paths(db, project, &alice_path, &root_dir);
@@ -34,9 +31,8 @@ fn affected_files_should_include_direct_referrers() {
 // A file with no incoming references returns empty
 #[test]
 fn affected_files_should_be_empty_for_unreferenced_file() {
-  let db = get_shared_example_db();
-  let project = Project::iter(db).into_iter().next().unwrap();
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let (db, project) = get_shared_example_db();
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   let index_path = root_dir.join("index.td");
 
   let affected = get_affected_paths(db, project, &index_path, &root_dir);
@@ -52,9 +48,8 @@ fn affected_files_should_be_empty_for_unreferenced_file() {
 // - mobile-app.td uses MobileProject
 #[test]
 fn affected_files_should_propagate_schema_and_subtype_dependents() {
-  let db = get_shared_example_db();
-  let project = Project::iter(db).into_iter().next().unwrap();
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let (db, project) = get_shared_example_db();
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   let project_schema_path = root_dir.join("_types/tracker/Project.td");
 
   let mut affected = get_affected_paths(db, project, &project_schema_path, &root_dir);
@@ -79,9 +74,8 @@ fn affected_files_should_propagate_schema_and_subtype_dependents() {
 // Transitive: if A references B and B references C, changing C affects both A and B
 #[test]
 fn affected_files_should_include_transitive_referrers() {
-  let db = get_shared_example_db();
-  let project = Project::iter(db).into_iter().next().unwrap();
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let (db, project) = get_shared_example_db();
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   // alice references implement-auth; milestones reference alice
   // so changing implement-auth should transitively affect milestones via alice
   let auth_path = root_dir.join("tasks/implement-auth.td");

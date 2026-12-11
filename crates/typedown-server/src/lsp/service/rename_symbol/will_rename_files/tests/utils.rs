@@ -70,12 +70,12 @@ pub(super) fn setup_with_extra_files(
   let root = get_vault_root();
   let types_root = root.join("_types");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -83,7 +83,7 @@ pub(super) fn setup_with_extra_files(
     ),
   );
   let person_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       types_root.join("Person.td"),
       SCHEMA_PERSON.to_string(),
@@ -91,7 +91,7 @@ pub(super) fn setup_with_extra_files(
     ),
   );
   let alice_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("alice.td"),
       CONTENT_ALICE.to_string(),
@@ -99,7 +99,7 @@ pub(super) fn setup_with_extra_files(
     ),
   );
   let editing_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("file.td"),
       editing_content.to_string(),
@@ -117,15 +117,15 @@ pub(super) fn setup_with_extra_files(
   for (relative_path, content) in extra_files {
     let path = root.join(relative_path);
     let file = File::new(
-      &db,
+      &mut db,
       FileHandle::Content(path.clone(), content.to_string(), FileMetadata::default()),
     );
     files.insert(path, file);
   }
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

@@ -16,7 +16,7 @@ fn typecheck_should_produce_no_errors_for_valid_list_sum() {
 fn typecheck_should_flag_invalid_list_sum() {
   let input = "invalid_list_sum.td";
   let expected_output =
-    r#"[field-typ-mismatch] Field 'tags' type mismatch: expected string | number"#;
+    r#"[field-typ-mismatch] Field 'tags' type mismatch: expected number | string"#;
   let output = typecheck_file("typecheck/narrow_vault", input);
   assert_eq!(output, expected_output);
 }
@@ -76,7 +76,7 @@ fn typecheck_should_produce_no_errors_for_mixed_union_with_number() {
 fn typecheck_should_flag_invalid_value_for_mixed_union() {
   let input = "mixed_union_invalid.td";
   let expected_output =
-    r#"[field-typ-mismatch] Field 'value' type mismatch: expected string | number | "special""#;
+    r#"[field-typ-mismatch] Field 'value' type mismatch: expected "special" | number | string"#;
   let output = typecheck_file("typecheck/narrow_vault", input);
   assert_eq!(output, expected_output);
 }

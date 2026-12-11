@@ -8,7 +8,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_bool_typ, get_number_typ, get_string_typ};
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp, LitValue};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdLitTyp<'db> {
   pub value: LitValue<'db>,
 }
@@ -30,9 +30,9 @@ impl<'db> TdRuntimeObj<'db> for TdLitTyp<'db> {
 
 impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    match self.value(db) {
+    match &self.value(db).value {
       LitValue::String(string) => format!("\"{}\"", string),
-      LitValue::Number(number) => number,
+      LitValue::Number(number) => number.clone(),
       LitValue::Bool(bool) => bool.to_string(),
       LitValue::Typ(typ) => format!("literal<{}>", typ.display_name(db)),
     }
@@ -73,7 +73,7 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
 
 impl<'db> TdLitTyp<'db> {
   pub fn underlying_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    match self.value(db) {
+    match &self.value(db).value {
       LitValue::String(_) => get_string_typ(db).into(),
       LitValue::Number(_) => get_number_typ(db).into(),
       LitValue::Bool(_) => get_bool_typ(db).into(),

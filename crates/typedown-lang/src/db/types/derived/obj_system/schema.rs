@@ -1,13 +1,10 @@
 use hashbrown::HashMap;
 use std::collections::BTreeMap;
-use std::hash::Hasher;
 use typedown_incremental::query_derived;
-use typedown_incremental::{Fingerprint, QueryDatabase, StableHash, StableHasher};
 
 use super::base::{
   BUILTIN_TO_STRING, PROTOCOL_CALL, PROTOCOL_INDEX, TdRuntimeObj, TdStaticTyp, TdTypTyp,
 };
-use super::bound_variable::TdBoundVariableTyp;
 use super::func::TdFuncObj;
 use super::null::TdNullObj;
 use super::product::{PropertyDescriptor, TdProductTyp};
@@ -33,7 +30,7 @@ use typedown_types::either::Either;
 
 // The metatype of all schema types
 // schema is to TdSchemaType as type is to TdTypeType
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdSchemaMetaTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdSchemaMetaTyp<'db> {
@@ -73,7 +70,9 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
                 LazyTyp::eager(get_schema_prop_typ(db).into()),
               ],
             )
-            .typ(db),
+            .value(db)
+            .typ
+            .clone(),
         ),
         LazyTyp::eager(TdTypEnum::TdNullTyp(get_null_typ(db))),
       ],
@@ -95,7 +94,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
 
 // Named opaque type with methods, construction, and nominal subtyping
 // Analogous to a class in JS
-#[query_derived(custom_hash)]
+#[query_derived(TypedownDatabase)]
 pub struct TdSchemaTyp<'db> {
   pub name: String,
   pub builtins: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
@@ -106,21 +105,6 @@ pub struct TdSchemaTyp<'db> {
 }
 
 // Schema types are uniquely identified by name
-impl<'db> StableHash for TdSchemaTyp<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    let storage = unsafe { db.storage() };
-    let cache_key = (Self::ingredient_start_index(), self.0);
-    if let Some(cached) = storage.derived_fingerprints.get(&cache_key) {
-      Hasher::write(hasher, &cached.0);
-      return;
-    }
-    let mut inner_hasher = StableHasher::new();
-    Self::try_name(*self, db).stable_hash(db, &mut inner_hasher);
-    let fingerprint = typedown_incremental::Fingerprint::from_hasher(inner_hasher);
-    storage.derived_fingerprints.insert(cache_key, fingerprint);
-    Hasher::write(hasher, &fingerprint.0);
-  }
-}
 
 impl<'db> TdRuntimeObj<'db> for TdSchemaTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
@@ -130,10 +114,13 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaTyp<'db> {
     None
   }
   fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.builtins(db).get(key).cloned() {
+    match self.value(db).builtins.get(key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-        evaluate_node(db, project_node, file_scope).value(db)
+        evaluate_node(db, project_node, file_scope)
+          .value(db)
+          .value
+          .clone()
       }
       Some(Either::Right(obj)) => Some(obj),
       None => None,
@@ -146,13 +133,17 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaTyp<'db> {
 
 impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    self.name(db)
+    self.value(db).name.clone()
   }
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }
   fn parent_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    self.parent(db).or_else(|| Some(get_obj_typ(db).into()))
+    self
+      .value(db)
+      .parent
+      .clone()
+      .or_else(|| Some(get_obj_typ(db).into()))
   }
   // Construct a schema instance from a product object
   fn construct(
@@ -163,8 +154,8 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
   ) -> Option<TdObjEnum<'db>> {
     let arg = args.into_iter().next()?;
     let product = arg.as_td_product_obj()?;
-    let builtins = product.builtins(db);
-    let fields = product.fields(db);
+    let builtins = product.value(db).builtins.clone();
+    let fields = product.value(db).fields.clone();
     Some(TdSchemaObj::new(db, (*self).into(), project, None, builtins, fields).into())
   }
   fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdFuncObj<'db>> {
@@ -182,7 +173,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     result
       .entry(BUILTIN_TO_STRING.to_string())
       .or_insert(to_string_func);
-    result.extend(self.vtable(db));
+    result.extend(self.value(db).vtable.clone());
     result
   }
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
@@ -195,20 +186,24 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     result
       .entry(BUILTIN_TO_STRING.to_string())
       .or_insert(func_typ);
-    for (name, func_obj) in self.vtable(db) {
-      result.insert(name, get_func_typ(db, func_obj.signature(db)).into());
+    for (name, func_obj) in self.value(db).vtable.clone() {
+      result.insert(name, get_func_typ(db, func_obj.value(db).signature).into());
     }
     result
   }
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
     // Include inherited fields from parent schema
     let mut result = self
-      .parent(db)
+      .value(db)
+      .parent
+      .clone()
       .map(|parent| parent.get_fields(db))
       .unwrap_or_default();
     result.extend(
       self
-        .fields(db)
+        .value(db)
+        .fields
+        .clone()
         .into_iter()
         .map(|(name, descriptor)| (name, descriptor.field_typ)),
     );
@@ -219,7 +214,8 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
   }
   fn arity(&self, db: &'db TypedownDatabase) -> usize {
     self
-      .schema_typ_params(db)
+      .value(db)
+      .schema_typ_params
       .map(|tp| tp.arity(db))
       .unwrap_or(0)
   }
@@ -229,17 +225,17 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     args: Vec<LazyTyp<'db>>,
   ) -> InstantiateResult<'db> {
     let self_type: TdTypEnum = (*self).into();
-    let Some(typ_params) = self.schema_typ_params(db) else {
+    let Some(typ_params) = self.value(db).schema_typ_params else {
       return InstantiateResult::new(db, self_type, vec![]);
     };
-    let params = typ_params.params(db);
+    let params = &typ_params.value(db).params;
     if params.is_empty() {
       return InstantiateResult::new(db, self_type, vec![]);
     }
-    let target_binder = TdBoundVariableTyp::binder(params[0], db);
+    let target_binder = (params[0]).value(db).binder.clone();
     let bindings: HashMap<usize, LazyTyp<'db>> = params
-      .into_iter()
-      .map(|bound| TdBoundVariableTyp::offset(bound, db))
+      .iter()
+      .map(|bound| (bound).value(db).offset)
       .zip(args.iter().cloned())
       .collect();
     let substituted = substitute_bound_variables(db, &self_type, &target_binder, &bindings);
@@ -284,7 +280,7 @@ impl<'db> TdSchemaTyp<'db> {
 }
 
 // Runtime instance of a schema type, with computed fields, defaults, and methods
-#[query_derived(custom_hash)]
+#[query_derived(TypedownDatabase)]
 pub struct TdSchemaObj<'db> {
   pub schema: TdTypEnum<'db>,
   pub project: Project,
@@ -297,51 +293,33 @@ pub struct TdSchemaObj<'db> {
 
 // If file_symbol is present, hash only (schema, file_symbol) for O(1)
 // Otherwise fall back to hashing all fields
-impl<'db> StableHash for TdSchemaObj<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    let storage = unsafe { db.storage() };
-    let cache_key = (Self::ingredient_start_index(), self.0);
-    if let Some(cached) = storage.derived_fingerprints.get(&cache_key) {
-      Hasher::write(hasher, &cached.0);
-      return;
-    }
-    let mut inner_hasher = StableHasher::new();
-    let file_symbol = Self::try_file_symbol(*self, db);
-    if let Some(Some(symbol)) = &file_symbol {
-      Self::try_schema(*self, db).stable_hash(db, &mut inner_hasher);
-      symbol.stable_hash(db, &mut inner_hasher);
-    } else {
-      Self::try_schema(*self, db).stable_hash(db, &mut inner_hasher);
-      Self::try_project(*self, db).stable_hash(db, &mut inner_hasher);
-      Self::try_builtins(*self, db).stable_hash(db, &mut inner_hasher);
-      Self::try_fields(*self, db).stable_hash(db, &mut inner_hasher);
-    }
-    let fingerprint = Fingerprint::from_hasher(inner_hasher);
-    storage.derived_fingerprints.insert(cache_key, fingerprint);
-    Hasher::write(hasher, &fingerprint.0);
-  }
-}
 
 impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    self.schema(db)
+    self.value(db).schema.clone()
   }
   fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.fields(db).get(key).cloned() {
+    match self.value(db).fields.get(key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-        evaluate_node(db, project_node, file_scope).value(db)
+        evaluate_node(db, project_node, file_scope)
+          .value(db)
+          .value
+          .clone()
       }
       Some(Either::Right(obj)) => Some(obj),
       // Missing fields: check schema for computed/default, then null
       None => {
-        if let Some(schema_typ) = self.schema(db).as_td_schema_typ()
-          && let Some(prop_descriptor) = schema_typ.fields(db).get(key)
+        if let Some(schema_typ) = self.value(db).schema.as_td_schema_typ()
+          && let Some(prop_descriptor) = schema_typ.value(db).fields.get(key)
         {
           let computed_obj = match &prop_descriptor.computed_func {
             Some(Either::Left(node)) => {
               let scope = get_file_runtime_scope(db, node.project, node.file);
-              evaluate_node(db, node.clone(), scope).value(db)
+              evaluate_node(db, node.clone(), scope)
+                .value(db)
+                .value
+                .clone()
             }
             Some(Either::Right(obj)) => Some(obj.clone()),
             None => None,
@@ -349,7 +327,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
           if let Some(ref computed_enum) = computed_obj
             && let Some(func_obj) = computed_enum.as_td_func_obj()
             && let Ok(result_value) =
-              func_obj.call(db, self.project(db), None, vec![(*self).into()])
+              func_obj.call(db, self.value(db).project, None, vec![(*self).into()])
           {
             return Some(result_value);
           }
@@ -363,18 +341,21 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
   }
   fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     // Check instance builtins first
-    if let Some(entry) = self.builtins(db).get(key).cloned() {
+    if let Some(entry) = self.value(db).builtins.get(key).cloned() {
       return match entry {
         Either::Left(project_node) => {
           let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-          evaluate_node(db, project_node, file_scope).value(db)
+          evaluate_node(db, project_node, file_scope)
+            .value(db)
+            .value
+            .clone()
         }
         Either::Right(obj) => Some(obj),
       };
     }
     // Fall back to schema type for _icon default
     if key == "_icon" {
-      return self.schema(db).get_builtin_field(db, key);
+      return self.value(db).schema.get_builtin_field(db, key);
     }
     None
   }
@@ -385,7 +366,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
     let this: TdObjEnum = (*self).into();
     self
       .lookup_method(db, PROTOCOL_INDEX)?
-      .call(db, self.project(db), Some(this), vec![key.clone()])
+      .call(db, self.value(db).project, Some(this), vec![key.clone()])
       .ok()
   }
   fn call(
@@ -403,22 +384,22 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
 }
 
 // Memoized wrapper so computed closures (which may do vault queries) are evaluated once per object
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 struct ResolvedFields<'db> {
   fields: BTreeMap<String, TdObjEnum<'db>>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 fn resolve_all_fields<'db>(
   db: &'db TypedownDatabase,
   schema_obj: TdSchemaObj<'db>,
 ) -> ResolvedFields<'db> {
   let mut result = BTreeMap::new();
-  for (key, entry) in schema_obj.fields(db).iter() {
+  for (key, entry) in schema_obj.value(db).fields.iter() {
     let obj = match entry.clone() {
       Either::Left(node) => {
         let scope = get_file_runtime_scope(db, node.project, node.file);
-        evaluate_node(db, node, scope).value(db)
+        evaluate_node(db, node, scope).value(db).value.clone()
       }
       Either::Right(obj) => Some(obj),
     };
@@ -426,8 +407,8 @@ fn resolve_all_fields<'db>(
       result.insert(key.clone(), obj);
     }
   }
-  if let Some(schema_typ) = schema_obj.schema(db).as_td_schema_typ() {
-    for (key, descriptor) in schema_typ.fields(db).iter() {
+  if let Some(schema_typ) = schema_obj.value(db).schema.as_td_schema_typ() {
+    for (key, descriptor) in schema_typ.value(db).fields.iter() {
       if !result.contains_key(key)
         && (descriptor.computed_func.is_some() || descriptor.default_value.is_some())
         && let Some(value) = schema_obj.get_owned_field(db, key)
@@ -442,6 +423,6 @@ fn resolve_all_fields<'db>(
 impl<'db> TdSchemaObj<'db> {
   // Instance fields + computed/default fields from the schema's property descriptors
   pub fn all_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdObjEnum<'db>> {
-    resolve_all_fields(db, *self).fields(db).clone()
+    resolve_all_fields(db, *self).value(db).fields.clone()
   }
 }

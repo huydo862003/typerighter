@@ -9,14 +9,13 @@ use crate::db::derived::get_builtin_typs::{
   get_typ_typ_symbol,
 };
 use crate::db::types::{BuiltinGlobalKind, BuiltinMacroKind, Symbol, SymbolKind};
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct BuiltinScopeMembers<'db> {
   pub members: BTreeMap<String, Symbol>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn builtin_scope<'db>(db: &'db TypedownDatabase) -> BuiltinScopeMembers<'db> {
   let members = BTreeMap::from([
     ("schema".to_string(), get_schema_symbol(db)),

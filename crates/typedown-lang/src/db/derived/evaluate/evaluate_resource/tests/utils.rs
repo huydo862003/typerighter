@@ -13,7 +13,7 @@ use crate::tests::utils::fixture::make_blob_obj;
 use crate::tests::utils::obj::render_obj;
 
 fn format_symbol_kind(db: &TypedownDatabase, symbol: Symbol) -> &'static str {
-  let kind = symbol.kind(db);
+  let kind = symbol.value(db).kind.clone();
   if kind.is_asset() {
     "asset"
   } else if kind.is_resource() {
@@ -26,13 +26,16 @@ fn format_symbol_kind(db: &TypedownDatabase, symbol: Symbol) -> &'static str {
 }
 
 pub(crate) fn render_asset_symbol(path_str: &str, kind: AssetKind) -> String {
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let path = PathBuf::from(path_str);
-  let file = File::new(&db, FileHandle::Path(path.clone(), FileMetadata::default()));
+  let file = File::new(
+    &mut db,
+    FileHandle::Path(path.clone(), FileMetadata::default()),
+  );
   let project = Project::new(
-    &db,
+    &mut db,
     PathBuf::from("/vault"),
     [(path, file)].into_iter().collect(),
     None,
@@ -40,20 +43,20 @@ pub(crate) fn render_asset_symbol(path_str: &str, kind: AssetKind) -> String {
   let symbol = Symbol::new(&db, SymbolKind::Asset(kind, project, file));
   let symbol_kind = format_symbol_kind(&db, symbol);
   let result = evaluate_resource(&db, symbol);
-  let value_str = match result.value(&db) {
+  let value_str = match result.value(&db).value.clone() {
     Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
     None => "none".to_string(),
   };
-  let diagnostics_str = render_diagnostics_section(&result.diagnostics(&db));
+  let diagnostics_str = render_diagnostics_section(&result.value(&db).diagnostics.clone());
   format!("symbol_kind: {symbol_kind}\nvalue: {value_str}\n{diagnostics_str}")
 }
 
 pub(crate) fn render_blob_formats(kinds: &[AssetKind]) -> String {
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let file = File::new(
-    &db,
+    &mut db,
     FileHandle::Path(PathBuf::from("/dummy"), FileMetadata::default()),
   );
   kinds

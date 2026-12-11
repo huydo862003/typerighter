@@ -11,19 +11,18 @@ use crate::db::derived::get_vault_config::get_vault_config;
 use crate::db::types::Project;
 use crate::db::utils::is_typ_file;
 use crate::syntax::diagnostic::*;
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct SchemaCheckResult<'db> {
   diagnostics: Vec<TdDiagnostic>,
 }
 
 /// Check all files in _types for duplicate schema names
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn check_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> SchemaCheckResult<'db> {
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let project_files = project.files(db);
+  let root_dir = config.value(db).root_dir.clone();
+  let project_files = project.value(db).files.clone();
   let mut diagnostics = vec![];
   let mut seen_schemas: BTreeMap<String, PathBuf> = BTreeMap::new();
 

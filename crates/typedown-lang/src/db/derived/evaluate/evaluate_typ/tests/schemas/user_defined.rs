@@ -7,7 +7,10 @@ use crate::tests::utils::fixture::load_vault_fixture;
 #[test]
 fn user_defined_schema_should_return_schema_typ() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -25,7 +28,10 @@ diagnostics: []"#
 #[test]
 fn user_defined_schema_should_contain_all_declared_fields() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -43,7 +49,10 @@ diagnostics: []"#
 #[test]
 fn schema_with_explicit_type_tag_should_have_no_diagnostics() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/PersonExplicitType.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -62,7 +71,10 @@ diagnostics: []"#
 #[test]
 fn schema_with_list_fields_should_contain_declared_list_fields() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/WithListField.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,

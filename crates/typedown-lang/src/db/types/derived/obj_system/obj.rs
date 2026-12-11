@@ -11,7 +11,7 @@ use crate::db::derived::get_builtin_typs::{get_func_typ, get_string_typ};
 use crate::db::types::{FuncSignature, LazyTyp};
 
 /// Top type: `Object` (the universal supertype of all value types)
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdObjTyp<'db> {}
 
 impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {

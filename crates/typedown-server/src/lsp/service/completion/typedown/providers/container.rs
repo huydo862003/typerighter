@@ -36,9 +36,9 @@ pub(super) fn complete_label(
   }
 
   // Custom components from contract
-  if let Some(contract_file) = ctx.project.custom_component_contract(ctx.db) {
+  if let Some(contract_file) = ctx.project.value(ctx.db).custom_component_contract {
     let contract = get_component_contract(ctx.db, contract_file);
-    for entry in contract.entries(ctx.db) {
+    for entry in contract.value(ctx.db).entries.clone() {
       items.push(CompletionItem {
         label: pascal_to_kebab(&entry.name),
         kind: Some(CompletionItemKind::MODULE),
@@ -67,9 +67,9 @@ pub(super) fn complete_props(
   };
   let pascal = kebab_to_pascal(&component_name);
 
-  let contract_file = ctx.project.custom_component_contract(ctx.db)?;
+  let contract_file = ctx.project.value(ctx.db).custom_component_contract?;
   let contract = get_component_contract(ctx.db, contract_file);
-  let entries = contract.entries(ctx.db).clone();
+  let entries = contract.value(ctx.db).entries.clone().clone();
   let entry = entries
     .iter()
     .find(|entry| entry.name == component_name || entry.name == pascal)?;
@@ -117,9 +117,9 @@ pub(super) fn complete_slots(
   let component_name = block.label()?;
   let pascal = kebab_to_pascal(&component_name);
 
-  let contract_file = ctx.project.custom_component_contract(ctx.db)?;
+  let contract_file = ctx.project.value(ctx.db).custom_component_contract?;
   let contract = get_component_contract(ctx.db, contract_file);
-  let entries = contract.entries(ctx.db).clone();
+  let entries = contract.value(ctx.db).entries.clone().clone();
   let entry = entries
     .iter()
     .find(|entry| entry.name == component_name || entry.name == pascal)?;

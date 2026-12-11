@@ -32,12 +32,12 @@ use crate::core::utils::uri::path_to_uri;
 use super::to_lsp_diagnostic;
 
 pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let files = project.files(db);
+  let files = project.value(db).files.clone();
 
   let mut notifications = Vec::new();
-  for (path, file) in &*files {
+  for (path, file) in &files {
     if !is_content_file(path) {
       continue;
     }
@@ -52,9 +52,9 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
 
   // Config file diagnostics (typedown.yaml)
   let config_result = evaluate_config(db, project);
-  let config_diagnostics = config_result.diagnostics(db);
+  let config_diagnostics = config_result.value(db).diagnostics.clone();
   if !config_diagnostics.is_empty() {
-    let root_dir = project.root_dir(db);
+    let root_dir = project.value(db).root_dir.clone();
     let config_path = root_dir.join("typedown.yaml");
     let alt_path = root_dir.join("typedown.yml");
     let path = if files.contains_key(&config_path) {
@@ -91,13 +91,13 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
 
   // Check for duplicate schema files
   let schema_check = check_schemas(db, project);
-  for diagnostic in schema_check.diagnostics(db) {
+  for diagnostic in schema_check.value(db).diagnostics.clone() {
     if let TdDiagnostic {
       kind: TdDiagnosticKind::DuplicateSchemaName { ref path, .. },
       ..
     } = diagnostic
     {
-      let root_dir = get_vault_config(db, project).root_dir(db);
+      let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
       let full_path = root_dir.join(path);
       let scheme = analysis
         .scheme_map
@@ -133,9 +133,9 @@ pub fn publish_diagnostics_for_file(analysis: &Analysis, target: &Path) -> Vec<N
     return vec![];
   }
 
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let files = project.files(db);
+  let files = project.value(db).files.clone();
 
   let Some(file) = files.get(target) else {
     return vec![];
@@ -158,22 +158,43 @@ fn get_diagnostics_for_file(
 ) -> Notification {
   // Parse errors
   let parse_result = parse_file(db, project, file);
-  let mut td_diagnostics: Vec<TdDiagnostic> = parse_result.diagnostics(db).to_vec();
+  let mut td_diagnostics: Vec<TdDiagnostic> = parse_result.value(db).diagnostics.clone().to_vec();
 
   // Typecheck errors
-  let root = parse_result.ast(db).node.clone();
+  let root = parse_result.value(db).ast.clone().node.clone();
   let project_node = ProjectRedNode::new(project, file, root);
   let typecheck_result = typecheck(db, project_node);
-  td_diagnostics.extend(typecheck_result.diagnostics(db).iter().cloned());
+  td_diagnostics.extend(
+    typecheck_result
+      .value(db)
+      .diagnostics
+      .clone()
+      .iter()
+      .cloned(),
+  );
 
   // Evaluation errors
-  if let Some(symbol) = file_symbol(db, project, file).value(db) {
-    if symbol.kind(db).is_schema() {
+  if let Some(symbol) = file_symbol(db, project, file).value(db).value {
+    if symbol.value(db).kind.is_schema() {
       let evaluated_result = evaluate_typ(db, symbol);
-      td_diagnostics.extend(evaluated_result.diagnostics(db).iter().cloned());
+      td_diagnostics.extend(
+        evaluated_result
+          .value(db)
+          .diagnostics
+          .clone()
+          .iter()
+          .cloned(),
+      );
     } else {
       let evaluated_result = evaluate_resource(db, symbol);
-      td_diagnostics.extend(evaluated_result.diagnostics(db).iter().cloned());
+      td_diagnostics.extend(
+        evaluated_result
+          .value(db)
+          .diagnostics
+          .clone()
+          .iter()
+          .cloned(),
+      );
     }
   }
 
@@ -183,7 +204,7 @@ fn get_diagnostics_for_file(
     .collect();
 
   // Lint warnings
-  let root = parse_result.ast(db).node.clone();
+  let root = parse_result.value(db).ast.clone().node.clone();
   if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
     for diagnostic in lint_markdown(&body) {
       lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
@@ -333,7 +354,8 @@ fn lint_duplicate_block_ids(
   let mut diagnostics = Vec::new();
   for symbol in symbols {
     use typedown_lang::db::types::SymbolKind;
-    if let SymbolKind::DocumentBlockId(_, _, ref project_node, ref block_id) = symbol.kind(db)
+    if let SymbolKind::DocumentBlockId(_, _, ref project_node, ref block_id) =
+      symbol.value(db).kind.clone()
       && seen.insert(block_id.clone(), true).is_some()
     {
       let (start, end) = project_node.node.trimmed_range();

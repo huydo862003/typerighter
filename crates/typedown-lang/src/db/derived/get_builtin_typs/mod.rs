@@ -12,75 +12,74 @@ use crate::db::types::{
   TdMathTyp, TdNeverTyp, TdNullObj, TdNullTyp, TdNumberTyp, TdObjTyp, TdProductTyp,
   TdSchemaMetaTyp, TdStringTyp, TdSumTyp, TdTimeTyp, TdTypEnum, TdTypTyp,
 };
-use typedown_incremental::{QueryDatabase, StableCompare};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_typ_typ<'db>(db: &'db TypedownDatabase) -> TdTypTyp<'db> {
   TdTypTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_obj_typ<'db>(db: &'db TypedownDatabase) -> TdObjTyp<'db> {
   TdObjTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_bool_typ<'db>(db: &'db TypedownDatabase) -> TdBoolTyp<'db> {
   TdBoolTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_string_typ<'db>(db: &'db TypedownDatabase) -> TdStringTyp<'db> {
   TdStringTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_number_typ<'db>(db: &'db TypedownDatabase) -> TdNumberTyp<'db> {
   TdNumberTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_list_typ<'db>(db: &'db TypedownDatabase) -> TdListTyp<'db> {
   TdListTyp::new(db, None)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_dict_typ<'db>(db: &'db TypedownDatabase) -> TdDictTyp<'db> {
   TdDictTyp::new(db, None, None)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_math_typ<'db>(db: &'db TypedownDatabase) -> TdMathTyp<'db> {
   TdMathTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_datetime_typ<'db>(db: &'db TypedownDatabase) -> TdDateTimeTyp<'db> {
   TdDateTimeTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_date_typ<'db>(db: &'db TypedownDatabase) -> TdDateTyp<'db> {
   TdDateTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_time_typ<'db>(db: &'db TypedownDatabase) -> TdTimeTyp<'db> {
   TdTimeTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_true<'db>(db: &'db TypedownDatabase) -> TdBoolObj<'db> {
   TdBoolObj::new(db, true)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_false<'db>(db: &'db TypedownDatabase) -> TdBoolObj<'db> {
   TdBoolObj::new(db, false)
 }
 
 // Schema metatype: the type of all schema types
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_schema_meta_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaMetaTyp<'db> {
   TdSchemaMetaTyp::new(db)
 }
@@ -129,37 +128,37 @@ pub fn get_dict_symbol(db: &TypedownDatabase) -> Symbol {
   Symbol::new(db, SymbolKind::BuiltinSchema(BuiltinSchemaKind::Dict))
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_icon_typ<'db>(db: &'db TypedownDatabase) -> TdIconTyp<'db> {
   TdIconTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_blob_typ<'db>(db: &'db TypedownDatabase) -> TdBlobTyp<'db> {
   TdBlobTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_null_typ<'db>(db: &'db TypedownDatabase) -> TdNullTyp<'db> {
   TdNullTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_never_typ<'db>(db: &'db TypedownDatabase) -> TdNeverTyp<'db> {
   TdNeverTyp::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_lit_typ<'db>(db: &'db TypedownDatabase, value: LitValue<'db>) -> TdLitTyp<'db> {
   TdLitTyp::new(db, value)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_null_obj<'db>(db: &'db TypedownDatabase) -> TdNullObj<'db> {
   TdNullObj::new(db)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_func_typ<'db>(
   db: &'db TypedownDatabase,
   signature: FuncSignature<'db>,
@@ -167,7 +166,7 @@ pub fn get_func_typ<'db>(
   TdFuncTyp::new(db, signature)
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_sum_typ<'db>(db: &'db TypedownDatabase, members: Vec<LazyTyp<'db>>) -> TdSumTyp<'db> {
   fn flatten_sum_members<'db>(
     db: &'db TypedownDatabase,
@@ -182,7 +181,7 @@ pub fn get_sum_typ<'db>(db: &'db TypedownDatabase, members: Vec<LazyTyp<'db>>) -
       for member in members {
         if let Some(TdTypEnum::TdSumTyp(sum)) = member.as_eager() {
           if visited.insert(sum) {
-            let sum_members: Vec<_> = sum.members(db).into_iter().collect();
+            let sum_members: Vec<_> = sum.value(db).members.iter().cloned().collect();
             recurse(db, &sum_members, visited, out);
           }
         } else {
@@ -197,23 +196,19 @@ pub fn get_sum_typ<'db>(db: &'db TypedownDatabase, members: Vec<LazyTyp<'db>>) -
     out
   }
 
-  let flat_members = {
-    let mut members = flatten_sum_members(db, &members);
-    members.sort_by(|left_member, right_member| left_member.stable_cmp(db, right_member));
-    members.dedup();
-    members
-  };
+  let flat = flatten_sum_members(db, &members);
+  let flat_set: HashSet<LazyTyp> = flat.into_iter().collect();
+  let input_set: HashSet<LazyTyp> = members.into_iter().collect();
 
-  if flat_members != members {
-    get_sum_typ(db, flat_members)
+  if flat_set != input_set {
+    get_sum_typ(db, flat_set.into_iter().collect())
   } else {
-    let members_set: HashSet<LazyTyp> = flat_members.into_iter().collect();
-    TdSumTyp::new(db, members_set)
+    TdSumTyp::new(db, input_set)
   }
 }
 
 // Built-in config type for typedown.yaml structural validation
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   let string_typ: TdTypEnum = get_string_typ(db).into();
   let optional_string = make_nullable(db, string_typ.clone());

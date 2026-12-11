@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::thread::Builder;
 
+use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use crate::db::derived::evaluate::evaluate_typ::{evaluate_typ, resolve_property_descriptor};
 use crate::db::derived::evaluate::utils::construct_from_node;
@@ -17,7 +18,8 @@ use crate::db::types::derived::obj_system::TdStaticTyp;
 use crate::db::types::typecheck::{is_subtyp_of, validate_typ_params};
 use crate::db::types::{
   Binder, BuiltinSchemaKind, LazyTyp, LitValue, Symbol, SymbolKind, TdBlobTyp, TdBoolObj,
-  TdBoundVariableTyp, TdNumberObj, TdProductTyp, TdStringObj, TdTypEnum, TypParams, Variance,
+  TdBoundVariableTyp, TdNumberObj, TdObjEnum, TdProductTyp, TdStringObj, TdTypEnum, TypParams,
+  Variance,
 };
 use crate::tests::utils::diagnostic::render_diagnostics_section;
 use crate::tests::utils::fixture::{
@@ -28,8 +30,8 @@ use crate::tests::utils::typ::{render_typ, render_typ_result};
 
 // Resolve and render a property descriptor from inline YAML content
 pub(super) fn render_property_descriptor(content: &str, property_name: &str) -> String {
-  let db = make_db();
-  let root = make_root_node(&db, content);
+  let mut db = make_db();
+  let root = make_root_node(&mut db, content);
   let mut diagnostics = vec![];
   let entries = root.mapping_entries().expect("should have entries");
   let (_, props_node) = entries.iter().find(|(key, _)| key == "properties").unwrap();
@@ -80,8 +82,8 @@ pub(super) fn render_construct_from_node(content: &str, field_name: &str) -> Str
 }
 
 fn render_construct_from_node_inner(content: &str, field_name: &str) -> String {
-  let db = make_db();
-  let root = make_root_node(&db, content);
+  let mut db = make_db();
+  let root = make_root_node(&mut db, content);
   let field = get_field_node(&root, field_name);
   let scope = get_file_runtime_scope(&db, field.project, field.file);
   let mut diagnostics = vec![];
@@ -98,21 +100,25 @@ fn render_construct_from_node_inner(content: &str, field_name: &str) -> String {
 // Evaluate type and resource for an asset file, render combined summary
 pub(super) fn render_asset_typ_and_resource(vault: &str, file: &str) -> String {
   let (db, project, target_file) = load_vault_fixture(vault, file);
-  let symbol = file_symbol(&db, project, target_file).value(&db).unwrap();
-  let is_asset = symbol.kind(&db).is_asset();
+  let symbol = file_symbol(&db, project, target_file)
+    .value(&db)
+    .value
+    .unwrap();
+  let is_asset = symbol.value(&db).kind.clone().is_asset();
   let typ_result = evaluate_typ(&db, symbol);
-  let is_blob_typ = typ_result
-    .typ(&db)
-    .is_some_and(|typ| matches!(typ, TdTypEnum::TdBlobTyp(_)) || typ == TdBlobTyp::get(&db).into());
+  let is_blob_typ =
+    typ_result.value(&db).typ.clone().is_some_and(|typ| {
+      matches!(typ, TdTypEnum::TdBlobTyp(_)) || typ == TdBlobTyp::get(&db).into()
+    });
   let resource_result = evaluate_resource(&db, symbol);
-  let resource_str = match resource_result.value(&db) {
+  let resource_str = match resource_result.value(&db).value.clone() {
     Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
     None => "none".to_string(),
   };
   format!(
     "is_asset: {is_asset}\nis_blob_typ: {is_blob_typ}\n{}\nresource: {resource_str}\n{}",
     render_typ_result(&db, &typ_result),
-    render_diagnostics_section(&resource_result.diagnostics(&db))
+    render_diagnostics_section(&resource_result.value(&db).diagnostics.clone())
   )
 }
 
@@ -121,15 +127,25 @@ pub(super) fn render_subtype_relation(vault: &str, child_file: &str, parent_file
   let (db, project, child) = load_vault_fixture(vault, child_file);
   let parent_suffix = parent_file.rsplit('/').next().unwrap_or(parent_file);
   let parent = project
-    .files(&db)
+    .value(&db)
+    .files
+    .clone()
     .iter()
     .find(|(path, _)| path.ends_with(parent_suffix))
     .map(|(_, file)| *file)
     .unwrap_or_else(|| panic!("parent file '{parent_file}' not found in vault"));
-  let child_symbol = file_symbol(&db, project, child).value(&db).unwrap();
-  let parent_symbol = file_symbol(&db, project, parent).value(&db).unwrap();
-  let child_typ = evaluate_typ(&db, child_symbol).typ(&db).unwrap();
-  let parent_typ = evaluate_typ(&db, parent_symbol).typ(&db).unwrap();
+  let child_symbol = file_symbol(&db, project, child).value(&db).value.unwrap();
+  let parent_symbol = file_symbol(&db, project, parent).value(&db).value.unwrap();
+  let child_typ = evaluate_typ(&db, child_symbol)
+    .value(&db)
+    .typ
+    .clone()
+    .unwrap();
+  let parent_typ = evaluate_typ(&db, parent_symbol)
+    .value(&db)
+    .typ
+    .clone()
+    .unwrap();
   let child_name = child_typ.display_name(&db);
   let parent_name = parent_typ.display_name(&db);
   let child_sub_parent = is_subtyp_of(&db, &child_typ, &parent_typ);
@@ -144,13 +160,27 @@ pub(super) fn render_circular_schemas(vault: &str, file_a: &str, file_b: &str) -
   let (db, project, target_a) = load_vault_fixture(vault, file_a);
   let suffix_b = file_b.rsplit('/').next().unwrap_or(file_b);
   let target_b = project
-    .files(&db)
+    .value(&db)
+    .files
+    .clone()
     .iter()
     .find(|(path, _)| path.ends_with(suffix_b))
     .map(|(_, file)| *file)
     .unwrap_or_else(|| panic!("file '{file_b}' not found in vault"));
-  let result_a = evaluate_typ(&db, file_symbol(&db, project, target_a).value(&db).unwrap());
-  let result_b = evaluate_typ(&db, file_symbol(&db, project, target_b).value(&db).unwrap());
+  let result_a = evaluate_typ(
+    &db,
+    file_symbol(&db, project, target_a)
+      .value(&db)
+      .value
+      .unwrap(),
+  );
+  let result_b = evaluate_typ(
+    &db,
+    file_symbol(&db, project, target_b)
+      .value(&db)
+      .value
+      .unwrap(),
+  );
   format!(
     "== {file_a} ==\n{}\n== {file_b} ==\n{}",
     render_typ_result(&db, &result_a),
@@ -168,10 +198,11 @@ pub(super) fn render_builtin_schema_typ(kind: BuiltinSchemaKind) -> String {
 
 // Construct a string value and render result
 pub(super) fn render_string_construct(input: &str) -> String {
-  let db = make_db();
+  let mut db = make_db();
+  let project = make_project(&mut db);
   let obj = get_string_typ(&db).construct(
     &db,
-    make_project(&db),
+    project,
     vec![TdStringObj::new(&db, input.to_string()).into()],
   );
   render_optional_obj(&db, obj)
@@ -179,47 +210,43 @@ pub(super) fn render_string_construct(input: &str) -> String {
 
 // Construct a number value and render result
 pub(super) fn render_number_construct(input: f64) -> String {
-  let db = make_db();
-  let obj = get_number_typ(&db).construct(
-    &db,
-    make_project(&db),
-    vec![TdNumberObj::new(&db, input).into()],
-  );
+  let mut db = make_db();
+  let project = make_project(&mut db);
+  let obj = get_number_typ(&db).construct(&db, project, vec![TdNumberObj::new(&db, input).into()]);
   render_optional_obj(&db, obj)
 }
 
 // Construct a bool value and render result
 pub(super) fn render_bool_construct(input: bool) -> String {
-  let db = make_db();
-  let obj = get_bool_typ(&db).construct(
-    &db,
-    make_project(&db),
-    vec![TdBoolObj::new(&db, input).into()],
-  );
+  let mut db = make_db();
+  let project = make_project(&mut db);
+  let obj = get_bool_typ(&db).construct(&db, project, vec![TdBoolObj::new(&db, input).into()]);
   render_optional_obj(&db, obj)
 }
 
 // Attempt to construct a string from a number value (mismatch case)
 pub(super) fn render_string_construct_with_number(input: f64) -> String {
-  let db = make_db();
-  let obj = get_string_typ(&db).construct(
-    &db,
-    make_project(&db),
-    vec![TdNumberObj::new(&db, input).into()],
-  );
+  let mut db = make_db();
+  let project = make_project(&mut db);
+  let obj = get_string_typ(&db).construct(&db, project, vec![TdNumberObj::new(&db, input).into()]);
   render_optional_obj(&db, obj)
 }
 
 // Construct a list of numbers and render result
 pub(super) fn render_list_number_construct(values: &[f64]) -> String {
-  let db = make_db();
+  let mut db = make_db();
+  let project = make_project(&mut db);
   let list_num = TdTypEnum::from(get_list_typ(&db))
     .instantiate(&db, vec![LazyTyp::eager(get_number_typ(&db).into())]);
   let items = values
     .iter()
     .map(|value| TdNumberObj::new(&db, *value).into())
     .collect();
-  let obj = list_num.typ(&db).construct(&db, make_project(&db), items);
+  let obj = list_num
+    .value(&db)
+    .typ
+    .clone()
+    .construct(&db, project, items);
   render_optional_obj(&db, obj)
 }
 
@@ -281,7 +308,7 @@ pub(super) fn render_instantiated_list_display_name() -> String {
   let db = make_db();
   let list_string_typ = TdTypEnum::from(get_list_typ(&db))
     .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())]);
-  render_typ(&db, &list_string_typ.typ(&db))
+  render_typ(&db, &list_string_typ.value(&db).typ.clone())
 }
 
 // Render display name of an instantiated dict[string, number] type
@@ -294,7 +321,7 @@ pub(super) fn render_instantiated_dict_display_name() -> String {
       LazyTyp::eager(get_number_typ(&db).into()),
     ],
   );
-  render_typ(&db, &dict_string_number.typ(&db))
+  render_typ(&db, &dict_string_number.value(&db).typ.clone())
 }
 
 // Render display name of a literal type
@@ -324,10 +351,7 @@ pub(super) fn render_validate_typ_params_violation() -> String {
   render_diagnostics_section(&diagnostics)
 }
 
-fn render_optional_obj(
-  db: &crate::db::TypedownDatabase,
-  obj: Option<crate::db::types::TdObjEnum<'_>>,
-) -> String {
+fn render_optional_obj(db: &TypedownDatabase, obj: Option<TdObjEnum<'_>>) -> String {
   match obj {
     Some(value) => format!(
       "Some({})",

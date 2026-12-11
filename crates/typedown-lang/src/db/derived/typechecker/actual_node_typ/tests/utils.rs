@@ -53,7 +53,7 @@ pub(super) fn create_test_mapping<'db>(
 }
 
 fn get_result_typ<'a>(db: &'a TypedownDatabase, project: Project, file: File) -> TypResult<'a> {
-  let root_node = parse_file(db, project, file).ast(db);
+  let root_node = parse_file(db, project, file).value(db).ast.clone();
   let entries = root_node.mapping_entries().expect("should have entries");
   let result_node = entries
     .into_iter()
@@ -69,7 +69,7 @@ fn get_field_typ<'a>(
   file: File,
   field: &str,
 ) -> TypResult<'a> {
-  let root_node = parse_file(db, project, file).ast(db);
+  let root_node = parse_file(db, project, file).value(db).ast.clone();
   let entries = root_node.mapping_entries().expect("should have entries");
   let field_node = entries
     .into_iter()
@@ -80,7 +80,7 @@ fn get_field_typ<'a>(
 }
 
 fn get_root_typ<'a>(db: &'a TypedownDatabase, project: Project, file: File) -> TypResult<'a> {
-  let root_node = parse_file(db, project, file).ast(db);
+  let root_node = parse_file(db, project, file).value(db).ast.clone();
   actual_node_typ(db, root_node)
 }
 
@@ -109,16 +109,16 @@ pub(super) fn infer_root_typ(vault: &str, file: &str) -> String {
 pub(super) fn infer_schema_root_typ(relative_file: &str) -> String {
   let vault = vault_root();
   let schema_file_path = vault.join(relative_file);
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let file = File::new(
-    &db,
+    &mut db,
     FileHandle::Path(schema_file_path.clone(), FileMetadata::default()),
   );
   let files = HashMap::from([(schema_file_path, file)]);
-  let project = Project::new(&db, vault, files, None);
-  let root_node = parse_file(&db, project, file).ast(&db);
+  let project = Project::new(&mut db, vault, files, None);
+  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let result = actual_node_typ(&db, root_node);
   format_typ_result(&db, &result)
 }

@@ -11,19 +11,26 @@ pub(in crate::rpc::server) fn format_file(
   analysis: &Analysis,
   file_path: &str,
 ) -> RpcResult<TdFormatResult> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let root_dir = config.value(db).root_dir.clone();
   let path = root_dir.join(file_path);
 
   let file = *project
-    .files(db)
+    .value(db)
+    .files
+    .clone()
     .get(&path)
     .ok_or_else(|| RpcError::invalid_params(format!("File not found: {file_path}")))?;
 
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let source_file = SourceFile::cast(root.clone())
     .ok_or_else(|| RpcError::invalid_params("Failed to parse file"))?;
 

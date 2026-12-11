@@ -69,7 +69,9 @@ pub fn has_nullable_member<'db>(
 ) -> bool {
   typ.as_td_sum_typ().is_some_and(|sum| {
     sum
-      .members(db)
+      .value(db)
+      .members
+      .clone()
       .iter()
       .any(|member| member.resolve(db).is_some_and(|typ| predicate(&typ)))
   })
@@ -85,8 +87,12 @@ pub fn resolve_field_typ_from_schema<'db>(
 ) -> Option<TdTypEnum<'db>> {
   if let Some(schema_name) = get_mapping_schema_name(mapping) {
     let scope = Scope::new(db, ScopeKind::Project(project));
-    let symbol = *members(db, scope).members(db).get(&schema_name)?;
-    let typ = evaluate_typ(db, symbol).typ(db)?;
+    let symbol = *members(db, scope)
+      .value(db)
+      .members
+      .clone()
+      .get(&schema_name)?;
+    let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
     return lookup_member_field_typ(db, &typ, key);
   }
   let mapping_typ = expected_typ_of(db, project, file, mapping)?;
@@ -99,7 +105,10 @@ fn expected_typ_of<'db>(
   file: File,
   node: &RedNode,
 ) -> Option<TdTypEnum<'db>> {
-  expected_node_typ(db, ProjectRedNode::new(project, file, node.clone())).typ(db)
+  expected_node_typ(db, ProjectRedNode::new(project, file, node.clone()))
+    .value(db)
+    .typ
+    .clone()
 }
 
 /// Expected type of the expression around the cursor, if `accept` allows that expression
@@ -250,10 +259,15 @@ fn unwrap_list_element_typ<'db>(
     return list.element(db).and_then(|element| element.resolve(db));
   }
   let sum = typ.as_td_sum_typ()?;
-  sum.members(db).into_iter().find_map(|member| {
-    let list = *member.resolve(db)?.as_td_list_typ()?;
-    list.element(db).and_then(|element| element.resolve(db))
-  })
+  sum
+    .value(db)
+    .members
+    .clone()
+    .into_iter()
+    .find_map(|member| {
+      let list = *member.resolve(db)?.as_td_list_typ()?;
+      list.element(db).and_then(|element| element.resolve(db))
+    })
 }
 
 /// Type of field `key` on a schema, product, dict or nullable wrapper of those
@@ -263,7 +277,7 @@ fn lookup_member_field_typ<'db>(
   key: &str,
 ) -> Option<TdTypEnum<'db>> {
   if let Some(schema) = container_typ.as_td_schema_typ()
-    && let Some(prop) = schema.fields(db).get(key)
+    && let Some(prop) = schema.value(db).fields.clone().get(key)
   {
     return prop.field_typ.resolve(db);
   }
@@ -271,11 +285,17 @@ fn lookup_member_field_typ<'db>(
     return Some(field_typ);
   }
   if let Some(dict) = container_typ.as_td_dict_typ() {
-    return dict.value(db).and_then(|value| value.resolve(db));
+    return dict
+      .value(db)
+      .value_typ
+      .clone()
+      .and_then(|lazy| lazy.resolve(db));
   }
   let sum = container_typ.as_td_sum_typ()?;
   sum
-    .members(db)
+    .value(db)
+    .members
+    .clone()
     .into_iter()
     .find_map(|member| lookup_member_field_typ(db, &member.resolve(db)?, key))
 }

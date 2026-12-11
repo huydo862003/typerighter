@@ -16,9 +16,9 @@ use lsp_types::TextEdit;
 
 /// Handle workspace/willRenameFiles: update references when files are renamed via explorer
 pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Option<WorkspaceEdit> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   let mut all_edits: BTreeMap<PathBuf, Vec<TextEdit>> = BTreeMap::new();
 
   for file_rename in &params.files {
@@ -35,15 +35,17 @@ pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Opti
       continue;
     };
 
-    let Some(file) = project.files(db).get(&old_path).copied() else {
+    let Some(file) = project.value(db).files.clone().get(&old_path).copied() else {
       continue;
     };
-    let Some(symbol) = file_symbol(db, project, file).value(db) else {
+    let Some(symbol) = file_symbol(db, project, file).value(db).value else {
       continue;
     };
 
     // Schema rename: ensure new path stays inside a _types directory
-    if matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(_, _)) && !is_typ_file(&new_path) {
+    if matches!(symbol.value(db).kind, SymbolKind::UserDefinedSchema(_, _))
+      && !is_typ_file(&new_path)
+    {
       continue;
     }
 

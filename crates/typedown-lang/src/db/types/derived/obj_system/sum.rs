@@ -6,28 +6,28 @@ use super::{TdObjEnum, TdTypEnum};
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_sum_typ;
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp};
-use typedown_incremental::StableCompare;
 
 // A union type: accepts any of its member types
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdSumTyp<'db> {
   pub members: HashSet<LazyTyp<'db>>,
 }
 
 impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    let mut members: Vec<_> = self.members(db).into_iter().collect();
-    members.sort_by(|left_member, right_member| left_member.stable_cmp(db, right_member));
-    let parts: Vec<String> = members
+    let mut parts: Vec<String> = self
+      .value(db)
+      .members
       .iter()
       .filter_map(|member| member.resolve(db).map(|typ| typ.display_name(db)))
       .collect();
+    parts.sort();
     parts.join(" | ")
   }
 
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     let mut field_types = vec![];
-    for member in self.members(db) {
+    for member in self.value(db).members.clone() {
       let resolved = member.resolve(db)?;
       let field_type = resolved.lookup_field_typ(db, name)?;
       field_types.push(LazyTyp::eager(field_type));
@@ -44,10 +44,10 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     key_typ: &TdTypEnum<'db>,
   ) -> Option<FuncSignature<'db>> {
     let mut ret_typs = vec![];
-    for member in self.members(db) {
+    for member in self.value(db).members.clone() {
       let resolved = member.resolve(db)?;
       let signature = resolved.index_typ(db, key_typ)?;
-      ret_typs.push(signature.ret(db));
+      ret_typs.push(signature.value(db).ret.clone());
     }
     if ret_typs.is_empty() {
       return None;
@@ -68,7 +68,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
   ) -> CallTypResult<'db> {
     let mut ret_typs = vec![];
     let mut diagnostics = vec![];
-    for member in self.members(db) {
+    for member in self.value(db).members.clone() {
       let Some(resolved) = member.resolve(db) else {
         return CallTypResult {
           signature: None,
@@ -83,7 +83,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
           diagnostics,
         };
       };
-      ret_typs.push(signature.ret(db));
+      ret_typs.push(signature.value(db).ret.clone());
     }
     if ret_typs.is_empty() {
       return CallTypResult {

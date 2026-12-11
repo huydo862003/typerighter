@@ -7,11 +7,11 @@ use crate::tests::utils::fixture::load_relative_vault;
 #[test]
 fn default_field_should_not_produce_diagnostic_when_missing() {
   let (db, project, file) = load_relative_vault(file!(), "fixture", "default_resource.td");
-  let root_node = parse_file(&db, project, file).ast(&db);
+  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let result = typecheck(&db, root_node);
   let output = format!(
     "diagnostics: {}",
-    render_diagnostics(&result.diagnostics(&db))
+    render_diagnostics(&result.value(&db).diagnostics.clone())
   );
   assert_eq!(output, r#"diagnostics: []"#);
 }

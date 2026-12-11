@@ -9,7 +9,10 @@ use super::super::utils::render_subtype_relation;
 #[test]
 fn extends_should_inherit_parent_fields() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Student.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,
@@ -28,7 +31,10 @@ diagnostics: []"#
 #[test]
 fn extends_should_set_parent_typ_to_declared_schema() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Student.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,

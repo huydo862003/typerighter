@@ -10,7 +10,7 @@ fn extracts_nav_items() {
     "page.td",
   );
   let config = get_vault_config(&db, project);
-  let nav = config.nav_items(&db);
+  let nav = config.value(&db).nav_items.clone();
   // Items with empty text or missing text are skipped
   assert_eq!(nav.len(), 2);
   // Item with icon
@@ -27,5 +27,5 @@ fn extracts_nav_items() {
 fn empty_nav_when_not_configured() {
   let (db, project, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
   let config = get_vault_config(&db, project);
-  assert!(config.nav_items(&db).is_empty());
+  assert!(config.value(&db).nav_items.clone().is_empty());
 }

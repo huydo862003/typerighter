@@ -14,7 +14,7 @@ use crate::utils::get_shared_example_db;
 #[test]
 fn list_sidebar_should_exclude_files_when_show_in_sidebar_is_disabled() {
   // Build a minimal in-memory vault with one visible and one hidden file
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -24,7 +24,7 @@ fn list_sidebar_should_exclude_files_when_show_in_sidebar_is_disabled() {
   let hidden_path = vault.join("vault/hidden.td");
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       config_path.clone(),
       r#"version: "1.0.0"
@@ -37,7 +37,7 @@ vault:
   );
 
   let visible_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       visible_path.clone(),
       r#"---
@@ -52,7 +52,7 @@ This page is visible.
   );
 
   let hidden_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       hidden_path.clone(),
       r#"---
@@ -76,10 +76,10 @@ This page is hidden.
   .into_iter()
   .collect();
 
-  let project = Project::new(&db, vault.clone(), files, None);
+  let project = Project::new(&mut db, vault.clone(), files, None);
   let config = get_vault_config(&db, project);
-  let root_dir = config.root_dir(&db);
-  let project_files = project.files(&db);
+  let root_dir = config.value(&db).root_dir.clone();
+  let project_files = project.value(&db).files.clone();
 
   // Visible file should not be hidden
   let visible = *project_files.get(&visible_path).unwrap();
@@ -120,20 +120,20 @@ This page is hidden.
 
 #[test]
 fn list_sidebar_should_include_example_vault_pages_without_ssg_frontmatter() {
-  let db = get_shared_example_db();
-  let paths = list_sidebar_paths(db);
+  let (db, project) = get_shared_example_db();
+  let paths = list_sidebar_paths(db, project);
   assert!(!paths.is_empty(), "sidebar should have entries");
 }
 
 #[test]
 fn list_sidebar_should_include_all_files_when_ssg_is_omitted() {
   // No _ssg field - all files should be visible
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let vault = PathBuf::from("/vault_no_ssg");
   let files = make_vault(
-    &db,
+    &mut db,
     &vault,
     &[
       (
@@ -159,7 +159,7 @@ _label: "Alice"
       ),
     ],
   );
-  let paths = get_sidebar_paths_for_vault(&db, &vault, files);
+  let paths = get_sidebar_paths_for_vault(&mut db, &vault, files);
 
   assert_eq!(paths.len(), 3, "all files should appear: {paths:?}");
 }
@@ -167,12 +167,12 @@ _label: "Alice"
 #[test]
 fn list_sidebar_should_include_file_when_show_in_sidebar_is_enabled() {
   // Explicit show_in_sidebar: true - all files visible
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let vault = PathBuf::from("/vault_ssg_true");
   let files = make_vault(
-    &db,
+    &mut db,
     &vault,
     &[
       (
@@ -192,7 +192,7 @@ _label: "Alice"
       ),
     ],
   );
-  let paths = get_sidebar_paths_for_vault(&db, &vault, files);
+  let paths = get_sidebar_paths_for_vault(&mut db, &vault, files);
 
   assert!(
     paths.iter().any(|path| path.contains("alice")),

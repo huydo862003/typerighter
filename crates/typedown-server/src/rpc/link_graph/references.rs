@@ -19,7 +19,7 @@ pub fn collect_edges(
   let definition_id_to_path: HashMap<String, String> = visible
     .iter()
     .filter_map(|(relative, file)| {
-      let sym = file_symbol(db, project, *file).value(db)?;
+      let sym = file_symbol(db, project, *file).value(db).value?;
       Some((sym.definition_id(db).to_string(), relative.clone()))
     })
     .collect();

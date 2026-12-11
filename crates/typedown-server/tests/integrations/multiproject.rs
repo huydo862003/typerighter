@@ -124,15 +124,15 @@ fn multiproject_should_run_queries_concurrently_on_separate_databases() {
   let path_b = tmp.path().join("project_b");
 
   let handle_a = thread::spawn(move || {
-    let db = setup_db_fresh(&path_a);
-    run_lsp_queries(&db);
-    run_rpc_queries(&db);
+    let (db, project) = setup_db_fresh(&path_a);
+    run_lsp_queries(&db, project);
+    run_rpc_queries(&db, project);
   });
 
   let handle_b = thread::spawn(move || {
-    let db = setup_db_fresh(&path_b);
-    run_lsp_queries(&db);
-    run_rpc_queries(&db);
+    let (db, project) = setup_db_fresh(&path_b);
+    run_lsp_queries(&db, project);
+    run_rpc_queries(&db, project);
   });
 
   handle_a.join().expect("project A queries should not panic");
@@ -169,19 +169,4 @@ fn multiproject_should_load_multiple_vaults_concurrently() {
     .map(|entry| entry.root_dir.clone())
     .collect();
   assert_eq!(roots.len(), 2);
-}
-
-// save() consumes the multiproject and does not panic
-#[test]
-fn multiproject_should_save_without_panicking() {
-  let tmp = TempDir::new().unwrap();
-  copy_dir_recursive(&get_example_vault(), &tmp.path().join("vault"));
-
-  let multiproject = Multiproject::default();
-  multiproject
-    .load_nearest_project(&tmp.path().join("vault"))
-    .unwrap();
-
-  // Should not panic
-  multiproject.save();
 }

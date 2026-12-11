@@ -11,12 +11,11 @@ use crate::syntax::diagnostic::*;
 use crate::syntax::green::cache::green_cache;
 use crate::syntax::parse::ctx::{ParseCtx, ParseResult};
 use crate::syntax::red::RedNode;
-use typedown_incremental::QueryDatabase;
 
-#[query_derived(no_hash)]
+#[query_derived(TypedownDatabase)]
 pub fn evaluate_config<'db>(db: &'db TypedownDatabase, project: Project) -> ResourceResult<'db> {
-  let root_dir = project.root_dir(db);
-  let files = project.files(db);
+  let root_dir = project.value(db).root_dir.clone();
+  let files = project.value(db).files.clone();
 
   let yaml_path = root_dir.join("typedown.yaml");
   let yml_path = root_dir.join("typedown.yml");
@@ -38,7 +37,7 @@ pub fn evaluate_config<'db>(db: &'db TypedownDatabase, project: Project) -> Reso
     );
   };
 
-  let handle = config_file.handle(db);
+  let handle = config_file.value(db).handle.clone();
   let stream = match handle.open() {
     Ok(stream) => stream,
     Err(error) => {
@@ -75,7 +74,7 @@ pub fn evaluate_config<'db>(db: &'db TypedownDatabase, project: Project) -> Reso
   let config_type: TdTypEnum = get_config_typ(db).into();
   let scope = get_builtin_runtime_scope(db, project);
   let result = evaluate_node_with_expected(db, project_node, &config_type, scope);
-  diagnostics.extend(result.diagnostics(db).iter().cloned());
+  diagnostics.extend(result.value(db).diagnostics.iter().cloned());
 
-  ResourceResult::new(db, result.value(db), diagnostics)
+  ResourceResult::new(db, result.value(db).value.clone(), diagnostics)
 }

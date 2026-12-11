@@ -65,11 +65,11 @@ name: Alice
   // Apply the rename: rebuild with Human schema and updated content
   let human_content = raw.replace("Person", "Human");
   let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -77,7 +77,7 @@ name: Alice
     ),
   );
   let schema_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("_types/Human.td"),
       SCHEMA_PERSON.to_string(),
@@ -85,7 +85,7 @@ name: Alice
     ),
   );
   let alice_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("alice.td"),
       CONTENT_ALICE.replace("Person", "Human"),
@@ -93,7 +93,7 @@ name: Alice
     ),
   );
   let test_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("file.td"),
       human_content.clone(),
@@ -106,9 +106,9 @@ name: Alice
     (root.join("alice.td"), alice_file),
     (root.join("file.td"), test_file),
   ]);
-  let project = Project::new(&db, root.clone(), files, None);
+  let project = Project::new(&mut db, root.clone(), files, None);
   let analysis2 = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

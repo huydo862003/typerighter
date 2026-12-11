@@ -11,7 +11,7 @@ use std::collections::HashSet;
 #[test]
 fn index_out_of_bounds_should_emit_diagnostic() {
   let (db, project, file) = load_relative_vault(file!(), "fixture", "index_oob.td");
-  let root_node = parse_file(&db, project, file).ast(&db);
+  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let entries = root_node
     .mapping_entries()
     .expect("expected mapping at top level");
@@ -21,11 +21,12 @@ fn index_out_of_bounds_should_emit_diagnostic() {
     .iter()
     .map(|field_name| {
       let result = evaluate_node(&db, field_nodes[*field_name].clone(), file_scope);
-      let value_str = match result.value(&db) {
-        Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
+      let fields = result.value(&db);
+      let value_str = match &fields.value {
+        Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),
         None => "none".to_string(),
       };
-      let diagnostics_str = render_diagnostics_section(&result.diagnostics(&db));
+      let diagnostics_str = render_diagnostics_section(&fields.diagnostics);
       format!("{field_name}:\n  value: {value_str}\n  {diagnostics_str}")
     })
     .collect::<Vec<_>>()

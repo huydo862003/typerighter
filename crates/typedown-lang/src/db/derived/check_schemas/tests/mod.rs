@@ -12,18 +12,25 @@ use crate::tests::utils::fixture::{load_vault_fixture, load_vault_fixture_at};
 fn check_schemas_should_allow_nested_schemas_with_unique_names() {
   let (db, project, _) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
   let result = check_schemas(&db, project);
-  assert!(result.diagnostics(&db).is_empty());
+  assert!(result.value(&db).diagnostics.clone().is_empty());
 }
 
 #[test]
 // nested schema resolves to the correct schema type after evaluation
 fn evaluate_resource_should_resolve_nested_schema_correctly() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_nested_schema.td");
-  let symbol = file_symbol(&db, project, file).value(&db).unwrap();
+  let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
   let result = evaluate_resource(&db, symbol);
-  let value = result.value(&db).expect("should evaluate to a value");
+  let value = result
+    .value(&db)
+    .value
+    .clone()
+    .expect("should evaluate to a value");
   let schema_obj = value.as_td_schema_obj().expect("should be a schema object");
-  assert_eq!(schema_obj.schema(&db).display_name(&db), "SpecialPerson");
+  assert_eq!(
+    schema_obj.value(&db).schema.display_name(&db),
+    "SpecialPerson"
+  );
 }
 
 /* duplicate schemas */
@@ -36,7 +43,7 @@ fn check_schemas_should_detect_duplicate_schema_names() {
     "_types/Item.td",
   );
   let result = check_schemas(&db, project);
-  let diagnostics = result.diagnostics(&db);
+  let diagnostics = result.value(&db).diagnostics.clone();
   assert_eq!(diagnostics.len(), 1);
   assert!(matches!(
     &diagnostics[0],

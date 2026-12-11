@@ -9,14 +9,13 @@ use crate::db::types::{
   ResourceFieldKind, ResourceFieldSource,
 };
 use crate::integrations::json_schema::{is_optional, parse_json_schema, unwrap_optional};
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_component_contract<'db>(
   db: &'db TypedownDatabase,
   file: File,
 ) -> CustomComponentContractResult<'db> {
-  let content = read_handle_content(&file.handle(db)).unwrap_or_default();
+  let content = read_handle_content(&file.value(db).handle).unwrap_or_default();
   CustomComponentContractResult::new(db, parse_contract_entries(db, &content))
 }
 

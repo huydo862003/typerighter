@@ -7,7 +7,10 @@ use crate::tests::utils::fixture::load_vault_fixture;
 #[test]
 fn schema_computed_field_should_populate_computed_func() {
   let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/ComputedValid.td");
-  let symbol = file_symbol(&db, project, file).value(&db).expect("symbol");
+  let symbol = file_symbol(&db, project, file)
+    .value(&db)
+    .value
+    .expect("symbol");
   let output = render_evaluate_typ(&db, symbol);
   assert_eq!(
     output,

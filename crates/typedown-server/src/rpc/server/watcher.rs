@@ -194,11 +194,11 @@ fn snapshot_sidebar(
 ) -> HashMap<PathBuf, Option<TdSidebarItem>> {
   Cancelled::catch(|| {
     let analysis = host.read().unwrap().snapshot();
-    let db = &analysis.db;
+    let db = analysis.db.as_ref();
     let project = analysis.project;
     let config = get_vault_config(db, project);
-    let root_dir = config.root_dir(db);
-    let files = project.files(db);
+    let root_dir = config.value(db).root_dir.clone();
+    let files = project.value(db).files.clone();
 
     let mut result = HashMap::new();
     for path in affected_paths {
@@ -236,17 +236,19 @@ fn emit_notifications(
   old_sidebar: &HashMap<PathBuf, Option<TdSidebarItem>>,
 ) {
   let analysis = host.read().unwrap().snapshot();
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let root_dir = config.value(db).root_dir.clone();
 
   if affected_paths.iter().any(|path| is_vault_config(path)) {
     let config = build_site_config(db, project);
     send_notification(sender, NOTIF_CONFIG_CHANGED, &config);
   }
 
-  if affected_paths.contains(&get_component_contract_path(&project.root_dir(db))) {
+  if affected_paths.contains(&get_component_contract_path(
+    &project.value(db).root_dir.clone(),
+  )) {
     send_notification(sender, NOTIF_COMPONENT_CONTRACT_CHANGED, &());
   }
 
@@ -272,7 +274,7 @@ fn emit_schema_notification(
   root_dir: &Path,
   _relative: &str,
 ) {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let Some(name) = path
@@ -318,9 +320,9 @@ fn emit_content_notification(
   relative: &str,
   old_sidebar: &HashMap<PathBuf, Option<TdSidebarItem>>,
 ) {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let files = project.files(db);
+  let files = project.value(db).files.clone();
 
   if !path.exists() {
     send_notification(

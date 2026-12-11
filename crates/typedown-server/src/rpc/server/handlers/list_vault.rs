@@ -7,12 +7,12 @@ use crate::core::analysis::Analysis;
 use crate::rpc::contract::RpcResult;
 
 pub(in crate::rpc::server) fn list_vault(analysis: &Analysis) -> RpcResult<Vec<String>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let root_dir = config.value(db).root_dir.clone();
+  let files = project.value(db).files.clone();
 
   let mut result = Vec::new();
   for path in files.keys() {

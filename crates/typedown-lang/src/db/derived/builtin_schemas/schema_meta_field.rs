@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
@@ -8,7 +7,7 @@ use crate::db::derived::get_builtin_typs::get_string_typ;
 use crate::db::types::typecheck::make_nullable;
 use crate::db::types::{LazyTyp, PropertyDescriptor, TdSchemaTyp};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   let string_typ = get_string_typ(db).into();
   let optional_string = LazyTyp::eager(make_nullable(db, string_typ));

@@ -9,7 +9,7 @@ use super::super::utils::{
 #[test]
 fn sum_typ_should_display_members_pipe_separated() {
   let output = render_sum_display_name();
-  assert_eq!(output, r#"string | number"#);
+  assert_eq!(output, r#"number | string"#);
 }
 
 // a product type displays as a brace-wrapped field list

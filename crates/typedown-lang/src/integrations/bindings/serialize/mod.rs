@@ -1,8 +1,11 @@
 //! Serialize Typedown objects to JSON (_type-tagged, round-trippable)
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::HashSet;
 
-use typedown_incremental::Id;
+use typedown_incremental::{DependencyId, QueryDependencyId};
 use typedown_types::either::Either;
 
 use crate::db::TypedownDatabase;
@@ -23,7 +26,10 @@ pub fn evaluate_lazy_field<'db>(
     Either::Right(obj) => Some(obj),
     Either::Left(project_node) => {
       let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-      evaluate_node(db, project_node, file_scope).value(db)
+      evaluate_node(db, project_node, file_scope)
+        .value(db)
+        .value
+        .clone()
     }
   }
 }
@@ -62,15 +68,15 @@ fn serialize(
   db: &TypedownDatabase,
   project: Project,
   obj: &TdObjEnum,
-  visiting: &mut HashSet<typedown_incremental::DepId>,
+  visiting: &mut HashSet<DependencyId>,
   nested: bool,
 ) -> serde_json::Value {
   match obj {
     TdObjEnum::TdNullObj(_) => serde_json::Value::Null,
-    TdObjEnum::TdBoolObj(bool_obj) => serde_json::Value::Bool(bool_obj.value(db)),
+    TdObjEnum::TdBoolObj(bool_obj) => serde_json::Value::Bool(bool_obj.value(db).value),
 
     TdObjEnum::TdNumberObj(number_obj) => {
-      let value = number_obj.value(db);
+      let value = number_obj.value(db).value;
       if value.is_nan() {
         serde_json::json!({"_type": "nan"})
       } else if value == f64::INFINITY {
@@ -82,29 +88,31 @@ fn serialize(
       }
     }
 
-    TdObjEnum::TdStringObj(string_obj) => serde_json::Value::String(string_obj.value(db)),
+    TdObjEnum::TdStringObj(string_obj) => {
+      serde_json::Value::String(string_obj.value(db).value.clone())
+    }
 
     TdObjEnum::TdMathObj(math_obj) => {
-      serde_json::json!({"_type": "math", "value": math_obj.value(db)})
+      serde_json::json!({"_type": "math", "value": math_obj.value(db).value})
     }
     TdObjEnum::TdDateObj(date) => {
-      serde_json::json!({"_type": "date", "value": date.value(db)})
+      serde_json::json!({"_type": "date", "value": date.value(db).value})
     }
     TdObjEnum::TdDateTimeObj(datetime) => {
-      serde_json::json!({"_type": "datetime", "value": datetime.value(db)})
+      serde_json::json!({"_type": "datetime", "value": datetime.value(db).value})
     }
     TdObjEnum::TdTimeObj(time) => {
-      serde_json::json!({"_type": "time", "value": time.value(db)})
+      serde_json::json!({"_type": "time", "value": time.value(db).value})
     }
 
     TdObjEnum::TdIconObj(icon_obj) => serde_json::json!({
       "_type": "icon",
-      "name": icon_obj.name(db),
-      "lucide_name": icon_obj.lucide_name(db),
+      "name": icon_obj.value(db).name,
+      "lucide_name": icon_obj.value(db).lucide_name,
     }),
 
     TdObjEnum::TdListObj(list) => {
-      let count = list.items(db).len();
+      let count = list.value(db).items.len();
       let mut items = Vec::with_capacity(count);
       for index in 0..count {
         match list.get(db, index) {
@@ -117,7 +125,7 @@ fn serialize(
 
     TdObjEnum::TdDictObj(dict) => {
       let mut map = serde_json::Map::new();
-      for (key, entry) in dict.entries(db) {
+      for (key, entry) in dict.value(db).entries.clone() {
         if let Some(item) = evaluate_lazy_field(db, entry) {
           map.insert(key, serialize(db, project, &item, visiting, true));
         }
@@ -126,17 +134,19 @@ fn serialize(
     }
 
     TdObjEnum::TdSchemaObj(schema_obj) => {
-      let schema_name = schema_obj.schema(db).display_name(db);
+      let schema_name = schema_obj.value(db).schema.display_name(db);
 
       // $ref for nested file-scoped objects when project is available
       if nested
         && true // project always present
-        && let Some(symbol) = schema_obj.file_symbol(db)
+        && let Some(symbol) = schema_obj.value(db).file_symbol
         && let Some(resolved) = resolve_file_ref(db, project, &symbol)
       {
-        let icon = schema_obj
-          .get_builtin_field(db, "_icon")
-          .and_then(|obj| obj.as_td_icon_obj().map(|icon| icon.lucide_name(db)));
+        let icon = schema_obj.get_builtin_field(db, "_icon").and_then(|obj| {
+          obj
+            .as_td_icon_obj()
+            .map(|icon| icon.value(db).lucide_name.clone())
+        });
         let mut ref_obj = serde_json::json!({
           "$kind": "ref",
           "schema": schema_name,
@@ -155,7 +165,7 @@ fn serialize(
       let mut fields = serialize_object_fields(
         db,
         project,
-        schema_obj.builtins(db),
+        schema_obj.value(db).builtins.clone(),
         std::iter::empty(),
         visiting,
       );
@@ -171,16 +181,18 @@ fn serialize(
     }
 
     TdObjEnum::TdProductObj(product) => {
-      let typ_name = product.product_typ(db).display_name(db);
+      let typ_name = product.value(db).product_typ.display_name(db);
 
       if nested
         && true // project always present
-        && let Some(symbol) = product.file_symbol(db)
+        && let Some(symbol) = product.value(db).file_symbol
         && let Some(resolved) = resolve_file_ref(db, project, &symbol)
       {
-        let icon = product
-          .get_builtin_field(db, "_icon")
-          .and_then(|obj| obj.as_td_icon_obj().map(|icon| icon.lucide_name(db)));
+        let icon = product.get_builtin_field(db, "_icon").and_then(|obj| {
+          obj
+            .as_td_icon_obj()
+            .map(|icon| icon.value(db).lucide_name.clone())
+        });
         let mut ref_obj = serde_json::json!({
           "$kind": "ref",
           "type": typ_name,
@@ -199,8 +211,8 @@ fn serialize(
       let fields = serialize_object_fields(
         db,
         project,
-        product.builtins(db),
-        product.fields(db),
+        product.value(db).builtins.clone(),
+        product.value(db).fields.clone(),
         visiting,
       );
       visiting.remove(&id);
@@ -211,12 +223,12 @@ fn serialize(
     }
 
     TdObjEnum::TdBlobObj(blob) => {
-      let format = blob.asset_kind(db).as_format_str();
-      let file = blob.file(db);
+      let format = blob.value(db).asset_kind.as_format_str();
+      let file = blob.value(db).file;
 
       if nested
         && true // project always present
-        && let Some(symbol) = file_symbol(db, project, file).value(db)
+        && let Some(symbol) = file_symbol(db, project, file).value(db).value
         && let Some(resolved) = resolve_file_ref(db, project, &symbol)
       {
         return serde_json::json!({
@@ -225,11 +237,11 @@ fn serialize(
         });
       }
 
-      let handle = serialize_handle(&file.handle(db));
+      let handle = serialize_handle(&file.value(db).handle);
       serde_json::json!({"_type": "blob", "format": format, "handle": handle})
     }
 
-    TdObjEnum::TdTypObj(typ) => serialize_typ_helper(db, typ, visiting),
+    TdObjEnum::TdTypObj(typ) => serialize_typ(db, typ),
 
     _ => serde_json::Value::Null,
   }
@@ -241,7 +253,7 @@ fn serialize_object_fields<'db>(
   project: Project,
   builtins: impl IntoIterator<Item = (String, Either<ProjectRedNode, TdObjEnum<'db>>)>,
   fields: impl IntoIterator<Item = (String, Either<ProjectRedNode, TdObjEnum<'db>>)>,
-  visiting: &mut HashSet<typedown_incremental::DepId>,
+  visiting: &mut HashSet<DependencyId>,
 ) -> serde_json::Map<String, serde_json::Value> {
   let mut map = serde_json::Map::new();
   for (key, entry) in builtins.into_iter().chain(fields) {
@@ -252,88 +264,85 @@ fn serialize_object_fields<'db>(
   map
 }
 
-/// Serialize a type to its canonical JSON representation.
-/// Uses `$kind: "type"` as the envelope with JSON Schema-compatible fields inside.
+/// Serialize a type to its canonical JSON representation
+/// Uses `$kind: "type"` as the envelope with JSON Schema-compatible fields inside
 pub fn serialize_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> serde_json::Value {
+  fn serialize_typ_helper(
+    db: &TypedownDatabase,
+    typ: &TdTypEnum,
+    visiting: &mut HashSet<DependencyId>,
+  ) -> serde_json::Value {
+    match typ {
+      TdTypEnum::TdNullTyp(_) => serde_json::json!({"$kind": "type", "type": "null"}),
+      TdTypEnum::TdBoolTyp(_) => serde_json::json!({"$kind": "type", "type": "boolean"}),
+      TdTypEnum::TdNumberTyp(_) => serde_json::json!({"$kind": "type", "type": "number"}),
+      TdTypEnum::TdStringTyp(_) => serde_json::json!({"$kind": "type", "type": "string"}),
+      TdTypEnum::TdMathTyp(_) => serde_json::json!({"$kind": "type", "type": "math"}),
+      TdTypEnum::TdDateTyp(_) => serde_json::json!({"$kind": "type", "type": "date"}),
+      TdTypEnum::TdDateTimeTyp(_) => serde_json::json!({"$kind": "type", "type": "datetime"}),
+      TdTypEnum::TdTimeTyp(_) => serde_json::json!({"$kind": "type", "type": "time"}),
+      TdTypEnum::TdListTyp(list) => {
+        if let Some(element) = list.element(db) {
+          let items = serialize_lazy_typ(db, &element, visiting);
+          serde_json::json!({"$kind": "type", "type": "array", "items": items})
+        } else {
+          serde_json::json!({"$kind": "type", "type": "array"})
+        }
+      }
+      TdTypEnum::TdDictTyp(dict) => {
+        if let Some(val) = dict.value(db).value_typ.as_ref() {
+          let additional = serialize_lazy_typ(db, val, visiting);
+          serde_json::json!({"$kind": "type", "type": "object", "additionalProperties": additional})
+        } else {
+          serde_json::json!({"$kind": "type", "type": "object", "additionalProperties": true})
+        }
+      }
+      TdTypEnum::TdSumTyp(sum) => {
+        let mut members_lazy: Vec<_> = sum.value(db).members.iter().cloned().collect();
+        members_lazy.sort_by(|left_member, right_member| {
+          left_member
+            .resolve(db)
+            .map(|typ| typ.display_name(db))
+            .cmp(&right_member.resolve(db).map(|typ| typ.display_name(db)))
+        });
+        let any_of: Vec<_> = members_lazy
+          .iter()
+          .map(|member| serialize_lazy_typ(db, member, visiting))
+          .collect();
+        serde_json::json!({"$kind": "type", "anyOf": any_of})
+      }
+      TdTypEnum::TdSchemaTyp(schema) => {
+        // Serialize as a schema reference by name, properties are looked up from the live schema on deserialization rather than embedded inline
+        serde_json::json!({"$kind": "type", "type": "schema", "name": schema.value(db).name})
+      }
+      TdTypEnum::TdProductTyp(product) => {
+        let mut properties = serde_json::Map::new();
+        for (name, lazy) in product.value(db).fields.clone() {
+          properties.insert(name, serialize_lazy_typ(db, &lazy, visiting));
+        }
+        let mut obj = serde_json::Map::new();
+        obj.insert("$kind".into(), serde_json::json!("type"));
+        obj.insert("type".into(), serde_json::json!("object"));
+        if let Some(name) = product.value(db).name.clone() {
+          obj.insert("name".into(), serde_json::Value::String(name));
+        }
+        obj.insert("properties".into(), serde_json::Value::Object(properties));
+        serde_json::Value::Object(obj)
+      }
+      _ => serde_json::json!({"$kind": "type", "type": typ.display_name(db)}),
+    }
+  }
+
+  fn serialize_lazy_typ(
+    db: &TypedownDatabase,
+    lazy: &LazyTyp,
+    visiting: &mut HashSet<DependencyId>,
+  ) -> serde_json::Value {
+    match lazy.resolve(db) {
+      Some(typ) => serialize_typ_helper(db, &typ, visiting),
+      None => serde_json::json!({"$kind": "type", "type": "unknown"}),
+    }
+  }
+
   serialize_typ_helper(db, typ, &mut HashSet::new())
 }
-
-fn serialize_typ_helper(
-  db: &TypedownDatabase,
-  typ: &TdTypEnum,
-  visiting: &mut HashSet<typedown_incremental::DepId>,
-) -> serde_json::Value {
-  match typ {
-    TdTypEnum::TdNullTyp(_) => serde_json::json!({"$kind": "type", "type": "null"}),
-    TdTypEnum::TdBoolTyp(_) => serde_json::json!({"$kind": "type", "type": "boolean"}),
-    TdTypEnum::TdNumberTyp(_) => serde_json::json!({"$kind": "type", "type": "number"}),
-    TdTypEnum::TdStringTyp(_) => serde_json::json!({"$kind": "type", "type": "string"}),
-    TdTypEnum::TdMathTyp(_) => serde_json::json!({"$kind": "type", "type": "math"}),
-    TdTypEnum::TdDateTyp(_) => serde_json::json!({"$kind": "type", "type": "date"}),
-    TdTypEnum::TdDateTimeTyp(_) => serde_json::json!({"$kind": "type", "type": "datetime"}),
-    TdTypEnum::TdTimeTyp(_) => serde_json::json!({"$kind": "type", "type": "time"}),
-    TdTypEnum::TdListTyp(list) => {
-      if let Some(element) = list.element(db) {
-        let items = serialize_lazy_typ(db, &element, visiting);
-        serde_json::json!({"$kind": "type", "type": "array", "items": items})
-      } else {
-        serde_json::json!({"$kind": "type", "type": "array"})
-      }
-    }
-    TdTypEnum::TdDictTyp(dict) => {
-      if let Some(val) = dict.value(db) {
-        let additional = serialize_lazy_typ(db, &val, visiting);
-        serde_json::json!({"$kind": "type", "type": "object", "additionalProperties": additional})
-      } else {
-        serde_json::json!({"$kind": "type", "type": "object", "additionalProperties": true})
-      }
-    }
-    TdTypEnum::TdSumTyp(sum) => {
-      let mut members_lazy: Vec<_> = sum.members(db).into_iter().collect();
-      members_lazy.sort_by(|left_member, right_member| {
-        left_member
-          .resolve(db)
-          .map(|typ| typ.display_name(db))
-          .cmp(&right_member.resolve(db).map(|typ| typ.display_name(db)))
-      });
-      let any_of: Vec<_> = members_lazy
-        .iter()
-        .map(|member| serialize_lazy_typ(db, member, visiting))
-        .collect();
-      serde_json::json!({"$kind": "type", "anyOf": any_of})
-    }
-    TdTypEnum::TdSchemaTyp(schema) => {
-      // Serialize as a schema reference by name, properties are looked up from the live schema on deserialization rather than embedded inline
-      serde_json::json!({"$kind": "type", "type": "schema", "name": schema.name(db)})
-    }
-    TdTypEnum::TdProductTyp(product) => {
-      let mut properties = serde_json::Map::new();
-      for (name, lazy) in product.fields(db) {
-        properties.insert(name, serialize_lazy_typ(db, &lazy, visiting));
-      }
-      let mut obj = serde_json::Map::new();
-      obj.insert("$kind".into(), serde_json::json!("type"));
-      obj.insert("type".into(), serde_json::json!("object"));
-      if let Some(name) = product.name(db) {
-        obj.insert("name".into(), serde_json::Value::String(name));
-      }
-      obj.insert("properties".into(), serde_json::Value::Object(properties));
-      serde_json::Value::Object(obj)
-    }
-    _ => serde_json::json!({"$kind": "type", "type": typ.display_name(db)}),
-  }
-}
-
-fn serialize_lazy_typ(
-  db: &TypedownDatabase,
-  lazy: &LazyTyp,
-  visiting: &mut HashSet<typedown_incremental::DepId>,
-) -> serde_json::Value {
-  match lazy.resolve(db) {
-    Some(typ) => serialize_typ_helper(db, &typ, visiting),
-    None => serde_json::json!({"$kind": "type", "type": "unknown"}),
-  }
-}
-
-#[cfg(test)]
-mod tests;

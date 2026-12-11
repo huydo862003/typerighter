@@ -54,30 +54,31 @@ pub fn is_instance_of<'db>(
 
     // Instance of a sum if instance of any member
     TdTypEnum::TdSumTyp(sum) => sum
-      .members(db)
+      .value(db)
+      .members
       .iter()
       .filter_map(|member| member.resolve(db))
       .any(|member| is_instance_of(db, obj, &member)),
 
     // Singleton: obj value must match the literal exactly
-    TdTypEnum::TdLitTyp(lit) => match lit.value(db) {
+    TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
       LitValue::String(string) => obj
         .as_td_string_obj()
-        .is_some_and(|obj| obj.value(db) == string),
+        .is_some_and(|obj| &obj.value(db).value == string),
       LitValue::Number(number) => obj
         .as_td_number_obj()
-        .is_some_and(|obj| obj.value(db).to_string() == number),
+        .is_some_and(|obj| &obj.value(db).value.to_string() == number),
       LitValue::Bool(bool) => obj
         .as_td_bool_obj()
-        .is_some_and(|obj| obj.value(db) == bool),
-      LitValue::Typ(typ) => obj.as_td_typ_obj().is_some_and(|obj| obj == &typ),
+        .is_some_and(|obj| obj.value(db).value == *bool),
+      LitValue::Typ(typ) => obj.as_td_typ_obj().is_some_and(|obj| *obj == *typ),
     },
 
     // metatype_instance<T>: inner must be a metatype
-    TdTypEnum::TdMetatypeInstanceTyp(instance_typ) => match &instance_typ.inner(db) {
+    TdTypEnum::TdMetatypeInstanceTyp(instance_typ) => match &instance_typ.value(db).inner {
       // metatype_instance<lit<X>>: unwrap to X
-      TdTypEnum::TdLitTyp(lit) => match lit.value(db) {
-        LitValue::Typ(unwrapped) => is_instance_of(db, obj, &unwrapped),
+      TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
+        LitValue::Typ(unwrapped) => is_instance_of(db, obj, unwrapped),
         _ => is_instance_of(db, obj, &lit.underlying_typ(db)),
       },
       // metatype_instance<schema_meta>: obj must be a schema object
@@ -89,7 +90,7 @@ pub fn is_instance_of<'db>(
       // metatype_instance<never>: nothing
       TdTypEnum::TdNeverTyp(_) => false,
       // metatype_instance<instance<T>>: recurse into inner
-      TdTypEnum::TdMetatypeInstanceTyp(_) => is_instance_of(db, obj, &instance_typ.inner(db)),
+      TdTypEnum::TdMetatypeInstanceTyp(_) => is_instance_of(db, obj, &instance_typ.value(db).inner),
       // Cannot resolve variables statically
       TdTypEnum::TdFreeVariableTyp(_)
       | TdTypEnum::TdBoundVariableTyp(_)
@@ -199,8 +200,8 @@ mod tests {
   #[test]
   fn schema_typ_should_be_instance_of_schema_meta() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file).value(&db).unwrap();
-    let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
     let obj: TdObjEnum = person_typ.into();
     assert!(is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
@@ -209,8 +210,8 @@ mod tests {
   #[test]
   fn lit_schema_should_be_instance_of_schema_meta() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file).value(&db).unwrap();
-    let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
     let lit_person = get_lit_typ(&db, LitValue::Typ(person_typ));
     let obj: TdObjEnum = lit_person.into();
     assert!(is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
@@ -230,20 +231,29 @@ mod tests {
   #[test]
   fn schema_resource_should_be_instance_of_metatype_instance() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file).value(&db).unwrap();
-    let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
     let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ)).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
 
     let person_file = *project
-      .files(&db)
+      .value(&db)
+      .files
+      .clone()
       .iter()
       .find(|(p, _)| p.ends_with("valid_person.td"))
       .unwrap()
       .1;
-    let person_symbol = file_symbol(&db, project, person_file).value(&db).unwrap();
-    let person_obj = evaluate_resource(&db, person_symbol).value(&db).unwrap();
+    let person_symbol = file_symbol(&db, project, person_file)
+      .value(&db)
+      .value
+      .unwrap();
+    let person_obj = evaluate_resource(&db, person_symbol)
+      .value(&db)
+      .value
+      .clone()
+      .unwrap();
 
     assert!(is_instance_of(&db, &person_obj, &instance_typ));
   }
@@ -252,8 +262,8 @@ mod tests {
   #[test]
   fn number_should_not_be_instance_of_metatype_instance() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file).value(&db).unwrap();
-    let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
     let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ)).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
@@ -268,8 +278,8 @@ mod tests {
   #[test]
   fn metatype_instance_of_lit_schema_should_be_subtype_of_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file).value(&db).unwrap();
-    let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
     let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ.clone())).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
@@ -281,8 +291,8 @@ mod tests {
   #[test]
   fn schema_should_be_subtype_of_metatype_instance_of_lit_schema() {
     let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file).value(&db).unwrap();
-    let person_typ = evaluate_typ(&db, symbol).typ(&db).unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
     let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ.clone())).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
@@ -297,13 +307,22 @@ mod tests {
   fn schema_resource_should_be_instance_of_instance_schema_meta() {
     let (db, project, _) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
     let person_file = *project
-      .files(&db)
+      .value(&db)
+      .files
+      .clone()
       .iter()
       .find(|(p, _)| p.ends_with("valid_person.td"))
       .unwrap()
       .1;
-    let person_symbol = file_symbol(&db, project, person_file).value(&db).unwrap();
-    let person_obj = evaluate_resource(&db, person_symbol).value(&db).unwrap();
+    let person_symbol = file_symbol(&db, project, person_file)
+      .value(&db)
+      .value
+      .unwrap();
+    let person_obj = evaluate_resource(&db, person_symbol)
+      .value(&db)
+      .value
+      .clone()
+      .unwrap();
 
     let instance_schema_meta: TdTypEnum =
       TdMetatypeInstanceTyp::new(&db, get_schema_meta_typ(&db).into()).into();

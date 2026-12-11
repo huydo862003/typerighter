@@ -21,22 +21,23 @@ use crate::db::types::{
 };
 use crate::syntax::ast::{AstNode, CallExpr, ClosureExpr, IdentLit};
 use crate::syntax::red::RedNode;
-use typedown_incremental::QueryDatabase;
 use typedown_types::either::Either;
 
-#[query_derived(no_hash)]
+#[query_derived(TypedownDatabase)]
 pub fn get_symbol_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResult<'db> {
-  match symbol.kind(db) {
+  match symbol.value(db).kind.clone() {
     SymbolKind::BuiltinSchema(_) => TypResult::new(db, Some(get_typ_typ(db).into()), vec![]),
     SymbolKind::UserDefinedSchema(_, _) => {
       let typ = evaluate_typ(db, symbol)
-        .typ(db)
+        .value(db)
+        .typ
+        .clone()
         .map(|typ| get_lit_typ(db, LitValue::Typ(typ)).into())
         .unwrap_or_else(|| get_schema_meta_typ(db).into());
       TypResult::new(db, Some(typ), vec![])
     }
     SymbolKind::UserDefinedResource(project, file) => {
-      let project_node = parse_file(db, project, file).ast(db);
+      let project_node = parse_file(db, project, file).value(db).ast.clone();
       actual_node_typ(db, project_node)
     }
     SymbolKind::Asset(_, _, _) => TypResult::new(db, Some(TdBlobTyp::get(db).into()), vec![]),
@@ -63,7 +64,10 @@ fn get_func_param_typ<'db>(
   symbol: Symbol,
   closure_node: ProjectRedNode,
 ) -> TypResult<'db> {
-  let expected = expected_node_typ(db, closure_node.clone()).typ(db);
+  let expected = expected_node_typ(db, closure_node.clone())
+    .value(db)
+    .typ
+    .clone();
   let param_name = symbol.name(db);
 
   let Some(closure) = ClosureExpr::cast(closure_node.node.clone()) else {
@@ -78,7 +82,7 @@ fn get_func_param_typ<'db>(
   };
 
   if let Some(TdTypEnum::TdFuncTyp(func_typ)) = expected {
-    let params = func_typ.signature(db).params(db);
+    let params = func_typ.value(db).signature.value(db).params.clone();
     if let Some(index) = param_names
       .iter()
       .filter_map(|param| param.value())
@@ -106,7 +110,7 @@ fn get_func_param_typ<'db>(
           db,
           Binder::Closure(closure_node.clone()),
           0,
-          TdBoundVariableTyp::upper_bound(*bound, db),
+          (*bound).value(db).upper_bound.clone(),
           Variance::Covariant,
         );
         TdFreeVariableTyp::new(db, new_bound, closure_node.clone()).into()
@@ -147,6 +151,7 @@ pub(super) fn infer_param_typ_from_body<'db>(
       let project_node = ProjectRedNode::new(project, file, node.clone());
       let is_our_param = referee(db, project_node.clone())
         .value(db)
+        .value
         .is_some_and(|symbol| symbol == target_symbol);
       if is_our_param {
         // Extract callee's param type at this arg position, callee-only (no cycle)
@@ -181,13 +186,18 @@ fn infer_param_from_call_site<'db>(
   // Typecheck only the callee (not the full call) to get its declared param types
   let callee = call.callee()?;
   let callee_project_node = ProjectRedNode::new(project, file, callee.syntax().clone());
-  let callee_typ = actual_node_typ(db, callee_project_node).typ(db)?;
+  let callee_typ = actual_node_typ(db, callee_project_node)
+    .value(db)
+    .typ
+    .clone()?;
 
   // Extract param type at this position
   if let TdTypEnum::TdFuncTyp(func) = callee_typ {
     return func
-      .signature(db)
-      .params(db)
+      .value(db)
+      .signature
+      .value(db)
+      .params
       .get(arg_index)
       .and_then(|lazy| lazy.resolve(db));
   }

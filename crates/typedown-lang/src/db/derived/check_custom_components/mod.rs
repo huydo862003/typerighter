@@ -10,23 +10,23 @@ use crate::db::utils::{is_callout, kebab_to_camel, kebab_to_pascal};
 use crate::syntax::ast::{AstNode, MdContainerBlock, MdContainerShorthand};
 use crate::syntax::diagnostic::*;
 use crate::syntax::red::RedNode;
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn check_custom_components<'db>(
   db: &'db TypedownDatabase,
   project: Project,
   file: File,
 ) -> CustomComponentCheckResult<'db> {
-  let Some(contract_file) = project.custom_component_contract(db) else {
+  let Some(contract_file) = project.value(db).custom_component_contract else {
     // No .typedown/components.json: skip component validation
     return CustomComponentCheckResult::new(db, vec![]);
   };
 
   let contract = get_component_contract(db, contract_file)
-    .entries(db)
+    .value(db)
+    .entries
     .clone();
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file).value(db).ast.node.clone();
   let mut diagnostics = Vec::new();
   collect(&root, &contract, &mut diagnostics);
   CustomComponentCheckResult::new(db, diagnostics)

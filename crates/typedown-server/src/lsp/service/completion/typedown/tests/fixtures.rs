@@ -109,12 +109,12 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
   let test_path = root.join("file.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -122,7 +122,7 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
     ),
   );
   let person_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Person.td"),
       SCHEMA_PERSON.to_string(),
@@ -130,7 +130,7 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
     ),
   );
   let event_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Event.td"),
       SCHEMA_EVENT.to_string(),
@@ -138,7 +138,7 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
     ),
   );
   let task_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Task.td"),
       SCHEMA_TASK.to_string(),
@@ -146,7 +146,7 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
     ),
   );
   let person_with_address_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("PersonWithAddress.td"),
       SCHEMA_PERSON_WITH_ADDRESS.to_string(),
@@ -154,7 +154,7 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
     ),
   );
   let test_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -174,9 +174,9 @@ pub(super) fn setup(content: &str) -> (Analysis, Uri) {
     (test_path, test_file),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),
@@ -246,12 +246,12 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
   let test_path = root.join("file.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -259,7 +259,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let person_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Person.td"),
       SCHEMA_PERSON.to_string(),
@@ -267,7 +267,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let event_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Event.td"),
       SCHEMA_EVENT.to_string(),
@@ -275,7 +275,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let directory_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Directory.td"),
       SCHEMA_DIRECTORY.to_string(),
@@ -283,7 +283,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let task_reference_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("TaskRef.td"),
       SCHEMA_TASK_REF.to_string(),
@@ -291,7 +291,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let collection_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       typ_root.join("Collection.td"),
       SCHEMA_COLLECTION.to_string(),
@@ -299,7 +299,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let alice_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("alice.td"),
       CONTENT_ALICE.to_string(),
@@ -307,7 +307,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let birthday_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("birthday.td"),
       CONTENT_BIRTHDAY.to_string(),
@@ -315,7 +315,7 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     ),
   );
   let editing_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -335,9 +335,9 @@ pub(super) fn setup_with_content(content: &str) -> (Analysis, Uri) {
     (test_path, editing_file),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),
@@ -352,12 +352,12 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analys
   let test_path = root.join("file.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -366,7 +366,7 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analys
   );
   let contract_path = root.join(".typedown/components.json");
   let contract_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       contract_path.clone(),
       contract_json.to_string(),
@@ -374,7 +374,7 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analys
     ),
   );
   let test_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -388,9 +388,9 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analys
     (test_path, test_file),
   ]);
 
-  let project = Project::new(&db, root, files, Some(contract_file));
+  let project = Project::new(&mut db, root, files, Some(contract_file));
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),
@@ -407,12 +407,12 @@ pub(super) fn setup_schema(content: &str) -> (Analysis, Uri) {
   let test_path = typ_root.join("TestSchema.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -420,7 +420,7 @@ pub(super) fn setup_schema(content: &str) -> (Analysis, Uri) {
     ),
   );
   let test_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -433,9 +433,9 @@ pub(super) fn setup_schema(content: &str) -> (Analysis, Uri) {
     (test_path, test_file),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),
