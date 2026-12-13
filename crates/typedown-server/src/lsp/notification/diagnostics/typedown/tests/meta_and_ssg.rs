@@ -18,8 +18,8 @@ age: 30
   let output = get_diagnostics_snapshot(&analysis);
   assert_eq!(
     output,
-    r#"/vault/file.td [3:9-3:11] ERROR field-typ-mismatch: Field 'title' type mismatch: expected string | null
-/vault/file.td [3:9-3:11] ERROR field-typ-mismatch: Field 'title' type mismatch: expected string | null"#
+    r#"/vault/file.td [3:9-3:11] ERROR field-typ-mismatch: Field 'title' type mismatch: expected null | string
+/vault/file.td [3:9-3:11] ERROR field-typ-mismatch: Field 'title' type mismatch: expected null | string"#
   );
 }
 
@@ -75,8 +75,8 @@ age: 30
   let output = get_diagnostics_snapshot(&analysis);
   assert_eq!(
     output,
-    r#"/vault/file.td [3:8-3:10] ERROR field-typ-mismatch: Field 'lang' type mismatch: expected string | null
-/vault/file.td [3:8-3:10] ERROR field-typ-mismatch: Field 'lang' type mismatch: expected string | null"#
+    r#"/vault/file.td [3:8-3:10] ERROR field-typ-mismatch: Field 'lang' type mismatch: expected null | string
+/vault/file.td [3:8-3:10] ERROR field-typ-mismatch: Field 'lang' type mismatch: expected null | string"#
   );
 }
 

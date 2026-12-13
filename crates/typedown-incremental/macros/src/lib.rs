@@ -36,3 +36,14 @@ pub fn query_input(attr: TokenStream, item: TokenStream) -> TokenStream {
 pub fn query_interned(attr: TokenStream, item: TokenStream) -> TokenStream {
   interned_impl(attr.into(), item.into()).into()
 }
+
+#[proc_macro]
+pub fn task_thread_local(input: TokenStream) -> TokenStream {
+  let input: proc_macro2::TokenStream = input.into();
+  quote::quote! {
+    ::std::thread_local! {
+      #input
+    }
+  }
+  .into()
+}

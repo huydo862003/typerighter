@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use typedown_incremental::query_derived;
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use crate::db::TypedownDatabase;
 use crate::db::types::{Project, SchemaAstResults};
@@ -19,14 +20,19 @@ pub fn parse_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> Schema
   let project_value = project.value(db);
   let project_files = &project_value.files;
 
-  let mut schema_asts = BTreeMap::new();
+  let typ_files: Vec<_> = project_files
+    .iter()
+    .filter(|(path, _)| path.starts_with(root_dir) && is_typ_file(path))
+    .map(|(path, file)| (path.clone(), *file))
+    .collect();
 
-  for (path, file) in project_files {
-    if path.starts_with(root_dir) && is_typ_file(path) {
-      let ast = parse_file(db, project, *file);
-      schema_asts.insert(path.clone(), ast);
-    }
-  }
+  let schema_asts: BTreeMap<_, _> = typ_files
+    .into_par_iter()
+    .map(|(path, file)| {
+      let ast = parse_file(db, project, file);
+      (path, ast)
+    })
+    .collect();
 
   SchemaAstResults::new(db, schema_asts)
 }

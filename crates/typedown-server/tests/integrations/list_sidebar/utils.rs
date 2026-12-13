@@ -37,17 +37,17 @@ pub fn get_sidebar_paths_for_vault(
 ) -> Vec<String> {
   let project = Project::new(db, vault.into(), files, None);
   let config = get_vault_config(db, project);
-  let root_dir = config.value(db).root_dir.clone();
-  let project_files = project.value(db).files.clone();
+  let root_dir = &config.value(db).root_dir;
+  let project_files = &project.value(db).files;
 
   let entries: Vec<_> = project_files
     .iter()
     .filter(|(path, _)| {
-      path.starts_with(&root_dir) && is_content_file(path) && !is_internal_file(path)
+      path.starts_with(root_dir) && is_content_file(path) && !is_internal_file(path)
     })
     .map(|(path, file)| {
       (
-        normalize_path(path.strip_prefix(&root_dir).unwrap_or(path)),
+        normalize_path(path.strip_prefix(root_dir).unwrap_or(path)),
         *file,
       )
     })

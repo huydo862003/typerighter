@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::name_resolver::resolution_index::resolution_index;

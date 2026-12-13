@@ -22,13 +22,10 @@ pub fn check_custom_components<'db>(
     return CustomComponentCheckResult::new(db, vec![]);
   };
 
-  let contract = get_component_contract(db, contract_file)
-    .value(db)
-    .entries
-    .clone();
-  let root = parse_file(db, project, file).value(db).ast.node.clone();
+  let contract = &get_component_contract(db, contract_file).value(db).entries;
+  let root = &parse_file(db, project, file).value(db).ast.node;
   let mut diagnostics = Vec::new();
-  collect(&root, &contract, &mut diagnostics);
+  collect(root, contract, &mut diagnostics);
   CustomComponentCheckResult::new(db, diagnostics)
 }
 

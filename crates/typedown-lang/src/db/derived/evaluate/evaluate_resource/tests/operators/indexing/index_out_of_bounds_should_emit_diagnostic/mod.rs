@@ -1,8 +1,8 @@
 use crate::db::derived::evaluate::evaluate_node::evaluate_node;
 use crate::db::derived::name_resolver::scope::get_file_runtime_scope;
 use crate::db::derived::parse_file::parse_file;
-use crate::tests::utils::diagnostic::render_diagnostics_section;
-use crate::tests::utils::fixture::load_relative_vault;
+use crate::tests::utils::diagnostic::format_diagnostics;
+use crate::tests::utils::fixture::load_local_vault;
 use crate::tests::utils::obj::render_obj;
 use std::collections::BTreeMap;
 use std::collections::HashSet;
@@ -10,7 +10,7 @@ use std::collections::HashSet;
 // out-of-bounds index emits IndexOutOfBounds diagnostic
 #[test]
 fn index_out_of_bounds_should_emit_diagnostic() {
-  let (db, project, file) = load_relative_vault(file!(), "fixture", "index_oob.td");
+  let (db, project, file) = load_local_vault(file!(), "fixture", "index_oob.td");
   let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let entries = root_node
     .mapping_entries()
@@ -26,8 +26,12 @@ fn index_out_of_bounds_should_emit_diagnostic() {
         Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),
         None => "none".to_string(),
       };
-      let diagnostics_str = render_diagnostics_section(&fields.diagnostics);
-      format!("{field_name}:\n  value: {value_str}\n  {diagnostics_str}")
+      let diagnostics_str = format_diagnostics(&fields.diagnostics, None);
+      format!(
+        "{field_name}:
+  value: {value_str}
+  {diagnostics_str}"
+      )
     })
     .collect::<Vec<_>>()
     .join("\n");
@@ -35,11 +39,9 @@ fn index_out_of_bounds_should_emit_diagnostic() {
     output,
     r#"list_oob:
   value: none
-  diagnostics:
-  index-out-of-bounds [27..29]: Index 99 is out of bounds for length 3
+  [index-out-of-bounds] Index 99 is out of bounds for length 3
 str_oob:
   value: none
-  diagnostics:
-  index-out-of-bounds [48..50]: Index 99 is out of bounds for length 5"#
+  [index-out-of-bounds] Index 99 is out of bounds for length 5"#
   );
 }

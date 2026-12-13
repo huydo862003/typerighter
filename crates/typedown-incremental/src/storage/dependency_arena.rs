@@ -6,7 +6,8 @@ use super::Revision;
 
 /// Flat arena with checkpoint stack for nested query dep recording
 /// Tracks active queries alongside deps so both live in one thread local
-pub(super) struct DependencyArena {
+#[derive(Default)]
+pub(crate) struct DependencyArena {
   dependencies: Vec<(DependencyId, Revision)>,
   checkpoints: Vec<usize>,
   active: HashSet<DependencyId>,
@@ -36,6 +37,27 @@ impl DependencyArena {
   pub fn record(&mut self, dependency: DependencyId, changed_at: Revision) {
     if !self.checkpoints.is_empty() {
       self.dependencies.push((dependency, changed_at));
+    }
+  }
+
+  /// Snapshot the currently active queries for propagation to parallel subtasks
+  pub fn snapshot_active(&self) -> std::sync::Arc<[DependencyId]> {
+    self.active.iter().copied().collect()
+  }
+
+  /// Insert parent active queries not already present, returning those newly inserted
+  pub fn extend_active(&mut self, parent_active: &[DependencyId]) -> Vec<DependencyId> {
+    parent_active
+      .iter()
+      .copied()
+      .filter(|dep| self.active.insert(*dep))
+      .collect()
+  }
+
+  /// Remove previously extended parent active queries
+  pub fn remove_active(&mut self, inserted: &[DependencyId]) {
+    for dep in inserted {
+      self.active.remove(dep);
     }
   }
 

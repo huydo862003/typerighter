@@ -14,8 +14,8 @@ use crate::dependency::DependencyId;
 use super::Revision;
 use super::dependency_arena::DependencyArena;
 
-thread_local! {
-  static DEPENDENCY_ARENA: RefCell<DependencyArena> = RefCell::new(DependencyArena::new());
+crate::task_thread_local! {
+  pub(crate) static DEPENDENCY_ARENA: RefCell<DependencyArena> = RefCell::new(DependencyArena::new());
 }
 
 /// Panic payload emitted when a query computation is cancelled
@@ -46,6 +46,7 @@ pub struct QueryStorage<D: QueryDatabase> {
   revision: Revision,
   jar_table: HashMap<u32, &'static JarDescriptor>,
   cancelled: AtomicBool,
+  latches: crate::tasks::QueryLatches,
   _db: PhantomData<fn() -> D>,
 }
 
@@ -106,6 +107,7 @@ impl<D: QueryDatabase> QueryStorage<D> {
       revision: Revision::ZERO,
       jar_table,
       cancelled: AtomicBool::new(false),
+      latches: crate::tasks::QueryLatches::default(),
       _db: PhantomData,
     }
   }
@@ -168,8 +170,16 @@ impl<D: QueryDatabase> QueryStorage<D> {
     });
     QueryExecutionGuard {
       dependency,
+      latches: self.latches.clone(),
       completed: false,
     }
+  }
+
+  /// Yield while waiting on another thread's in-flight query
+  #[doc(hidden)]
+  #[inline]
+  pub fn yield_for_query(&self, dependency: DependencyId) {
+    self.latches.yield_on(dependency);
   }
 
   /// Check if a dependency is still green (hasn't changed since recorded)
@@ -219,11 +229,10 @@ impl<D: QueryDatabase> Default for QueryStorage<D> {
 }
 
 /// Guard for a single query execution
-/// Tracks both the dep checkpoint and active-query registration
-/// Call `complete()` on the happy path to collect deps, otherwise drop cleans up on panic
 #[doc(hidden)]
 pub struct QueryExecutionGuard {
   dependency: DependencyId,
+  latches: crate::tasks::QueryLatches,
   completed: bool,
 }
 
@@ -231,11 +240,13 @@ impl QueryExecutionGuard {
   /// Collect recorded deps and deregister the query as active
   pub fn complete(mut self) -> Box<[(DependencyId, Revision)]> {
     self.completed = true;
-    DEPENDENCY_ARENA.with(|arena| {
+    let deps = DEPENDENCY_ARENA.with(|arena| {
       let mut arena = arena.borrow_mut();
       arena.pop_active(self.dependency);
       arena.exit()
-    })
+    });
+    self.latches.notify(self.dependency);
+    deps
   }
 }
 
@@ -247,6 +258,7 @@ impl Drop for QueryExecutionGuard {
         arena.pop_active(self.dependency);
         let _ = arena.exit();
       });
+      self.latches.notify(self.dependency);
     }
   }
 }

@@ -21,12 +21,12 @@ pub fn resolve_document_symbols(
 
   let path = uri_to_path(&params.text_document.uri)?;
   let rope = analysis.file_rope(&path)?;
-  let file = *project.value(db).files.clone().get(&path)?;
+  let file = *project.value(db).files.get(&path)?;
 
   let mut entries: Vec<(usize, DocumentSymbol)> = Vec::new();
 
   for symbol in file_document_symbols(db, project, file) {
-    let (name, detail, lsp_kind, start, end) = match symbol.value(db).kind.clone() {
+    let (name, detail, lsp_kind, start, end) = match symbol.value(db).kind {
       SymbolKind::DocumentHeading(_, _, ref node, ref name, level) => {
         let (start, end) = node.node.trimmed_range();
         (

@@ -210,11 +210,10 @@ fn query_free_fn_impl(output: &mut TokenStream, options: &FnOptions) {
               if db.storage().is_query_active(jar_offset, waiting_index) {
                 ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
               }
-              if ::typedown_incremental::rayon::current_thread_index().is_some() {
-                ::typedown_incremental::rayon::yield_now();
-              } else {
-                ::std::thread::yield_now();
-              }
+              db.storage().yield_for_query(::typedown_incremental::DependencyId {
+                jar_offset,
+                index: ::typedown_incremental::TaggedIndex::new(waiting_index),
+              });
             }
           }
         }
@@ -280,11 +279,10 @@ fn query_free_fn_impl(output: &mut TokenStream, options: &FnOptions) {
             if db.storage().is_query_active(jar_offset, waiting_index) {
               ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
             }
-            if ::typedown_incremental::rayon::current_thread_index().is_some() {
-              ::typedown_incremental::rayon::yield_now();
-            } else {
-              ::std::thread::yield_now();
-            }
+            db.storage().yield_for_query(::typedown_incremental::DependencyId {
+              jar_offset,
+              index: ::typedown_incremental::TaggedIndex::new(waiting_index),
+            });
           }
         }
       }
@@ -426,11 +424,10 @@ fn query_method_impl(output: &mut TokenStream, options: &FnOptions) {
                 if db.storage().is_query_active(jar_offset, waiting_index) {
                   ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
                 }
-                if ::typedown_incremental::rayon::current_thread_index().is_some() {
-                  ::typedown_incremental::rayon::yield_now();
-                } else {
-                  ::std::thread::yield_now();
-                }
+                db.storage().yield_for_query(::typedown_incremental::DependencyId {
+                jar_offset,
+                index: ::typedown_incremental::TaggedIndex::new(waiting_index),
+              });
               }
             }
           }
@@ -492,11 +489,10 @@ fn query_method_impl(output: &mut TokenStream, options: &FnOptions) {
             if db.storage().is_query_active(jar_offset, waiting_index) {
               ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
             }
-            if ::typedown_incremental::rayon::current_thread_index().is_some() {
-              ::typedown_incremental::rayon::yield_now();
-            } else {
-              ::std::thread::yield_now();
-            }
+            db.storage().yield_for_query(::typedown_incremental::DependencyId {
+              jar_offset,
+              index: ::typedown_incremental::TaggedIndex::new(waiting_index),
+            });
           }
         }
       }

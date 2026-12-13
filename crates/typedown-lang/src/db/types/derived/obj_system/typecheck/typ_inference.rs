@@ -1098,8 +1098,7 @@ mod tests {
     );
   }
 
-  // ((x) -> (y) -> x)(number)("hello") - the return of the outer call is a function,
-  // calling that with string gives back number
+  // ((x) -> (y) -> x)(number)("hello") - the return of the outer call is a function, calling that with string gives back number
   #[test]
   fn call_typ_should_support_nested_generic_closures() {
     let db = make_db();

@@ -1,4 +1,6 @@
 //! Tracked query to parse a file into an AST
+#[cfg(test)]
+mod tests;
 
 use typedown_incremental::query_derived;
 
@@ -44,13 +46,10 @@ pub fn parse_file<'db>(
   let root = RedNode::new_root(ast.as_node().expect("AST root must be a node").clone());
   FileAstResult::new(
     db,
-    file.value(db).handle.clone(),
+    handle,
     project,
     file,
     ProjectRedNode::new(project, file, root),
     diagnostics,
   )
 }
-
-#[cfg(test)]
-mod tests;

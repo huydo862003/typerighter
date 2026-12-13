@@ -126,7 +126,7 @@ mod tests {
   use crate::db::derived::name_resolver::file_symbol::file_symbol;
   use crate::db::types::{TdMetatypeInstanceTyp, TdNullObj};
   use crate::db::{QueryStorage, TypedownDatabase};
-  use crate::tests::utils::fixture::{load_vault_fixture, make_number_obj};
+  use crate::tests::utils::fixture::{load_local_vault, make_number_obj};
 
   fn make_db() -> TypedownDatabase {
     TypedownDatabase {
@@ -199,7 +199,7 @@ mod tests {
   // a schema type value is an instance of schema_meta
   #[test]
   fn schema_typ_should_be_instance_of_schema_meta() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
     let obj: TdObjEnum = person_typ.into();
@@ -209,7 +209,7 @@ mod tests {
   // lit<schema> is also an instance of schema_meta
   #[test]
   fn lit_schema_should_be_instance_of_schema_meta() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
     let lit_person = get_lit_typ(&db, LitValue::Typ(person_typ));
@@ -230,7 +230,7 @@ mod tests {
   // a schema resource object is an instance of instance<lit<Schema>>
   #[test]
   fn schema_resource_should_be_instance_of_metatype_instance() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
@@ -261,7 +261,7 @@ mod tests {
   // a number is not an instance of instance<lit<Schema>>
   #[test]
   fn number_should_not_be_instance_of_metatype_instance() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
@@ -277,7 +277,7 @@ mod tests {
   // instance<lit<Person>> is a subtype of Person
   #[test]
   fn metatype_instance_of_lit_schema_should_be_subtype_of_schema() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
@@ -290,7 +290,7 @@ mod tests {
   // Person is a subtype of instance<lit<Person>>
   #[test]
   fn schema_should_be_subtype_of_metatype_instance_of_lit_schema() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
@@ -305,7 +305,7 @@ mod tests {
   // a schema resource object is an instance of instance<schema_meta>
   #[test]
   fn schema_resource_should_be_instance_of_instance_schema_meta() {
-    let (db, project, _) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, _) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let person_file = *project
       .value(&db)
       .files

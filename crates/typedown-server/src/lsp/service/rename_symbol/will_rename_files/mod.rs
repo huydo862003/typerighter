@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use lsp_types::{RenameFilesParams, WorkspaceEdit};
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
@@ -18,7 +21,7 @@ use lsp_types::TextEdit;
 pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Option<WorkspaceEdit> {
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
+  let root_dir = &get_vault_config(db, project).value(db).root_dir;
   let mut all_edits: BTreeMap<PathBuf, Vec<TextEdit>> = BTreeMap::new();
 
   for file_rename in &params.files {
@@ -35,7 +38,7 @@ pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Opti
       continue;
     };
 
-    let Some(file) = project.value(db).files.clone().get(&old_path).copied() else {
+    let Some(file) = project.value(db).files.get(&old_path).copied() else {
       continue;
     };
     let Some(symbol) = file_symbol(db, project, file).value(db).value else {
@@ -55,7 +58,7 @@ pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Opti
       .unwrap_or_default();
 
     let references = references(db, project, symbol);
-    let edits = collect_reference_edits(analysis, &references, new_stem, &new_path, &root_dir);
+    let edits = collect_reference_edits(analysis, &references, new_stem, &new_path, root_dir);
     for (path, file_edits) in edits {
       all_edits.entry(path).or_default().extend(file_edits);
     }
@@ -63,6 +66,3 @@ pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Opti
 
   build_workspace_edit(analysis, all_edits, vec![])
 }
-
-#[cfg(test)]
-mod tests;

@@ -1,11 +1,11 @@
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::tests::utils::evaluate::render_resource;
-use crate::tests::utils::fixture::load_relative_vault;
+use crate::tests::utils::fixture::load_local_vault;
 
 // && and || produce the expected bool result
 #[test]
 fn logical_operators_should_evaluate_boolean_operands() {
-  let (db, project, file) = load_relative_vault(file!(), "fixture", "logical_ops.td");
+  let (db, project, file) = load_local_vault(file!(), "fixture", "logical_ops.td");
   let symbol = file_symbol(&db, project, file)
     .value(&db)
     .value
@@ -19,6 +19,6 @@ value: product({ and_false: boolean, or_true: boolean }) {
   and_false: false
   or_true: true
 }
-diagnostics: []"#
+(no diagnostics)"#
   );
 }

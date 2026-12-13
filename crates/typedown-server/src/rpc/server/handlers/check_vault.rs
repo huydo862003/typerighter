@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use ropey::Rope;
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::check_schemas::check_schemas;
@@ -37,15 +37,15 @@ pub(in crate::rpc::server) fn check_vault(
   let project = analysis.project;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.value(db).root_dir.clone();
-  let files = project.value(db).files.clone();
+  let root_dir = &config.value(db).root_dir;
+  let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| path.starts_with(&*root_dir) && is_content_file(path) && !is_typ_file(path))
     .map(|(path, &file)| {
-      let relative_path = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+      let relative_path = normalize_path(path.strip_prefix(root_dir).unwrap_or(path));
       (file, relative_path, path.clone())
     })
     .collect();
@@ -76,9 +76,9 @@ pub(in crate::rpc::server) fn check_vault(
 
   // Check for duplicate schema files
   let schema_check = check_schemas(db, project);
-  for schema_diagnostic in schema_check.value(db).diagnostics.clone() {
+  for schema_diagnostic in &schema_check.value(db).diagnostics {
     let filepath = if let TdDiagnostic {
-      kind: TdDiagnosticKind::DuplicateSchemaName { ref path, .. },
+      kind: TdDiagnosticKind::DuplicateSchemaName { path, .. },
       ..
     } = schema_diagnostic
     {
@@ -166,7 +166,7 @@ fn collect_raw_diagnostics(
 
   // Lint warnings
   if include_lint {
-    let root = parse_result.value(db).ast.clone().node.clone();
+    let root = parse_result.value(db).ast.clone().node;
     if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
       diagnostics.extend(lint_markdown(&body));
     }

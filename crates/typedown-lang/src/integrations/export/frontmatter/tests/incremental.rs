@@ -79,15 +79,15 @@ name: "Alice"
     .unwrap();
   let result = evaluate_typ(&db, symbol);
   assert!(
-    result.value(&db).diagnostics.clone().is_empty(),
+    result.value(&db).diagnostics.is_empty(),
     "{:?}",
-    result.value(&db).diagnostics.clone()
+    result.value(&db).diagnostics
   );
   assert!(
     result
       .value(&db)
       .typ
-      .clone()
+      .as_ref()
       .unwrap()
       .get_builtin_field(&db, "_icon")
       .is_none()
@@ -124,7 +124,7 @@ properties:
     result2
       .value(&db)
       .typ
-      .clone()
+      .as_ref()
       .unwrap()
       .get_builtin_field(&db, "_icon")
       .is_some(),

@@ -33,11 +33,11 @@ fn parse_file_with_content_handle() {
   let result = parse_file(&db, project, file);
 
   assert!(
-    SourceFile::cast(result.value(&db).ast.clone().node.clone()).is_some(),
+    SourceFile::cast(result.value(&db).ast.node.clone()).is_some(),
     "AST root should be a SourceFile"
   );
 
-  let diagnostics = result.value(&db).diagnostics.clone();
+  let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.is_empty(),
     "Expected no diagnostics, got: {:?}",
@@ -62,11 +62,11 @@ fn parse_file_with_path_handle() {
   let result = parse_file(&db, project, file);
 
   assert!(
-    SourceFile::cast(result.value(&db).ast.clone().node.clone()).is_some(),
+    SourceFile::cast(result.value(&db).ast.node.clone()).is_some(),
     "AST root should be a SourceFile"
   );
 
-  let diagnostics = result.value(&db).diagnostics.clone();
+  let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.is_empty(),
     "Expected no diagnostics, got: {:?}",
@@ -128,11 +128,11 @@ fn parse_file_without_frontmatter_path_handle() {
   let result = parse_file(&db, project, file);
 
   assert!(
-    SourceFile::cast(result.value(&db).ast.clone().node.clone()).is_some(),
+    SourceFile::cast(result.value(&db).ast.node.clone()).is_some(),
     "AST should be a SourceFile for file without frontmatter"
   );
 
-  let diagnostics = result.value(&db).diagnostics.clone();
+  let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.is_empty(),
     "No diagnostics expected for file without frontmatter: {:?}",

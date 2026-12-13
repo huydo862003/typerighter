@@ -8,8 +8,9 @@ use ropey::Rope;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
+use typedown_incremental::QueryStorage;
+use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
-use typedown_lang::db::{QueryStorage, TypedownDatabase};
 
 /* Fixtures */
 
@@ -66,9 +67,8 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
   let uri = path_to_uri(&test_path, "file");
 
   let mut db = TypedownDatabase {
-    storage: QueryStorage::default(),
+    storage: QueryStorage::new(),
   };
-
   let config_file = File::new(
     &mut db,
     FileHandle::Content(

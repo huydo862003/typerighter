@@ -514,9 +514,9 @@ mod graph_query_tests {
   use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
   use crate::db::derived::name_resolver::file_symbol::file_symbol;
   use crate::db::types::{File, Project};
-  use crate::tests::utils::fixture::load_vault_fixture;
+  use crate::tests::utils::fixture::load_local_vault;
 
-  const VAULT: &str = "evaluate/graph_query_vault";
+  const VAULT: &str = "graph_query_vault";
 
   fn get_file(db: &TypedownDatabase, project: Project, suffix: &str) -> File {
     *project
@@ -601,7 +601,7 @@ mod graph_query_tests {
   // from_nodes(Person) returns all Person resources in the vault
   #[test]
   fn from_nodes_should_return_all_persons() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     assert_eq!(count(&db, project, from_nodes(&db, project, person)), 3);
   }
@@ -609,7 +609,7 @@ mod graph_query_tests {
   // from_nodes(Company) returns all Company resources in the vault
   #[test]
   fn from_nodes_should_return_all_companies() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     assert_eq!(count(&db, project, from_nodes(&db, project, company)), 2);
   }
@@ -617,7 +617,7 @@ mod graph_query_tests {
   // to_list length must equal the count reported by count
   #[test]
   fn from_nodes_to_list_length_should_match_count() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let node_set = from_nodes(&db, project, person);
     let list =
@@ -636,7 +636,7 @@ mod graph_query_tests {
   // first on a non-empty node set must not be null
   #[test]
   fn from_nodes_first_should_not_be_null() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let node_set = from_nodes(&db, project, person);
     let first =
@@ -649,7 +649,7 @@ mod graph_query_tests {
   // contains returns true for a node fetched from the same set
   #[test]
   fn node_set_contains_should_return_true_for_known_node() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let alice = get_resource_obj(&db, project, "alice.td");
     let node_set = from_nodes(&db, project, person);
@@ -661,7 +661,7 @@ mod graph_query_tests {
   // contains returns false for a node from a different schema's set
   #[test]
   fn node_set_contains_should_return_false_for_node_of_wrong_schema() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let alice = get_resource_obj(&db, project, "alice.td");
     let company_set = from_nodes(&db, project, company);
@@ -676,7 +676,7 @@ mod graph_query_tests {
   // follow deduplicates when multiple source nodes point to the same target
   #[test]
   fn follow_should_deduplicate_targets() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person);
     let employers = follow(&db, project, persons, "employer");
@@ -687,7 +687,7 @@ mod graph_query_tests {
   // follow on an unknown field yields an empty node set
   #[test]
   fn follow_should_yield_empty_set_for_unknown_field() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person);
     let result = follow(&db, project, persons, "nonexistent");
@@ -699,7 +699,7 @@ mod graph_query_tests {
   // follow_back via employer from all companies returns all persons
   #[test]
   fn follow_back_should_return_all_referencing_nodes() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let companies = from_nodes(&db, project, company);
@@ -710,7 +710,7 @@ mod graph_query_tests {
   // follow then follow_back round-trips to the original set
   #[test]
   fn follow_then_follow_back_should_round_trip() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person.clone());
     let employers = follow(&db, project, persons, "employer");
@@ -721,7 +721,7 @@ mod graph_query_tests {
   // follow_back from a single company returns only its direct employees
   #[test]
   fn follow_back_from_single_company_should_return_only_its_employees() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let companies = from_nodes(&db, project, company);

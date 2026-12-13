@@ -7,5 +7,5 @@ use typedown_incremental::query_db;
 
 #[query_db]
 pub struct TypedownDatabase {
-  pub storage: typedown_incremental::QueryStorage<TypedownDatabase>,
+  pub storage: QueryStorage<TypedownDatabase>,
 }

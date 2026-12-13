@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::utils::{is_content_file, is_internal_file};
@@ -19,18 +19,18 @@ pub(in crate::rpc::server) fn list_files_grouped_by_schema(
   let project = analysis.project;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.value(db).root_dir.clone();
-  let files = project.value(db).files.clone();
+  let root_dir = &config.value(db).root_dir;
+  let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| {
-      path.starts_with(&root_dir) && is_content_file(path) && !is_internal_file(path)
+      path.starts_with(root_dir) && is_content_file(path) && !is_internal_file(path)
     })
     .map(|(path, file)| {
       (
-        normalize_path(path.strip_prefix(&root_dir).unwrap_or(path)),
+        normalize_path(path.strip_prefix(root_dir).unwrap_or(path)),
         *file,
       )
     })

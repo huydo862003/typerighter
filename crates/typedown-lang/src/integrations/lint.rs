@@ -235,8 +235,8 @@ fn lint_consecutive_blank_lines(body: &MdBody, diagnostics: &mut Vec<TdDiagnosti
 mod tests {
   use super::*;
   use crate::syntax::ast::SourceFile;
-  use crate::syntax::parse::tests::utils::parse;
   use crate::syntax::red::RedNode;
+  use crate::tests::utils::parse::parse;
 
   fn lint(source: &str) -> Vec<TdDiagnostic> {
     let (green, _) = parse(source);

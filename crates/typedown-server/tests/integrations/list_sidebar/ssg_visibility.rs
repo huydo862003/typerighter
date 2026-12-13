@@ -76,10 +76,10 @@ This page is hidden.
   .into_iter()
   .collect();
 
-  let project = Project::new(&mut db, vault.clone(), files, None);
+  let project = Project::new(&mut db, vault, files, None);
   let config = get_vault_config(&db, project);
-  let root_dir = config.value(&db).root_dir.clone();
-  let project_files = project.value(&db).files.clone();
+  let root_dir = &config.value(&db).root_dir;
+  let project_files = &project.value(&db).files;
 
   // Visible file should not be hidden
   let visible = *project_files.get(&visible_path).unwrap();
@@ -99,12 +99,12 @@ This page is hidden.
   let sidebar_paths: Vec<String> = project_files
     .iter()
     .filter(|(path, _)| {
-      path.starts_with(&root_dir) && is_content_file(path) && !is_internal_file(path)
+      path.starts_with(root_dir) && is_content_file(path) && !is_internal_file(path)
     })
     .filter(|(_, file)| export_ssg_flags(&db, project, **file).show_in_sidebar)
     .filter_map(|(path, file)| {
       export_page_resource_nav(&db, project, *file)?;
-      Some(normalize_path(path.strip_prefix(&root_dir).unwrap_or(path)))
+      Some(normalize_path(path.strip_prefix(root_dir).unwrap_or(path)))
     })
     .collect();
 

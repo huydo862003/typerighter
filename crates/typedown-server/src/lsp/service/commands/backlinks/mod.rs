@@ -31,7 +31,7 @@ pub fn execute(analysis: &Analysis, args: BacklinksArgs) -> Vec<Location> {
     None => return vec![],
   };
 
-  let target_file = match project.value(db).files.clone().get(&target_path) {
+  let target_file = match project.value(db).files.get(&target_path) {
     Some(file) => *file,
     None => return vec![],
   };
@@ -53,7 +53,7 @@ pub fn execute(analysis: &Analysis, args: BacklinksArgs) -> Vec<Location> {
   let mut locations: Vec<Location> = refs
     .into_iter()
     .filter_map(|reference| {
-      let reference_path = reference.node.file.value(db).handle.clone().path()?.clone();
+      let reference_path = reference.node.file.value(db).handle.path()?.clone();
       // Skip self-references
       if reference_path == target_path {
         return None;

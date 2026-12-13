@@ -11,6 +11,7 @@ use typedown_server::rpc::server::RpcServer;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 pub fn main() -> anyhow::Result<()> {
+  typedown_incremental::tasks::init_task_pool(16 * 1024 * 1024);
   // Cancelled panics are expected control flow in the incremental query engine
   // Suppress them so they don't print "Box<dyn Any>" to stderr
   // For all other panics, print message + backtrace before catch_unwind swallows them

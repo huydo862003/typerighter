@@ -6,7 +6,7 @@ use crate::db::derived::parse_file::parse_file;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
 use crate::db::{QueryStorage, TypedownDatabase};
 
-use super::super::utils::*;
+use crate::tests::utils::parse::*;
 
 // Parse all files from the project_tracker example through the query engine
 #[test]

@@ -1,6 +1,6 @@
-use super::super::utils::*;
 use super::parse_frontmatter;
 use crate::syntax::diagnostic::*;
+use crate::tests::utils::parse::*;
 
 /* frontmatter structure */
 

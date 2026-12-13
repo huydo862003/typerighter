@@ -197,15 +197,15 @@ fn snapshot_sidebar(
     let db = analysis.db.as_ref();
     let project = analysis.project;
     let config = get_vault_config(db, project);
-    let root_dir = config.value(db).root_dir.clone();
-    let files = project.value(db).files.clone();
+    let root_dir = &config.value(db).root_dir;
+    let files = &project.value(db).files;
 
     let mut result = HashMap::new();
     for path in affected_paths {
-      if !path.starts_with(&root_dir) || !is_content_file(path) {
+      if !path.starts_with(root_dir) || !is_content_file(path) {
         continue;
       }
-      let relative = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+      let relative = normalize_path(path.strip_prefix(root_dir).unwrap_or(path));
       if let Some(file) = files.get(path) {
         result.insert(
           path.clone(),
@@ -239,30 +239,28 @@ fn emit_notifications(
   let db = analysis.db.as_ref();
   let project = analysis.project;
   let config = get_vault_config(db, project);
-  let root_dir = config.value(db).root_dir.clone();
+  let root_dir = &config.value(db).root_dir;
 
   if affected_paths.iter().any(|path| is_vault_config(path)) {
     let config = build_site_config(db, project);
     send_notification(sender, NOTIF_CONFIG_CHANGED, &config);
   }
 
-  if affected_paths.contains(&get_component_contract_path(
-    &project.value(db).root_dir.clone(),
-  )) {
+  if affected_paths.contains(&get_component_contract_path(&project.value(db).root_dir)) {
     send_notification(sender, NOTIF_COMPONENT_CONTRACT_CHANGED, &());
   }
 
   for path in affected_paths {
-    if !path.starts_with(&root_dir) {
+    if !path.starts_with(root_dir) {
       continue;
     }
 
-    let relative = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+    let relative = normalize_path(path.strip_prefix(root_dir).unwrap_or(path));
 
     if is_typ_file(path) {
-      emit_schema_notification(&analysis, sender, path, &root_dir, &relative);
+      emit_schema_notification(&analysis, sender, path, root_dir, &relative);
     } else if is_content_file(path) || is_asset_file(path) {
-      emit_content_notification(&analysis, sender, path, &root_dir, &relative, old_sidebar);
+      emit_content_notification(&analysis, sender, path, root_dir, &relative, old_sidebar);
     }
   }
 }
@@ -322,7 +320,7 @@ fn emit_content_notification(
 ) {
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let files = project.value(db).files.clone();
+  let files = &project.value(db).files;
 
   if !path.exists() {
     send_notification(

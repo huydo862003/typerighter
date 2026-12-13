@@ -1,4 +1,4 @@
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
@@ -14,8 +14,8 @@ pub(in crate::rpc::server) fn list_schemas(analysis: &Analysis) -> RpcResult<Vec
   let project = analysis.project;
 
   let config = get_vault_config(db, project);
-  let root_dir = config.value(db).root_dir.clone();
-  let files = project.value(db).files.clone();
+  let root_dir = &config.value(db).root_dir;
+  let files = &project.value(db).files;
 
   /* Collect .typ files before the parallel phase */
   let entries: Vec<_> = files

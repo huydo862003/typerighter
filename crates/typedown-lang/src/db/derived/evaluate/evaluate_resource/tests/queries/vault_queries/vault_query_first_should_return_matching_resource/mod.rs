@@ -2,13 +2,13 @@ use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::db::types::TdRuntimeObj;
 use crate::db::types::derived::obj_system::TdStaticTyp;
-use crate::tests::utils::diagnostic::render_diagnostics_section;
-use crate::tests::utils::fixture::load_relative_vault;
+use crate::tests::utils::diagnostic::format_diagnostics;
+use crate::tests::utils::fixture::load_local_vault;
 
 // vault.from_nodes(Person).first() returns a matching resource object
 #[test]
 fn vault_query_first_should_return_matching_resource() {
-  let (db, project, file) = load_relative_vault(file!(), "fixture", "vault_query_first.td");
+  let (db, project, file) = load_local_vault(file!(), "fixture", "vault_query_first.td");
   let symbol = file_symbol(&db, project, file)
     .value(&db)
     .value
@@ -17,7 +17,7 @@ fn vault_query_first_should_return_matching_resource() {
   let obj = result
     .value(&db)
     .value
-    .clone()
+    .as_ref()
     .expect("should produce an object");
   let result_field = obj
     .get_owned_field(&db, "result")
@@ -36,9 +36,12 @@ fn vault_query_first_should_return_matching_resource() {
       )
     })
     .collect();
-  let diagnostics_str = render_diagnostics_section(&result.value(&db).diagnostics.clone());
+  let diagnostics_str = format_diagnostics(&result.value(&db).diagnostics, None);
   let output = format!(
-    "result: {schema_name} {{\n{}\n}}\n{diagnostics_str}",
+    "result: {schema_name} {{
+{}
+}}
+{diagnostics_str}",
     field_types.join("\n")
   );
   assert_eq!(
@@ -48,6 +51,6 @@ fn vault_query_first_should_return_matching_resource() {
   employer: Company
   name: string
 }
-diagnostics: []"#
+(no diagnostics)"#
   );
 }

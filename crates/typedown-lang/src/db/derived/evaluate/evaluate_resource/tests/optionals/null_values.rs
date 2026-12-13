@@ -7,7 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 // null literal evaluates to TdNullObj
 #[test]
 fn null_value_should_evaluate_to_null_obj() {
-  let (db, project, file) = load_local_vault(file!(), "null_type", "null_value.td");
+  let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "null_value.td");
   let symbol = file_symbol(&db, project, file)
     .value(&db)
     .value
@@ -20,6 +20,6 @@ value: product({ result: null }) {
   _content: ""
   result: null
 }
-diagnostics: []"#
+(no diagnostics)"#
   );
 }

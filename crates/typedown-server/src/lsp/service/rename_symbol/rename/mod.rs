@@ -1,11 +1,15 @@
+#[cfg(test)]
+mod tests;
+
 use std::path::{Path, PathBuf};
 
 use lsp_types::{RenameParams, WorkspaceEdit};
+use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::name_resolver::referee::referee;
 use typedown_lang::db::derived::name_resolver::resolution_index::references;
-use typedown_lang::db::types::{ProjectRedNode, SymbolKind};
+use typedown_lang::db::types::{ProjectRedNode, Symbol, SymbolKind};
 use typedown_lang::db::utils::is_content_file;
 use typedown_lang::syntax::ast::AstNode;
 
@@ -25,7 +29,7 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
 
   // Locate the file and offset of the rename request
   let path = uri_to_path(&params.text_document_position.text_document.uri)?;
-  let file = *project.value(db).files.clone().get(&path)?;
+  let file = *project.value(db).files.get(&path)?;
   let rope = analysis.file_rope(&path)?;
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position.position)?;
 
@@ -74,42 +78,37 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
 
   // Builtins cannot be renamed
   if matches!(
-    symbol.value(db).kind.clone(),
+    symbol.value(db).kind,
     SymbolKind::BuiltinMacro(_) | SymbolKind::BuiltinSchema(_)
   ) {
     return None;
   }
 
   let old_path = symbol_file_path(db, symbol)?;
-  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
+  let root_dir = &get_vault_config(db, project).value(db).root_dir;
 
   // Compute new file path and identifier stem based on rename kind
   let (new_path, new_stem) = match &rename_symbol {
     CursorSymbol::Fref { .. } | CursorSymbol::MdLinkUrl { .. } => {
-      compute_fref_target(new_name, &root_dir)
+      compute_fref_target(new_name, root_dir)
     }
     CursorSymbol::Identifier { .. } => compute_ident_target(db, new_name, symbol, &old_path)?,
   };
 
   // Collect text edits for all references + file rename
   let references = references(db, project, symbol);
-  let edits = collect_reference_edits(analysis, &references, &new_stem, &new_path, &root_dir);
+  let edits = collect_reference_edits(analysis, &references, &new_stem, &new_path, root_dir);
 
   build_workspace_edit(analysis, edits, vec![(old_path, new_path)])
 }
 
-/// Build a WorkspaceEdit that renames a heading or block ID in its definition file and
-/// updates the fragment text in all wiki links that reference the symbol.
-///
-/// `def_range` is the LSP range of the definition text to replace.
-/// `def_new_text` is what to put in the definition (the new name without `^`).
-/// `fragment_new_text` is what goes into wiki link fragment slots (e.g. "^new-id" for block IDs).
+/// Build a WorkspaceEdit that renames a heading or block ID in its definition file and updates the fragment text in all wiki links that reference the symbol
 fn rename_heading_or_block_id(
   analysis: &Analysis,
-  def_path: &Path,
-  def_range: lsp_types::Range,
-  symbol: typedown_lang::db::types::Symbol,
-  def_new_text: &str,
+  definition_path: &Path,
+  definition_range: lsp_types::Range,
+  symbol: Symbol,
+  definition_new_text: &str,
   fragment_new_text: &str,
 ) -> Option<WorkspaceEdit> {
   let db = analysis.db.as_ref();
@@ -117,8 +116,8 @@ fn rename_heading_or_block_id(
 
   // Edit for the definition itself
   let definition_edit = lsp_types::TextEdit {
-    range: def_range,
-    new_text: def_new_text.to_string(),
+    range: definition_range,
+    new_text: definition_new_text.to_string(),
   };
 
   // Edits for all wiki link fragment references
@@ -127,7 +126,7 @@ fn rename_heading_or_block_id(
 
   // Merge definition edit into the edits map
   edits_by_path
-    .entry(def_path.to_path_buf())
+    .entry(definition_path.to_path_buf())
     .or_default()
     .push(definition_edit);
 
@@ -155,9 +154,9 @@ fn compute_fref_target(new_name: &str, root_dir: &Path) -> (PathBuf, String) {
 }
 
 fn compute_ident_target(
-  db: &typedown_lang::db::TypedownDatabase,
+  db: &TypedownDatabase,
   new_name: &str,
-  symbol: typedown_lang::db::types::Symbol,
+  symbol: Symbol,
   old_path: &Path,
 ) -> Option<(PathBuf, String)> {
   let new_path = Path::new(new_name);
@@ -192,6 +191,3 @@ fn compute_ident_target(
   let absolute = old_path.parent()?.join(filename);
   Some((absolute, stem.to_string()))
 }
-
-#[cfg(test)]
-mod tests;

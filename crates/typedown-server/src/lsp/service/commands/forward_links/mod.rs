@@ -31,7 +31,7 @@ pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
     None => return vec![],
   };
 
-  let source_file = match project.value(db).files.clone().get(&source_path) {
+  let source_file = match project.value(db).files.get(&source_path) {
     Some(file) => *file,
     None => return vec![],
   };

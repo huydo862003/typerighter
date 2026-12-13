@@ -1,11 +1,11 @@
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::tests::utils::evaluate::render_resource;
-use crate::tests::utils::fixture::load_relative_vault;
+use crate::tests::utils::fixture::load_local_vault;
 
 // unary + is identity, ~ is logical not
 #[test]
 fn unary_extras_should_evaluate_correctly() {
-  let (db, project, file) = load_relative_vault(file!(), "fixture", "unary_extras.td");
+  let (db, project, file) = load_local_vault(file!(), "fixture", "unary_extras.td");
   let symbol = file_symbol(&db, project, file)
     .value(&db)
     .value
@@ -21,6 +21,6 @@ value: product({ logical_not_false: boolean, logical_not_num: boolean, logical_n
   logical_not_true: false
   pos: 5
 }
-diagnostics: []"#
+(no diagnostics)"#
   );
 }

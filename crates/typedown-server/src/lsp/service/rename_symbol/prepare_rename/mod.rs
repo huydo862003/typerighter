@@ -15,11 +15,7 @@ pub fn prepare_rename(
 
   // Locate the file of the rename request
   let path = uri_to_path(&params.text_document.uri)?;
-  let file = *project
-    .value(analysis.db.as_ref())
-    .files
-    .clone()
-    .get(&path)?;
+  let file = *project.value(analysis.db.as_ref()).files.get(&path)?;
   let rope = analysis.file_rope(&path)?;
 
   // Locate the offset of the rename request

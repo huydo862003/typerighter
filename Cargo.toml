@@ -9,6 +9,10 @@ members = [
 [workspace.package]
 version = "0.74.3"
 
+[workspace.dependencies]
+crossbeam-channel = "0.5"
+crossbeam-utils = "0.8"
+
 [profile.release]
 lto = "thin"
 debug-assertions = false

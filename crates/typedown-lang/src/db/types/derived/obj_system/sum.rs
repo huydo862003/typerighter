@@ -153,14 +153,15 @@ mod tests {
     let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]);
 
     let value_typ = sum_typ.lookup_field_typ(&db, "val").unwrap();
-    assert_eq!(
-      value_typ,
-      get_sum_typ(
-        &db,
-        vec![LazyTyp::eager(string_typ), LazyTyp::eager(number_typ)]
-      )
-      .into()
-    );
+    let expected_members: HashSet<LazyTyp> =
+      [LazyTyp::eager(string_typ), LazyTyp::eager(number_typ)].into();
+    let actual_members = value_typ
+      .as_td_sum_typ()
+      .unwrap()
+      .value(&db)
+      .members
+      .clone();
+    assert_eq!(actual_members, expected_members);
   }
 
   // if any member is missing the field, lookup returns None

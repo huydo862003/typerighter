@@ -139,7 +139,6 @@ _label: "Note"
 #[test]
 fn list_sidebar_should_hide_nested_index_independently_of_parent_and_siblings() {
   // people/index.td visible, people/internal/index.td hidden
-  // people/alice.td visible; people/internal/secret.td hidden
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };

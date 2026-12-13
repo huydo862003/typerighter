@@ -35,11 +35,15 @@ pub use jar::QueryJar;
 #[doc(hidden)]
 pub use jar::QueryJarEntryLookup;
 #[doc(hidden)]
-pub use rayon;
 #[doc(hidden)]
 pub use storage::Cancelled;
 pub use storage::QueryCycle;
 pub use storage::QueryExecutionGuard;
 pub use storage::QueryStorage;
 pub use storage::Revision;
-pub use typedown_incremental_macros::{query_db, query_derived, query_input, query_interned};
+pub mod tasks;
+
+pub use tasks::init_task_pool;
+pub use typedown_incremental_macros::{
+  query_db, query_derived, query_input, query_interned, task_thread_local,
+};

@@ -4,8 +4,8 @@ mod references;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::Serialize;
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::types::{File, Project};
@@ -68,7 +68,7 @@ fn collect_visible_files(
   project: Project,
   root_dir: &Path,
 ) -> HashMap<String, File> {
-  let files = project.value(db).files.clone();
+  let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files

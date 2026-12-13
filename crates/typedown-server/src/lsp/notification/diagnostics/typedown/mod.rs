@@ -91,13 +91,13 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
 
   // Check for duplicate schema files
   let schema_check = check_schemas(db, project);
-  for diagnostic in schema_check.value(db).diagnostics.clone() {
+  for diagnostic in &schema_check.value(db).diagnostics {
     if let TdDiagnostic {
-      kind: TdDiagnosticKind::DuplicateSchemaName { ref path, .. },
+      kind: TdDiagnosticKind::DuplicateSchemaName { path, .. },
       ..
     } = diagnostic
     {
-      let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
+      let root_dir = &get_vault_config(db, project).value(db).root_dir;
       let full_path = root_dir.join(path);
       let scheme = analysis
         .scheme_map
@@ -135,7 +135,7 @@ pub fn publish_diagnostics_for_file(analysis: &Analysis, target: &Path) -> Vec<N
 
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let files = project.value(db).files.clone();
+  let files = &project.value(db).files;
 
   let Some(file) = files.get(target) else {
     return vec![];

@@ -96,14 +96,14 @@ mod tests {
   use crate::db::derived::parse_file::parse_file;
   use crate::db::types::derived::obj_system::TdProductTyp;
   use crate::db::types::{Binder, BuiltinSchemaKind, TdBoundVariableTyp, Variance};
-  use crate::tests::utils::fixture::load_vault_fixture;
+  use crate::tests::utils::fixture::load_local_vault;
 
   /* field lookup delegation */
 
   // free variable delegates field lookup to its upper bound type
   #[test]
   fn free_variable_should_delegate_field_lookup_to_upper_bound() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, file) = load_local_vault(file!(), "my_vault", "valid_person.td");
     let site = parse_file(&db, project, file).value(&db).ast.clone();
 
     let string_typ: TdTypEnum = get_string_typ(&db).into();
@@ -132,7 +132,7 @@ mod tests {
   // same bound at different instantiation sites must produce distinct free variables
   #[test]
   fn free_variable_should_be_distinct_across_instantiation_sites() {
-    let (db, project, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
     let files: Vec<_> = project.value(&db).files.clone().values().copied().collect();
     let upper_bound = LazyTyp::eager(get_obj_typ(&db).into());
 

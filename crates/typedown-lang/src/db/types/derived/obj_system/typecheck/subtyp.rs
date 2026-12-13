@@ -677,7 +677,7 @@ mod tests {
     TdProductTyp, TdSchemaTyp, Variance, make_property_descriptors,
   };
   use crate::db::{QueryStorage, TypedownDatabase};
-  use crate::tests::utils::fixture::load_vault_fixture;
+  use crate::tests::utils::fixture::load_local_vault;
   use std::collections::BTreeMap;
 
   fn make_db() -> TypedownDatabase {
@@ -1650,7 +1650,7 @@ mod tests {
   // a free variable is only a subtype of itself, not of a different variable
   #[test]
   fn free_variable_should_only_be_subtype_of_itself() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1677,7 +1677,7 @@ mod tests {
   // a free variable is a subtype of its upper bound but not of an unrelated type
   #[test]
   fn free_variable_should_be_subtype_of_its_upper_bound() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
@@ -1696,7 +1696,7 @@ mod tests {
   // a concrete type is not a subtype of a free variable
   #[test]
   fn free_variable_should_not_accept_concrete_type_as_subtype() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let string_typ: TdTypEnum = get_string_typ(&db).into();
     let bound = TdBoundVariableTyp::new(
@@ -1713,7 +1713,7 @@ mod tests {
   // a free variable with another variable as its upper bound is transitively bounded
   #[test]
   fn free_variable_should_propagate_bound_transitively() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "valid_person.td");
     let site = get_test_site(&db, project, file);
     let bound2 = TdBoundVariableTyp::new(
       &db,
@@ -1739,7 +1739,7 @@ mod tests {
   // same bound at different instantiation sites produces distinct non-subtype variables
   #[test]
   fn free_variable_at_different_sites_should_not_be_subtypes_of_each_other() {
-    let (db, project, _) = load_vault_fixture("evaluate/my_vault", "valid_person.td");
+    let (db, project, _) = load_local_vault(file!(), "fixture", "valid_person.td");
     let files: Vec<_> = project.value(&db).files.clone().values().copied().collect();
     let site_a = get_test_site(&db, project, files[0]);
     let site_b = get_test_site(&db, project, files[1]);
@@ -2298,7 +2298,7 @@ mod tests {
   // lit<Person> is a subtype of schema_meta since Person is a schema
   #[test]
   fn lit_schema_should_be_subtype_of_schema_meta() {
-    let (db, project, file) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
     let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
     let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
@@ -2311,7 +2311,7 @@ mod tests {
   // lit<Person> and lit<Student> are not subtypes of each other even if Student extends Person
   #[test]
   fn lit_schema_should_not_be_subtype_of_different_lit_schema() {
-    let (db, project, _) = load_vault_fixture("evaluate/my_vault", "_types/Person.td");
+    let (db, project, _) = load_local_vault(file!(), "fixture", "_types/Person.td");
 
     let person_file = *project
       .value(&db)

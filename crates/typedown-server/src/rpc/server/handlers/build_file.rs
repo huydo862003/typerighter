@@ -1,4 +1,4 @@
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::integrations::export::export_page_resource_html;

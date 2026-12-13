@@ -11,7 +11,7 @@ use std::sync::Arc;
 use lsp_server::{Connection, Message, Request, Response};
 use notify::RecommendedWatcher;
 
-use typedown_incremental::{Cancelled, QueryStorage};
+use typedown_incremental::{Cancelled, QueryCycle, QueryStorage};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 
@@ -117,9 +117,21 @@ impl RpcServer {
           } else {
             let message = payload
               .downcast_ref::<String>()
-              .map(|string| string.as_str())
-              .or_else(|| payload.downcast_ref::<&str>().copied())
-              .unwrap_or("(unknown panic payload)");
+              .cloned()
+              .or_else(|| {
+                payload
+                  .downcast_ref::<&str>()
+                  .map(|string| string.to_string())
+              })
+              .or_else(|| {
+                payload.downcast_ref::<QueryCycle>().map(|cycle| {
+                  format!(
+                    "query cycle detected (jar_offset={}, entry_index={})",
+                    cycle.jar_offset, cycle.entry_index
+                  )
+                })
+              })
+              .unwrap_or("(unknown panic payload)".to_string());
             log::error!("[{method}] panic: {message}");
             Response::new_err(
               request_id,

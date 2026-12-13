@@ -68,12 +68,13 @@ impl<'db> TdRuntimeObj<'db> for TdNodeSetObj<'db> {
 /* Materialization */
 
 fn vault_resources<'db>(db: &'db TypedownDatabase, project: Project) -> Vec<TdObjEnum<'db>> {
-  project
-    .value(db)
-    .files
-    .values()
+  use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
+
+  let files: Vec<_> = project.value(db).files.values().copied().collect();
+  files
+    .into_par_iter()
     .filter_map(|file| {
-      let symbol = file_symbol(db, project, *file).value(db).value?;
+      let symbol = file_symbol(db, project, file).value(db).value?;
       if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedResource(_, _)) {
         return None;
       }

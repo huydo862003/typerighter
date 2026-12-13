@@ -105,7 +105,7 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
     return MaybeSymbol::new(db, None);
   }
   let project = project_node.project;
-  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
+  let root_dir = &get_vault_config(db, project).value(db).root_dir;
   let file_dir = project_node
     .file
     .value(db)
@@ -113,7 +113,7 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
     .path()
     .and_then(|path| path.parent().map(|diagnostic| diagnostic.to_path_buf()))
     .unwrap_or_else(|| root_dir.clone());
-  let target_path = resolve_fref_path(&path, &file_dir, &root_dir);
+  let target_path = resolve_fref_path(&path, &file_dir, root_dir);
   match target_path.and_then(|path| project.value(db).files.get(&path).copied()) {
     Some(target_file) => file_symbol(db, project, target_file),
     None => MaybeSymbol::new(db, None),

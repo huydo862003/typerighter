@@ -1,4 +1,4 @@
-//! Serialize Typedown objects to JSON (_type-tagged, round-trippable)
+//! Serialize Typedown objects to JSON (_type-tagged)
 
 #[cfg(test)]
 mod tests;
@@ -125,9 +125,9 @@ fn serialize(
 
     TdObjEnum::TdDictObj(dict) => {
       let mut map = serde_json::Map::new();
-      for (key, entry) in dict.value(db).entries.clone() {
-        if let Some(item) = evaluate_lazy_field(db, entry) {
-          map.insert(key, serialize(db, project, &item, visiting, true));
+      for (key, entry) in &dict.value(db).entries {
+        if let Some(item) = evaluate_lazy_field(db, entry.clone()) {
+          map.insert(key.clone(), serialize(db, project, &item, visiting, true));
         }
       }
       serde_json::Value::Object(map)
@@ -138,7 +138,6 @@ fn serialize(
 
       // $ref for nested file-scoped objects when project is available
       if nested
-        && true // project always present
         && let Some(symbol) = schema_obj.value(db).file_symbol
         && let Some(resolved) = resolve_file_ref(db, project, &symbol)
       {
