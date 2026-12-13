@@ -1,59 +1,44 @@
 //! Thread-local-safe parallel task execution layered on top of `rayon`
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crossbeam_utils::sync::{Parker, Unparker};
+use dashmap::DashMap;
 
 use crate::DependencyId;
 use crate::storage::DEPENDENCY_ARENA;
 pub use rayon::spawn;
 
 /// Per-storage latches for waking threads waiting on in-flight queries
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub(crate) struct QueryLatches {
-  inner: Arc<Mutex<HashMap<DependencyId, Vec<Unparker>>>>,
+  inner: DashMap<DependencyId, boxcar::Vec<Unparker>>,
 }
 
+impl std::panic::UnwindSafe for QueryLatches {}
+impl std::panic::RefUnwindSafe for QueryLatches {}
+
 impl QueryLatches {
-  /// Wake any threads waiting on `dependency`
+  /// Wake all threads waiting on `dependency`
   pub(crate) fn notify(&self, dependency: DependencyId) {
-    let waiters = self.inner.lock().unwrap().remove(&dependency);
-    if let Some(waiters) = waiters {
+    if let Some((_, waiters)) = self.inner.remove(&dependency) {
       for unparker in waiters {
         unparker.unpark();
       }
     }
   }
 
-  /// Yield to rayon (if on a worker thread) or park until `dependency` completes
+  /// Park until `dependency` completes
+  ///
+  /// 1ms timeout covers the race where notify fires between lookup and registration
   pub(crate) fn yield_on(&self, dependency: DependencyId) {
-    let park_on_key = || {
-      let parker = Parker::new();
-      self
-        .inner
-        .lock()
-        .unwrap()
-        .entry(dependency)
-        .or_default()
-        .push(parker.unparker().clone());
-      parker.park_timeout(Duration::from_millis(1));
-    };
-
-    if rayon::current_thread_index().is_some() {
-      let saved = DEPENDENCY_ARENA.with(|arena| std::mem::take(&mut *arena.borrow_mut()));
-      #[cfg(not(target_arch = "wasm32"))]
-      let yielded = stacker::maybe_grow(64 * 1024, 1024 * 1024, rayon::yield_now);
-      #[cfg(target_arch = "wasm32")]
-      let yielded = rayon::yield_now();
-      DEPENDENCY_ARENA.with(|arena| *arena.borrow_mut() = saved);
-      if yielded != Some(rayon::Yield::Executed) {
-        park_on_key();
-      }
-    } else {
-      park_on_key();
-    }
+    let parker = Parker::new();
+    self
+      .inner
+      .entry(dependency)
+      .or_default()
+      .push(parker.unparker().clone());
+    parker.park_timeout(Duration::from_millis(1));
   }
 }
 

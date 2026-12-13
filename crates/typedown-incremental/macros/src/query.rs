@@ -190,10 +190,10 @@ fn query_free_fn_impl(output: &mut TokenStream, options: &FnOptions) {
               return changed_at <= recorded_changed_at;
             }
             ::typedown_incremental::QueryJarEntryLookup::Claimed(claimed) => {
-              let guard = db.storage().begin_query(
-                #mod_name::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed) as u32,
-                tagged_index.index(),
-              );
+              let guard = db.storage().begin_query(::typedown_incremental::DependencyId {
+                jar_offset: #mod_name::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed) as u32,
+                index: ::typedown_incremental::TaggedIndex::new(tagged_index.index()),
+              });
               let (#(#key_names,)*) = key.clone();
               // SAFETY: stored keys have same layout as 'db versions (PhantomData only)
               #[allow(clippy::useless_transmute)]
@@ -207,13 +207,14 @@ fn query_free_fn_impl(output: &mut TokenStream, options: &FnOptions) {
             }
             ::typedown_incremental::QueryJarEntryLookup::Waiting(waiting_index) => {
               let jar_offset = #mod_name::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed) as u32;
-              if db.storage().is_query_active(jar_offset, waiting_index) {
-                ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
-              }
-              db.storage().yield_for_query(::typedown_incremental::DependencyId {
+              let dependency = ::typedown_incremental::DependencyId {
                 jar_offset,
                 index: ::typedown_incremental::TaggedIndex::new(waiting_index),
-              });
+              };
+              if db.storage().is_query_active(dependency) {
+                ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
+              }
+              db.storage().yield_for_query(dependency);
             }
           }
         }
@@ -252,10 +253,10 @@ fn query_free_fn_impl(output: &mut TokenStream, options: &FnOptions) {
           // Cache miss or stale, this thread claimed the slot
           ::typedown_incremental::QueryJarEntryLookup::Claimed(claimed) => {
             let entry_index = claimed.entry_index();
-            let guard = db.storage().begin_query(
-              #mod_name::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed) as u32,
-              entry_index,
-            );
+            let guard = db.storage().begin_query(::typedown_incremental::DependencyId {
+              jar_offset: #mod_name::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed) as u32,
+              index: ::typedown_incremental::TaggedIndex::new(entry_index),
+            });
             let value = #mod_name::__execute(db, #(#key_names),*);
             let dependencies = guard.complete();
             // SAFETY: 'db-lifetime types use PhantomData only so layout matches 'static
@@ -276,13 +277,14 @@ fn query_free_fn_impl(output: &mut TokenStream, options: &FnOptions) {
           // another thread is computing this slot, yield and retry (cycle check first)
           ::typedown_incremental::QueryJarEntryLookup::Waiting(waiting_index) => {
             let jar_offset = #mod_name::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed) as u32;
-            if db.storage().is_query_active(jar_offset, waiting_index) {
-              ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
-            }
-            db.storage().yield_for_query(::typedown_incremental::DependencyId {
+            let dependency = ::typedown_incremental::DependencyId {
               jar_offset,
               index: ::typedown_incremental::TaggedIndex::new(waiting_index),
-            });
+            };
+            if db.storage().is_query_active(dependency) {
+              ::std::panic::panic_any(::typedown_incremental::QueryCycle { jar_offset: jar_offset, entry_index: waiting_index });
+            }
+            db.storage().yield_for_query(dependency);
           }
         }
       }

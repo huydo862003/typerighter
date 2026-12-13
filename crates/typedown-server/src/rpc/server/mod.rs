@@ -14,6 +14,7 @@ use notify::RecommendedWatcher;
 use typedown_incremental::{Cancelled, QueryCycle, QueryStorage};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
+use typedown_lang::db::derived::parse_schemas::parse_schemas;
 
 use crate::core::analysis_host::AnalysisHost;
 use crate::rpc::contract::*;
@@ -60,13 +61,24 @@ impl RpcServer {
       watcher::fs_watcher_loop(fs_host, sender, fs_rx);
     });
 
-    Ok(Self {
+    let server = Self {
       connection,
       host,
       request_barrier: RequestBarrier::new(),
       _watcher: watcher_handle,
       fs_thread,
-    })
+    };
+    server.prewarm();
+    Ok(server)
+  }
+
+  /// Pre-warm shared upstream queries in the background on startup
+  fn prewarm(&self) {
+    let host = Arc::clone(&self.host);
+    self.request_barrier.spawn(move || {
+      let analysis = host.read().unwrap().snapshot();
+      let _ = parse_schemas(analysis.db.as_ref(), analysis.project);
+    });
   }
 
   pub fn shutdown(self) {

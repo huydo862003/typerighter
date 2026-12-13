@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::JAR_OFFSET_UNINIT;
 use crate::JarDescriptor;
-use crate::TaggedIndex;
 use crate::db::QueryDatabase;
 use crate::dependency::DependencyId;
 
@@ -142,35 +141,27 @@ impl<D: QueryDatabase> QueryStorage<D> {
   /// Returns true if the query identified by jar_offset and entry_index is currently active on this thread
   #[doc(hidden)]
   #[inline]
-  pub fn is_query_active(&self, jar_offset: u32, entry_index: u32) -> bool {
-    let dependency = DependencyId {
-      jar_offset,
-      index: TaggedIndex::new(entry_index),
-    };
+  pub fn is_query_active(&self, dependency: DependencyId) -> bool {
     DEPENDENCY_ARENA.with(|arena| arena.borrow().is_active(dependency))
   }
 
   /// Begin tracking a query execution: pushes a dep checkpoint and registers the query as active
   #[doc(hidden)]
   #[inline]
-  pub fn begin_query(&self, jar_offset: u32, entry_index: u32) -> QueryExecutionGuard {
-    let dependency = DependencyId {
-      jar_offset,
-      index: TaggedIndex::new(entry_index),
-    };
+  pub fn begin_query(&self, dependency: DependencyId) -> QueryExecutionGuard<'_> {
     DEPENDENCY_ARENA.with(|arena| {
       let mut arena = arena.borrow_mut();
       if !arena.push_active(dependency) {
         std::panic::panic_any(QueryCycle {
-          jar_offset,
-          entry_index,
+          jar_offset: dependency.jar_offset,
+          entry_index: dependency.index.index(),
         });
       }
       arena.enter();
     });
     QueryExecutionGuard {
       dependency,
-      latches: self.latches.clone(),
+      latches: &self.latches,
       completed: false,
     }
   }
@@ -230,13 +221,13 @@ impl<D: QueryDatabase> Default for QueryStorage<D> {
 
 /// Guard for a single query execution
 #[doc(hidden)]
-pub struct QueryExecutionGuard {
+pub struct QueryExecutionGuard<'a> {
   dependency: DependencyId,
-  latches: crate::tasks::QueryLatches,
+  latches: &'a crate::tasks::QueryLatches,
   completed: bool,
 }
 
-impl QueryExecutionGuard {
+impl QueryExecutionGuard<'_> {
   /// Collect recorded deps and deregister the query as active
   pub fn complete(mut self) -> Box<[(DependencyId, Revision)]> {
     self.completed = true;
@@ -250,7 +241,7 @@ impl QueryExecutionGuard {
   }
 }
 
-impl Drop for QueryExecutionGuard {
+impl Drop for QueryExecutionGuard<'_> {
   fn drop(&mut self) {
     if !self.completed {
       DEPENDENCY_ARENA.with(|arena| {
