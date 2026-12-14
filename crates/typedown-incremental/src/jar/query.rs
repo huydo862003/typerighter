@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cell::UnsafeCell;
 use std::hash::Hash;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -23,22 +24,25 @@ struct Slot<K, V> {
   verified_at: AtomicU32,
 }
 
-pub struct QueryJar<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> {
+pub struct QueryJar<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> {
   // Single vec ensures key/entry/verified_at for slot i are always aligned
   slots: boxcar::Vec<Slot<K, V>>,
-  map: DashMap<K, u32>,
+  // Cow::Borrowed points into slot keys (stable addresses from boxcar)
+  map: DashMap<Cow<'static, K>, u32>,
 }
 
-unsafe impl<K: Clone + Hash + PartialEq + Eq + Send, V: Clone + PartialEq + Send> Send
+unsafe impl<K: Clone + Hash + PartialEq + Eq + 'static + Send, V: Clone + PartialEq + Send> Send
   for QueryJar<K, V>
 {
 }
-unsafe impl<K: Clone + Hash + PartialEq + Eq + Send + Sync, V: Clone + PartialEq + Send + Sync> Sync
-  for QueryJar<K, V>
+unsafe impl<
+  K: Clone + Hash + PartialEq + Eq + 'static + Send + Sync,
+  V: Clone + PartialEq + Send + Sync,
+> Sync for QueryJar<K, V>
 {
 }
 
-impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
+impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> QueryJar<K, V> {
   pub fn new() -> Self {
     Self {
       slots: boxcar::Vec::new(),
@@ -53,7 +57,7 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
     current_revision: Revision,
     green_check_fn: &impl Fn(&DependencyId, Revision) -> bool,
   ) -> QueryJarEntryLookup<'_, K, V> {
-    // Fast path: lock-free read of map + verified_at
+    // Fast path: lock-free read of map + verified_at (Cow<K>: Borrow<K>)
     if let Some(tagged_index_ref) = self.map.get(key) {
       let tagged_index = *tagged_index_ref.value() as usize;
       drop(tagged_index_ref);
@@ -81,16 +85,20 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
       }
     }
 
-    // Slow path: hold DashMap entry lock to serialize claim decisions
-    match self.map.entry(key.clone()) {
-      // No entry, first thread for this key, allocate and claim
+    // Slow path: allocate slot first to get a stable key reference for the Cow
+    let slot_index = self.slots.push(Slot {
+      key: key.clone(),
+      entry: UnsafeCell::new(None),
+      verified_at: AtomicU32::new(COMPUTING),
+    });
+    let slot_key_ref = &self.slots.get(slot_index).unwrap().key;
+    // SAFETY: boxcar entries have stable addresses; slots outlive the map
+    let cow_key = Cow::Borrowed(unsafe { &*(slot_key_ref as *const K) });
+
+    match self.map.entry(cow_key) {
+      // No existing entry, claim our pre-allocated slot
       dashmap::mapref::entry::Entry::Vacant(vacant) => {
-        let index = self.slots.push(Slot {
-          key: key.clone(),
-          entry: UnsafeCell::new(None),
-          verified_at: AtomicU32::new(COMPUTING),
-        });
-        let index = index as u32;
+        let index = slot_index as u32;
         vacant.insert(index);
         QueryJarEntryLookup::Claimed(ClaimedEntry {
           jar: self,
@@ -101,11 +109,13 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
         })
       }
 
-      // Entry exists, recheck under lock (may have changed since fast path)
+      // Entry exists (another thread or prior revision), recheck under lock
       dashmap::mapref::entry::Entry::Occupied(occupied) => {
         let tagged_index = *occupied.get() as usize;
         // Release the entry lock before doing green check (which may recurse)
         drop(occupied);
+
+        // Our pre-allocated slot is orphaned (not in map), harmless waste
 
         let Some(slot) = self.slots.get(tagged_index) else {
           return QueryJarEntryLookup::Waiting(tagged_index as u32);
@@ -199,13 +209,13 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
   }
 }
 
-impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> Default for QueryJar<K, V> {
+impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> Default for QueryJar<K, V> {
   fn default() -> Self {
     Self::new()
   }
 }
 
-pub enum QueryJarEntryLookup<'a, K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> {
+pub enum QueryJarEntryLookup<'a, K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> {
   /// value, entry_index, changed_at
   Computed(V, u32, Revision),
   Claimed(ClaimedEntry<'a, K, V>),
@@ -213,7 +223,7 @@ pub enum QueryJarEntryLookup<'a, K: Clone + Hash + PartialEq + Eq, V: Clone + Pa
   Waiting(u32),
 }
 
-pub struct ClaimedEntry<'a, K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> {
+pub struct ClaimedEntry<'a, K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> {
   jar: &'a QueryJar<K, V>,
   key: K,
   index: u32,
@@ -222,7 +232,7 @@ pub struct ClaimedEntry<'a, K: Clone + Hash + PartialEq + Eq, V: Clone + Partial
   completed: bool,
 }
 
-impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> ClaimedEntry<'_, K, V> {
+impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> ClaimedEntry<'_, K, V> {
   #[inline]
   pub fn entry_index(&self) -> u32 {
     self.index
@@ -275,7 +285,9 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> ClaimedEntry<'_, K,
   }
 }
 
-impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> Drop for ClaimedEntry<'_, K, V> {
+impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> Drop
+  for ClaimedEntry<'_, K, V>
+{
   fn drop(&mut self) {
     if self.completed {
       return;
@@ -289,7 +301,7 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> Drop for ClaimedEnt
       Some(old_verified_at) => slot.verified_at.store(old_verified_at, Ordering::Release),
       // New alloc path: remove from map so next lookup re-allocates
       None => {
-        self.jar.map.remove(&self.key);
+        self.jar.map.remove(&self.key as &K);
       }
     }
   }
