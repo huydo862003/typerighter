@@ -1,3 +1,10 @@
+## [0.75.1] - 2026-12-14
+
+### Misc
+
+- editors/vscode
+  - Make vscode engine compatible with @types/vscode
+
 ## [0.75.0] - 2026-12-14
 
 ### Performance
