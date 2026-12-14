@@ -35,25 +35,25 @@ pub fn interned_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 
   if has_db_lifetime {
     // Ephemeral interned: fields may contain 'db lifetimes, so generate two structs:
-    // __FooFields<'db> (user-facing) and __FooStorage (stored with 'db erased to 'static)
-    let fields_name = quote::format_ident!("__{}Fields", interned_struct_name);
-    let erased_name = quote::format_ident!("__{}Storage", interned_struct_name);
-    let jar_typ = quote! { ::typedown_incremental::InternedJar<#erased_name> };
+    // __FooValue<'db> (user-facing, exposed as FooHandle::Value) and __FooStorage (stored with 'db erased to 'static)
+    let value_name = quote::format_ident!("__{}Value", interned_struct_name);
+    let storage_name = quote::format_ident!("__{}Storage", interned_struct_name);
+    let jar_typ = quote! { ::typedown_incremental::InternedJar<#storage_name> };
 
     let value_struct = generate_ephemeral_value_struct(
       &fields,
       interned_struct_visibility,
-      &fields_name,
-      &erased_name,
+      &value_name,
+      &storage_name,
     );
     let new_method = generate_ephemeral_new_method(
       &fields,
       &db_typ,
-      &fields_name,
-      &erased_name,
+      &value_name,
+      &storage_name,
       interned_struct_name,
     );
-    let value_method = generate_ephemeral_value_method(&db_typ, &fields_name, &erased_name);
+    let value_method = generate_ephemeral_value_method(&db_typ, &value_name, &storage_name);
     let inventory_submit = generate_inventory_submit(&db_typ, &jar_typ, interned_struct_name);
 
     let body = generate_ephemeral(
@@ -61,7 +61,7 @@ pub fn interned_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
       interned_struct_name,
       &db_typ,
       &jar_typ,
-      &quote! { #erased_name },
+      &quote! { #storage_name },
       &new_method,
       &value_method,
       &inventory_submit,
@@ -93,13 +93,13 @@ pub fn interned_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Generates two structs for ephemeral interned types:
-/// __FooFields<'db> is user-facing with original field types
+/// __FooValue<'db> is user-facing (exposed as FooHandle::Value) with original field types
 /// __FooStorage stores the same fields with 'db erased to 'static
 fn generate_ephemeral_value_struct(
   fields: &[FieldInfo],
   visibility: &syn::Visibility,
-  db_bound_value_struct_name: &syn::Ident,
-  erased_value_struct_name: &syn::Ident,
+  value_name: &syn::Ident,
+  storage_name: &syn::Ident,
 ) -> TokenStream {
   let field_definitions: Vec<_> = fields
     .iter()
@@ -120,36 +120,36 @@ fn generate_ephemeral_value_struct(
     .collect();
 
   quote! {
-    // User-facing fields view with 'db lifetime, never stored directly
+    // user-facing value view with 'db lifetime, never stored directly
     #[doc(hidden)]
-    #visibility struct #db_bound_value_struct_name<'db> {
+    #visibility struct #value_name<'db> {
       _lifetime: ::std::marker::PhantomData<&'db ()>,
       #(#field_definitions,)*
     }
 
-    // Same fields but 'db erased to 'static, stored in the jar
+    // same fields but 'db erased to 'static, stored in the jar
     #[doc(hidden)]
     #[derive(Clone, PartialEq, Eq, Hash)]
-    #visibility struct #erased_value_struct_name {
+    #visibility struct #storage_name {
       _lifetime: ::std::marker::PhantomData<&'static ()>,
       #(#erased_field_definitions,)*
     }
   }
 }
 
-/// Returns &'db FieldsStruct<'db> by transmuting from the storage struct, plus per-field accessors
+/// Returns `&'db Self::Value` by transmuting from the storage struct
 fn generate_ephemeral_value_method(
   db_typ: &TypePath,
-  db_bound_value_struct_name: &syn::Ident,
-  erased_value_struct_name: &syn::Ident,
+  value_name: &syn::Ident,
+  storage_name: &syn::Ident,
 ) -> TokenStream {
   quote! {
     #[inline]
-    pub fn value(self, db: &'db #db_typ) -> &'db #db_bound_value_struct_name<'db> {
+    pub fn value(self, db: &'db #db_typ) -> &'db #value_name<'db> {
       let jar = Self::__get_jar(db);
-      let erased = jar.get(self.0).expect("invalid or stale interned id");
-      // SAFETY: erased struct has same layout as 'db version (PhantomData fields only differ)
-      unsafe { &*(erased as *const #erased_value_struct_name as *const #db_bound_value_struct_name<'db>) }
+      let stored = jar.get(self.0).expect("invalid or stale interned id");
+      // SAFETY: storage struct has same layout as value struct (PhantomData fields only differ)
+      unsafe { &*(stored as *const #storage_name as *const #value_name<'db>) }
     }
   }
 }
@@ -157,8 +157,8 @@ fn generate_ephemeral_value_method(
 fn generate_ephemeral_new_method(
   fields: &[FieldInfo],
   db_typ: &TypePath,
-  fields_name: &syn::Ident,
-  erased_name: &syn::Ident,
+  value_name: &syn::Ident,
+  storage_name: &syn::Ident,
   struct_name: &syn::Ident,
 ) -> TokenStream {
   let new_params: Vec<_> = fields
@@ -176,12 +176,12 @@ fn generate_ephemeral_new_method(
     #[inline]
     pub fn new(db: &'db #db_typ, #(#new_params),*) -> #struct_name<'db> {
       let jar = Self::__get_jar(db);
-      // SAFETY: erased struct has same layout as 'db version (PhantomData fields only differ)
+      // SAFETY: storage struct has same layout as value struct (PhantomData fields only differ)
       #[allow(clippy::useless_transmute)]
-      let erased: #erased_name = unsafe {
-        ::std::mem::transmute(#fields_name { _lifetime: ::std::marker::PhantomData, #(#field_names),* })
+      let stored: #storage_name = unsafe {
+        ::std::mem::transmute(#value_name { _lifetime: ::std::marker::PhantomData, #(#field_names),* })
       };
-      let tagged_index = jar.intern(erased);
+      let tagged_index = jar.intern(stored);
       #struct_name(tagged_index, ::std::marker::PhantomData)
     }
   }

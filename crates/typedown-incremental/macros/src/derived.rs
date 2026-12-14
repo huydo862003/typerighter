@@ -33,18 +33,14 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     Err(error) => return error.to_compile_error(),
   };
 
-  // __FooFields with 'db is the user-facing view returned by value
-  let fields_name = quote::format_ident!("__{}Fields", derived_struct_name);
+  // __FooValue with 'db is the user-facing view returned by .value(), exposed as FooHandle::Value
+  let value_name = quote::format_ident!("__{}Value", derived_struct_name);
   // __FooStorage has the same layout but 'db erased to 'static and is stored in the jar
-  let erased_name = quote::format_ident!("__{}Storage", derived_struct_name);
-  let value_struct = generate_value_struct(
-    &fields,
-    derived_struct_visibility,
-    &fields_name,
-    &erased_name,
-  );
-  let new_method = generate_new_method(&fields, &db_typ, &fields_name, &erased_name);
-  let value_method = generate_value_method(&db_typ, &fields_name, &erased_name);
+  let storage_name = quote::format_ident!("__{}Storage", derived_struct_name);
+
+  let value_struct = generate_value_struct(&fields, derived_struct_visibility, &value_name, &storage_name);
+  let new_method = generate_new_method(&fields, &db_typ, &value_name, &storage_name);
+  let value_method = generate_value_method(&db_typ, &value_name, &storage_name);
 
   quote! {
     const _: () = {
@@ -69,12 +65,12 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 
       #[doc(hidden)]
       #[inline(always)]
-      fn __get_jar(db: &#db_typ) -> &::typedown_incremental::DerivedJar<#erased_name> {
+      fn __get_jar(db: &#db_typ) -> &::typedown_incremental::DerivedJar<#storage_name> {
         use ::typedown_incremental::QueryDatabase;
         let offset = Self::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed);
         let storage = db.storage();
-        // SAFETY: offset was computed by QueryStorage for DerivedJar<ErasedValueStruct>
-        unsafe { &*storage.as_jar_ptr().add(offset).cast::<::typedown_incremental::DerivedJar<#erased_name>>() }
+        // SAFETY: offset was computed by QueryStorage for DerivedJar<StorageStruct>
+        unsafe { &*storage.as_jar_ptr().add(offset).cast::<::typedown_incremental::DerivedJar<#storage_name>>() }
       }
 
       #new_method
@@ -100,40 +96,40 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     ::typedown_incremental::inventory::submit!(::typedown_incremental::JarDescriptor {
       db_typ_id: ::std::any::TypeId::of::<#db_typ>(),
-      size: ::std::mem::size_of::<::typedown_incremental::DerivedJar<#erased_name>>(),
-      align: ::std::mem::align_of::<::typedown_incremental::DerivedJar<#erased_name>>(),
+      size: ::std::mem::size_of::<::typedown_incremental::DerivedJar<#storage_name>>(),
+      align: ::std::mem::align_of::<::typedown_incremental::DerivedJar<#storage_name>>(),
       init: |ptr| unsafe {
-        ptr.cast::<::typedown_incremental::DerivedJar<#erased_name>>().write(::typedown_incremental::DerivedJar::new());
+        ptr.cast::<::typedown_incremental::DerivedJar<#storage_name>>().write(::typedown_incremental::DerivedJar::new());
       },
       drop: |ptr| unsafe {
-        ::std::ptr::drop_in_place(ptr.cast::<::typedown_incremental::DerivedJar<#erased_name>>());
+        ::std::ptr::drop_in_place(ptr.cast::<::typedown_incremental::DerivedJar<#storage_name>>());
       },
       offset: #derived_struct_name::__jar_offset(),
       green_check: None,
     });
 
-    impl<'db> ::typedown_incremental::DerivedIngredient<#erased_name> for #derived_struct_name<'db> {
+    impl<'db> ::typedown_incremental::DerivedIngredient<#storage_name> for #derived_struct_name<'db> {
       type Database = #db_typ;
 
       #[inline(always)]
-      fn get_jar(db: &Self::Database) -> &::typedown_incremental::DerivedJar<#erased_name> {
+      fn get_jar(db: &Self::Database) -> &::typedown_incremental::DerivedJar<#storage_name> {
         use ::typedown_incremental::QueryDatabase;
         let offset = Self::__jar_offset().load(::std::sync::atomic::Ordering::Relaxed);
         let storage = db.storage();
-        // SAFETY: offset was computed by QueryStorage for DerivedJar<ErasedValueStruct>
-        unsafe { &*storage.as_jar_ptr().add(offset).cast::<::typedown_incremental::DerivedJar<#erased_name>>() }
+        // SAFETY: offset was computed by QueryStorage for DerivedJar<StorageStruct>
+        unsafe { &*storage.as_jar_ptr().add(offset).cast::<::typedown_incremental::DerivedJar<#storage_name>>() }
       }
     }
   }
 }
 
-/// Generates the user-facing fields struct (with 'db) and the storage struct ('static)
-/// The storage struct is kept in the jar and transmuted back to the fields struct on access
+/// Generates the user-facing value struct (with 'db) and the storage struct ('static layout)
+/// The storage struct is kept in the jar and transmuted back to the value struct on access
 fn generate_value_struct(
   fields: &[FieldInfo],
   visibility: &syn::Visibility,
-  fields_name: &syn::Ident,
-  erased_name: &syn::Ident,
+  value_name: &syn::Ident,
+  storage_name: &syn::Ident,
 ) -> TokenStream {
   let field_defs: Vec<_> = fields
     .iter()
@@ -154,9 +150,9 @@ fn generate_value_struct(
     .collect();
 
   quote! {
-    // user-facing fields view with 'db lifetime, never stored directly
+    // user-facing value view with 'db lifetime, never stored directly
     #[doc(hidden)]
-    #visibility struct #fields_name<'db> {
+    #visibility struct #value_name<'db> {
       _lifetime: ::std::marker::PhantomData<&'db ()>,
       #(#field_defs,)*
     }
@@ -164,26 +160,26 @@ fn generate_value_struct(
     // same fields but 'db erased to 'static, stored in the jar
     #[doc(hidden)]
     #[derive(Clone)]
-    #visibility struct #erased_name {
+    #visibility struct #storage_name {
       _lifetime: ::std::marker::PhantomData<&'static ()>,
       #(#erased_field_defs,)*
     }
   }
 }
 
-/// Returns &'db FieldsStruct<'db> by transmuting from the storage struct
+/// Returns `&'db Self::Value` by transmuting from the storage struct
 fn generate_value_method(
   db_typ: &TypePath,
-  fields_name: &syn::Ident,
-  erased_name: &syn::Ident,
+  value_name: &syn::Ident,
+  storage_name: &syn::Ident,
 ) -> TokenStream {
   quote! {
     #[inline]
-    pub fn value(self, db: &'db #db_typ) -> &'db #fields_name<'db> {
+    pub fn value(self, db: &'db #db_typ) -> &'db #value_name<'db> {
       let jar = Self::__get_jar(db);
-      let erased = jar.get(self.0).expect("invalid or stale derived id");
-      // SAFETY: erased struct has same layout as 'db version (PhantomData fields only differ)
-      unsafe { &*(erased as *const #erased_name as *const #fields_name<'db>) }
+      let stored = jar.get(self.0).expect("invalid or stale derived id");
+      // SAFETY: storage struct has same layout as value struct (PhantomData fields only differ)
+      unsafe { &*(stored as *const #storage_name as *const #value_name<'db>) }
     }
   }
 }
@@ -191,8 +187,8 @@ fn generate_value_method(
 fn generate_new_method(
   fields: &[FieldInfo],
   db_typ: &TypePath,
-  fields_name: &syn::Ident,
-  erased_name: &syn::Ident,
+  value_name: &syn::Ident,
+  storage_name: &syn::Ident,
 ) -> TokenStream {
   let new_params: Vec<_> = fields
     .iter()
@@ -209,11 +205,11 @@ fn generate_new_method(
     #[allow(clippy::too_many_arguments)]
     pub fn new(db: &'db #db_typ, #(#new_params),*) -> Self {
       let jar = Self::__get_jar(db);
-      // SAFETY: erased struct has same layout as 'db version (PhantomData fields only differ)
-      let erased: #erased_name = unsafe {
-        ::std::mem::transmute(#fields_name { _lifetime: ::std::marker::PhantomData, #(#field_names),* })
+      // SAFETY: storage struct has same layout as value struct (PhantomData fields only differ)
+      let stored: #storage_name = unsafe {
+        ::std::mem::transmute(#value_name { _lifetime: ::std::marker::PhantomData, #(#field_names),* })
       };
-      let tagged_index = jar.push(erased);
+      let tagged_index = jar.push(stored);
       Self(tagged_index, ::std::marker::PhantomData)
     }
   }
