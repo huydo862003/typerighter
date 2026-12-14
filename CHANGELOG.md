@@ -1,3 +1,12 @@
+## [0.75.0] - 2026-12-14
+
+### Performance
+
+- crates/typedown-incremental, crates/typedown-lang
+  - Rewrite engine, simplify internals & speed up using task-based concurrency
+- packages/typerighter
+  - Batch RPC requests in build
+
 ## [0.74.3] - 2026-12-09
 
 ### Performance

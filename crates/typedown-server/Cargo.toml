@@ -27,9 +27,9 @@ serde = "1"
 notify = "9.0.0"
 crossbeam-channel = { workspace = true }
 crossbeam-utils = { workspace = true }
-typedown-incremental = { version = "0.74.3", path = "../typedown-incremental" }
-typedown-lang = { version = "0.74.3", path = "../typedown-lang" }
-typedown-types = { version = "0.74.3", path = "../typedown-types" }
+typedown-incremental = { version = "0.75.0", path = "../typedown-incremental" }
+typedown-lang = { version = "0.75.0", path = "../typedown-lang" }
+typedown-types = { version = "0.75.0", path = "../typedown-types" }
 lsp-types = "0.97"
 lsp-server = "0.7"
 ropey = "1.6.1"
