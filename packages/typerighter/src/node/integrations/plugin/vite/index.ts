@@ -243,16 +243,19 @@ ${lines.join('\n')}`,
       if (id === THEME_ID) return RESOLVED_THEME_ID;
     },
 
-    // Serve virtual modules
-    async load (id) {
-      try {
-        return await loadVirtualModule(id);
-      } catch (error) {
-        if (!isRpcCancelled(error)) {
-          this.error(error instanceof Error ? error : String(error));
+    // Serve virtual modules - filter skips non-virtual IDs in Rolldown
+    load: {
+      filter: { id: /^\0/ },
+      async handler (id) {
+        try {
+          return await loadVirtualModule(id);
+        } catch (error) {
+          if (!isRpcCancelled(error)) {
+            this.error(error instanceof Error ? error : String(error));
+          }
+          throw error;
         }
-        throw error;
-      }
+      },
     },
 
     async configureServer (devServer) {
