@@ -102,7 +102,6 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> QueryJar<
         vacant.insert(index);
         QueryJarEntryLookup::Claimed(ClaimedEntry {
           jar: self,
-          key: key.clone(),
           index,
           previous_verified_at: None,
           completed: false,
@@ -185,7 +184,6 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> QueryJar<
         {
           QueryJarEntryLookup::Claimed(ClaimedEntry {
             jar: self,
-            key: key.clone(),
             index: tagged_index as u32,
             previous_verified_at: Some(verified_at),
             completed: false,
@@ -225,7 +223,6 @@ pub enum QueryJarEntryLookup<'a, K: Clone + Hash + PartialEq + Eq + 'static, V: 
 
 pub struct ClaimedEntry<'a, K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> {
   jar: &'a QueryJar<K, V>,
-  key: K,
   index: u32,
   // verified_at before CAS, None for newly allocated slots
   previous_verified_at: Option<u32>,
@@ -301,7 +298,7 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> Drop
       Some(old_verified_at) => slot.verified_at.store(old_verified_at, Ordering::Release),
       // New alloc path: remove from map so next lookup re-allocates
       None => {
-        self.jar.map.remove(&self.key as &K);
+        self.jar.map.remove(&slot.key as &K);
       }
     }
   }
