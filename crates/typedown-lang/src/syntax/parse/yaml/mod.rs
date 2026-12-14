@@ -14,6 +14,7 @@ use crate::syntax::syntax_kind::SyntaxKind;
 impl<S: Utf8Stream> ParseCtx<S> {
   /* Top-level YAML frontmatter */
 
+  #[inline]
   pub(in crate::syntax::parse) fn parse_yaml_frontmatter(&mut self) -> GreenNode {
     debug_assert!(
       self.lex_ctx.mode() == LexMode::YamlFrontmatter,
@@ -72,6 +73,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /* YAML frontmatter body */
   // Expects --- delimiters, ends on --- or EOF
+  #[inline]
   pub(in crate::syntax::parse) fn parse_yaml_frontmatter_body(
     &mut self,
     children: &mut Vec<GreenNode>,
@@ -91,6 +93,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Bare YAML document, ends on EOF only
+  #[inline]
   pub(in crate::syntax::parse) fn parse_yaml_document_body(&mut self) -> GreenNode {
     let mut children = vec![];
 
@@ -109,6 +112,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
 impl<S: Utf8Stream> ParseCtx<S> {
   /// Whether the token is EOF or a YamlIndent with less than the current block indent
+  #[inline(always)]
   pub(in crate::syntax::parse) fn is_block_dedent(
     &self,
     token: &SyntaxToken,
@@ -124,6 +128,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// YAML should end when encounter:
   /// - EOF
   /// - Triple dash at indent level 0
+  #[inline(always)]
   fn should_end_yaml_frontmatter(&mut self) -> bool {
     let peek = self
       .lex_ctx
@@ -139,6 +144,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // YAML document ends only on EOF (--- is valid content)
+  #[inline(always)]
   fn should_end_yaml_document(&mut self) -> bool {
     let peek = self
       .lex_ctx

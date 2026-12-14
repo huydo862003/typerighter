@@ -21,6 +21,7 @@ pub struct GreenNode(usize);
 
 impl GreenNode {
   /// Take ownership of a Node and store it as a tagged pointer
+  #[inline(always)]
   pub fn from_node(node: SyntaxNode) -> Self {
     let ptr = node.0 as usize;
     debug_assert!(ptr & 1 == 0, "Node pointer not aligned");
@@ -29,6 +30,7 @@ impl GreenNode {
   }
 
   /// Take ownership of a Token and store it as a tagged pointer
+  #[inline(always)]
   pub fn from_token(token: SyntaxToken) -> Self {
     let ptr = token.0 as usize;
     debug_assert!(ptr & 1 == 0, "Token pointer not aligned");
@@ -37,17 +39,20 @@ impl GreenNode {
   }
 
   /// Returns true if this child points to a Node
+  #[inline(always)]
   pub fn is_node(&self) -> bool {
     self.0 & 1 == 0
   }
 
   /// Returns true if this child points to a Token
+  #[inline(always)]
   pub fn is_token(&self) -> bool {
     self.0 & 1 == 1
   }
 
   /// Returns a borrowed handle to the inner Node
   /// Returns None if this child is a token
+  #[inline(always)]
   pub fn as_node(&self) -> Option<&SyntaxNode> {
     if !self.is_node() {
       return None;
@@ -57,6 +62,7 @@ impl GreenNode {
 
   /// Returns an owned handle to the inner Token (ref-count bumped via Token::clone)
   /// Returns None if this child is a node
+  #[inline(always)]
   pub fn as_token(&self) -> Option<SyntaxToken> {
     if !self.is_token() {
       return None;
@@ -67,6 +73,7 @@ impl GreenNode {
     Some(cloned)
   }
 
+  #[inline(always)]
   pub fn kind(&self) -> SyntaxKind {
     if self.is_token() {
       self.as_token().unwrap().kind()
@@ -76,10 +83,12 @@ impl GreenNode {
   }
 
   /// Raw tagged pointer value, usable as a dedup key
+  #[inline(always)]
   pub fn as_ptr(&self) -> usize {
     self.0
   }
 
+  #[inline(always)]
   pub fn text_len(&self) -> usize {
     if self.is_token() {
       self.as_token().unwrap().text_len()
@@ -90,6 +99,7 @@ impl GreenNode {
 
   // We need to use Box<dyn Iterator> here due to rust cannot resolve recursive opaque types
   // TIL: Rust iterator type is really opaque and hardly writable. It mirrors the operations you've performed on the iterator. I think this is used for optimization
+  #[inline]
   pub fn chars<'a>(
     &'a self,
   ) -> Either<impl Iterator<Item = char>, Box<dyn Iterator<Item = char> + 'a>> {
@@ -109,6 +119,7 @@ impl GreenNode {
 }
 
 impl Clone for GreenNode {
+  #[inline]
   fn clone(&self) -> Self {
     if self.is_node() {
       let tmp = SyntaxNode(self.0 as *const _);
@@ -125,6 +136,7 @@ impl Clone for GreenNode {
 }
 
 impl Drop for GreenNode {
+  #[inline]
   fn drop(&mut self) {
     if self.is_node() {
       drop(SyntaxNode(self.0 as *const _));
@@ -135,6 +147,7 @@ impl Drop for GreenNode {
 }
 
 impl PartialEq for GreenNode {
+  #[inline]
   fn eq(&self, other: &Self) -> bool {
     self.0 == other.0 || {
       match (self.is_node(), other.is_node()) {
@@ -149,6 +162,7 @@ impl PartialEq for GreenNode {
 impl Eq for GreenNode {}
 
 impl Debug for GreenNode {
+  #[inline]
   fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     if self.is_node() {
       self.as_node().unwrap().fmt(formatter)
@@ -159,6 +173,7 @@ impl Debug for GreenNode {
 }
 
 impl Hash for GreenNode {
+  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
     if self.is_node() {
       let node = self.as_node().unwrap();
@@ -179,6 +194,7 @@ impl Hash for GreenNode {
     }
   }
 
+  #[inline]
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,

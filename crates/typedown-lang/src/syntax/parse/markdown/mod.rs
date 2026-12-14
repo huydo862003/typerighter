@@ -20,6 +20,7 @@ const MD_PREFIX_LAX: usize = 1 << 0;
 // We distinguish between block elements and inline elements
 // Inline elements (like links) must always be nested in a block element, such as paragraphs
 impl<S: Utf8Stream> ParseCtx<S> {
+  #[inline]
   pub(in crate::syntax::parse) fn parse_markdown_body(&mut self) -> GreenNode {
     debug_assert!(
       self.lex_ctx.mode() == LexMode::MarkdownBody,
@@ -80,6 +81,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a block-level element
   /// INVARIANT: Must be at start of line with prefix already consumed
   /// INVARIANT: Block elements do not consume their trailing newline as one newline can end multiple block elements
+  #[inline]
   pub(in crate::syntax::parse) fn parse_md_block_element(
     &mut self,
     indent: usize,
@@ -147,6 +149,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse an inline element
   /// INVARIANT: Must not be at a Newline or EOF
+  #[inline]
   pub(in crate::syntax::parse) fn parse_md_inline_element(
     &mut self,
   ) -> (GreenNode, Option<ExprCtx>) {
@@ -225,6 +228,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a heading: `# ...`, `## ...`, etc
   /// INVARIANT: The next token should be a hash sequence
+  #[inline]
   pub(in crate::syntax::parse) fn parse_heading(&mut self) -> (GreenNode, Option<ExprCtx>) {
     fn is_hash(token: &SyntaxToken) -> bool {
       token.kind() == SyntaxKind::MdSymbol && token.chars().all(|char| char == '#')
@@ -283,6 +287,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a paragraph: consecutive non-blank text lines
   /// INVARIANT: The current line is not blank (caller must ensure there is content)
+  #[inline]
   pub(in crate::syntax::parse) fn parse_paragraph(&mut self) -> (GreenNode, Option<ExprCtx>) {
     self.expr_ctx_stack.enter(ExprCtx::MdParagraph);
     let mut children = vec![];
@@ -343,6 +348,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a blockquote: `> ...`
   /// Also handles `> [!type]` Obsidian-style callouts, which become MdContainerBlock
   /// INVARIANT: Expect the next token to be `>`
+  #[inline]
   pub(in crate::syntax::parse) fn parse_blockquote(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -404,6 +410,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a table: `| ... | ... |`
   /// INVARIANT: Next token must be MdSymbol `|`, optionally preceded by whitespace
+  #[inline]
   pub(in crate::syntax::parse) fn parse_table(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.is_table_start(SKIP_NONE),
@@ -504,6 +511,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a table row: `| cell | cell |`
   /// Returns the node, cell count, and early exit context
   /// INVARIANT: Next token must be MdSymbol `|`
+  #[inline]
   fn parse_table_row(&mut self, is_data_row: bool) -> (GreenNode, usize, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -563,6 +571,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a table separator row: `| --- | --- |`
   /// INVARIANT: Next token must be MdSymbol `|`
+  #[inline]
   fn parse_table_separator_row(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
 
@@ -582,6 +591,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a table cell: inline content until `|` or end of line
+  #[inline]
   fn parse_table_cell(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
 
@@ -620,6 +630,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a bullet list: `- ...` or `* ...` or `+ ...`
   /// INVARIANT: Must be after prefix. Next token must be MdSymbol `-`, `*`, or `+`
+  #[inline]
   pub(in crate::syntax::parse) fn parse_bullet_list(
     &mut self,
     indent: usize,
@@ -686,6 +697,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdBulletList, &children), None)
   }
 
+  #[inline]
   fn parse_next_bullet_item(&mut self, bullet: &str) -> (GreenNode, Option<ExprCtx>) {
     // Check if a checkbox follows the bullet and space
     if self.lex_ctx.peek_md_nth(2, SKIP_NONE).token.kind() == SyntaxKind::LBracket {
@@ -706,6 +718,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a bullet list item: `- content` or `* content` or `+ content`
   /// INVARIANT: Next token must be the bullet marker matching `bullet`
+  #[inline]
   fn parse_bullet_list_item(&mut self, bullet: &str) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       {
@@ -775,6 +788,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdBulletListItem, &children), None)
   }
 
+  #[inline]
   fn parse_task_list_item(&mut self, _bullet: &str) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
 
@@ -839,6 +853,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse an ordered list: `1. ...`
   /// INVARIANT: The next tokens must be MdNumber and MdSymbol dot
+  #[inline]
   pub(in crate::syntax::parse) fn parse_ordered_list(
     &mut self,
     indent: usize,
@@ -900,6 +915,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse an ordered list item: `1. content`
   /// INVARIANT: Next token must be MdNumber followed by `.`
+  #[inline]
   fn parse_ordered_list_item(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdNumber,
@@ -983,6 +999,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a container block: `::: label ... :::`
   /// INVARIANT: Expect ::: to be the next token, all spaces must already be consumed and passed
+  #[inline]
   pub(in crate::syntax::parse) fn parse_container_block(
     &mut self,
     indent: usize,
@@ -1212,6 +1229,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse [[[identifier {props}]]] as a self-closing container shorthand
   /// INVARIANT: Expect [[[ to be the next three tokens
+  #[inline]
   pub(in crate::syntax::parse) fn parse_container_shorthand(
     &mut self,
   ) -> (GreenNode, Option<ExprCtx>) {
@@ -1285,6 +1303,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse `[[Note]]`, `[[Note|Display]]`, `[[Note#Heading]]`, `[[Note#^blockid]]`, `[[#Heading]]`
+  #[inline]
   /// INVARIANT: Next two tokens are `[[`
   pub(in crate::syntax::parse) fn parse_wiki_link(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
@@ -1377,6 +1396,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a block ID: `^blockid` (caret followed by `[a-zA-Z0-9-]+`)
   /// INVARIANT: `is_block_id_start(0)` must return true
+  #[inline]
   pub(in crate::syntax::parse) fn parse_block_id(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
     // Consume `^`
@@ -1388,6 +1408,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Check whether a block ID (`^[a-zA-Z0-9-]+`) starts at the given offset.
   /// Also checks that only whitespace/newline/EOF follow the id on the same line.
+  #[inline]
   fn is_block_id_start(&mut self, skip: usize) -> bool {
     let first = self.lex_ctx.peek_md_nth(skip, SKIP_NONE);
     if !(first.token.kind() == SyntaxKind::MdSymbol
@@ -1414,6 +1435,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on `:::` at matching indent, or EOF
+  #[inline]
   fn synchronize_container_block(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let current = self.expr_ctx_stack.current().unwrap();
     let mut error_children = vec![];
@@ -1436,6 +1458,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a container props block: `{key=value}`
   /// INVARIANT: Expect { to be the next NON-WHITESPACE token
+  #[inline]
   pub(in crate::syntax::parse) fn parse_container_prop_block(
     &mut self,
   ) -> (GreenNode, Option<ExprCtx>) {
@@ -1547,6 +1570,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a container prop item: `key=value`
   /// INVARIANT: Expect ident to be the next NON-WHITESPACE token
+  #[inline]
   pub(in crate::syntax::parse) fn parse_container_prop_item(
     &mut self,
   ) -> (GreenNode, Option<ExprCtx>) {
@@ -1598,6 +1622,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a container slot: `=== <name>\n<content>\n=== <name>`
   /// INVARIANT: Expect content to be next
   /// INVARIANT: It must not consume the ending newline (except if there is an EOF)
+  #[inline]
   pub(in crate::syntax::parse) fn parse_container_slot(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
 
@@ -1668,6 +1693,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a link: `[text](url)`
   /// INVARIANT: The next token must be LBracket
+  #[inline]
   pub(in crate::syntax::parse) fn parse_link(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket,
@@ -1849,6 +1875,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a media embed: `![alt](src)`
   /// INVARIANT: The next token must be MdSymbol `!` followed by `[`
+  #[inline]
   pub(in crate::syntax::parse) fn parse_media(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -2013,6 +2040,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse an optional quoted title inside a link/media `(url "title")`
   /// Consumes `"title"` or `'title'` and emits the content as an MdText node
+  #[inline]
   fn parse_link_title(&mut self, children: &mut Vec<GreenNode>) {
     let peek = self.lex_ctx.peek_md(SKIP_NONE);
     let (_, end_kind) = match peek.token.kind() {
@@ -2048,6 +2076,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// INVARIANT: The next token must be MdSymbol `**`
   /// Leading whitespace must already be consumed by the caller
   /// Trailing whitespace after the closing delimiter is not consumed
+  #[inline]
   pub(in crate::syntax::parse) fn parse_bold(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -2102,6 +2131,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on `**`, EOF, or end of inline element
+  #[inline]
   fn synchronize_bold(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -2128,6 +2158,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// INVARIANT: The next token must be MdSymbol `*` or `_`
   /// Leading whitespace must already be consumed by the caller
   /// Trailing whitespace after the closing delimiter is not consumed
+  #[inline]
   pub(in crate::syntax::parse) fn parse_italic(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let opening: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
     debug_assert!(
@@ -2189,6 +2220,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on `*`/`_` matching `opening`, EOF, or end of inline element
+  #[inline]
   fn synchronize_italic(
     &mut self,
     opening: &str,
@@ -2224,6 +2256,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// INVARIANT: The next token must be MdSymbol `***`
   /// Leading whitespace must already be consumed by the caller
   /// Trailing whitespace after the closing delimiter is not consumed
+  #[inline]
   pub(in crate::syntax::parse) fn parse_bold_italic(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -2304,6 +2337,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// INVARIANT: The next token must be MdSymbol `~~`
   /// Leading whitespace must already be consumed by the caller
   /// Trailing whitespace after the closing delimiter is not consumed
+  #[inline]
   pub(in crate::syntax::parse) fn parse_strikethrough(&mut self) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -2361,6 +2395,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on `~~`, EOF, or end of inline element
+  #[inline]
   fn synchronize_strikethrough(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -2384,6 +2419,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     result
   }
 
+  #[inline]
   fn is_footnote_ref_start(&mut self) -> bool {
     // [^label] where label is one or more Ident/MdNumber/MdSymbol("-") tokens
     let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
@@ -2405,6 +2441,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   // Starting from token at `start_index`, scan past Ident/MdNumber/hyphen tokens
   // Returns the index of the closing ] if found
+  #[inline]
   fn scan_past_footnote_label(&mut self, start_index: usize) -> Option<usize> {
     let mut index = start_index;
     loop {
@@ -2418,6 +2455,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
   }
 
+  #[inline]
   pub(in crate::syntax::parse) fn parse_footnote_ref(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
     // Consume [
@@ -2444,6 +2482,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdFootnoteRef, &children), None)
   }
 
+  #[inline]
   pub(in crate::syntax::parse) fn parse_highlight(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
     let open_offset = self.offset();
@@ -2483,6 +2522,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdHighlight, &children), None)
   }
 
+  #[inline]
   pub(in crate::syntax::parse) fn parse_comment(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
     let open_offset = self.offset();
@@ -2517,8 +2557,64 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdComment, &children), None)
   }
 
+  // Parse a link reference definition (`[label]: url "title"`)
+  #[inline]
+  fn parse_link_reference_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
+    debug_assert!(
+      self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket,
+      "[ParseCtx::parse_link_reference_definition] Expected ["
+    );
+    let mut children = vec![];
+
+    // `[label]:`
+    self.advance_md(&mut children, SKIP_NONE);
+    let label_children = self.collect_md_tokens_while(|kind| {
+      !matches!(
+        kind,
+        SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
+      )
+    });
+    children.push(self.emit(SyntaxKind::MdLinkLabel, &label_children));
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::RBracket {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol {
+      self.advance_md(&mut children, SKIP_NONE);
+    }
+
+    // URL
+    children.extend(self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace));
+    let url_children = self.collect_md_tokens_while(|kind| {
+      !matches!(
+        kind,
+        SyntaxKind::Whitespace | SyntaxKind::Newline | SyntaxKind::Eof
+      )
+    });
+    if !url_children.is_empty() {
+      children.push(self.emit(SyntaxKind::MdText, &url_children));
+    }
+
+    // Optional title
+    let title_ws = self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace);
+    let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+    if !title_ws.is_empty() && !matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
+      children.extend(title_ws);
+      let title_children =
+        self.collect_md_tokens_while(|kind| !matches!(kind, SyntaxKind::Newline | SyntaxKind::Eof));
+      if !title_children.is_empty() {
+        children.push(self.emit(SyntaxKind::MdText, &title_children));
+      }
+    }
+
+    (
+      self.emit(SyntaxKind::MdLinkReferenceDefinition, &children),
+      None,
+    )
+  }
+
   /// Parse a text run: consecutive plain text, including surrounding whitespace
   /// Consumes leading and trailing spaces
+  #[inline]
   pub(in crate::syntax::parse) fn parse_text(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let in_table_cell = self.expr_ctx_stack.current() == Some(ExprCtx::MdTableCell);
     let mut children = vec![];
@@ -2546,371 +2642,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdText, &children), None)
   }
 
-  // Consume a kebab-case identifier (e.g. directory-index)
-  // Advances through Ident, MdSymbol("-"), Ident sequences
-  fn consume_kebab_ident(&mut self, children: &mut Vec<GreenNode>) {
-    self.advance_md(children, SKIP_NONE);
-    loop {
-      let peek = self.lex_ctx.peek_md(SKIP_NONE);
-      if peek.token.kind() == SyntaxKind::MdSymbol
-        && peek.token.chars().collect::<String>() == "-"
-        && self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::Ident
-      {
-        self.advance_md(children, SKIP_NONE); // -
-        self.advance_md(children, SKIP_NONE); // ident
-      } else {
-        break;
-      }
-    }
-  }
-
-  // Consume the expected prefix on the next line
-  fn consume_md_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
-    debug_assert!(
-      self.lex_ctx.peek_md(SKIP_NONE).token.kind() != SyntaxKind::Newline,
-      "[ParseCtx::consume_md_prefix] Should be at line start, not sitting on a Newline"
-    );
-
-    let expected_prefix_tokens = self.expr_ctx_stack.md_prefix_tokens().to_vec();
-    if expected_prefix_tokens.is_empty() {
-      return true;
-    }
-
-    let mut prefix_children = vec![]; // Collect children for MdPrefix node
-
-    for expected_prefix_token in &expected_prefix_tokens {
-      let peek = self.lex_ctx.peek_md(SKIP_NONE);
-
-      // Mismatch, only tolerate optional whitespace prefix tokens on blank lines
-      if peek.token != *expected_prefix_token {
-        // Check if can be skipped
-        if expected_prefix_token.kind() == SyntaxKind::Whitespace
-          && matches!(peek.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof)
-        {
-          continue;
-        }
-
-        // Error!
-        self.emit_diagnostic(
-          TdDiagnosticKind::MissingExpectedMdPrefix {
-            expected_prefix: format!("{:?}", expected_prefix_tokens),
-          }
-          .into_error(self.offset(), self.offset()),
-        );
-
-        // Consume the prefix into a prefix node
-        if !prefix_children.is_empty() {
-          children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
-        }
-        return false;
-      }
-
-      self.advance_md(&mut prefix_children, SKIP_NONE);
-    }
-
-    // Consume the prefix into a prefix node
-    if !prefix_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
-    }
-    true
-  }
-
-  fn consume_md_whitespace(&mut self, children: &mut Vec<GreenNode>) {
-    while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(children, SKIP_NONE);
-    }
-  }
-
-  // Consume a newline and the expected prefix on the next line
-  fn consume_md_newline_and_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
-    self.advance_md(children, SKIP_WS);
-    self.consume_md_prefix(children)
-  }
-
-  // Consume one or more newlines (blank lines) and the expected prefix
-  fn consume_md_multinewline_and_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
-    self.advance_md(children, SKIP_NONE);
-    loop {
-      let kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
-      if kind == SyntaxKind::Newline {
-        self.advance_md(children, SKIP_NONE);
-        continue;
-      }
-      // Skip prefix tokens on blank lines (e.g. bare `>` in blockquotes)
-      if matches!(kind, SyntaxKind::Whitespace | SyntaxKind::MdSymbol)
-        && let Some(past_prefix) = self.peek_md_prefix_at(0, MD_PREFIX_LAX)
-      {
-        // The token after the prefix
-        let after_nth_token = self
-          .lex_ctx
-          .peek_md_nth(past_prefix, SKIP_NONE)
-          .token
-          .kind();
-
-        // If it's a newline, it's a blank line
-        if after_nth_token == SyntaxKind::Newline {
-          let mut prefix_children = vec![];
-          for _ in 0..past_prefix {
-            self.advance_md(&mut prefix_children, SKIP_NONE);
-          }
-          children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
-          self.advance_md(children, SKIP_NONE);
-          continue;
-        }
-      }
-      break;
-    }
-    self.consume_md_prefix(children)
-  }
-
-  // If the next token should be handled by an outer context, return that context
-  // Otherwise consume the token into `error_children` for the caller to wrap as Error
-  fn consume_or_delegate_md(
-    &mut self,
-    current: ExprCtx,
-    error_children: &mut Vec<GreenNode>,
-  ) -> Option<ExprCtx> {
-    let handler = self
-      .expr_ctx_stack
-      .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-    if handler.is_some_and(|ctx| ctx != current) {
-      return handler;
-    }
-    self.advance_md(error_children, SKIP_NONE);
-    None
-  }
-
-  /// Whether the current inline element should end due to EOF or a line boundary
-  /// Consumes the newline and prefix if present
-  fn should_end_inline_element(&mut self, children: &mut Vec<GreenNode>) -> bool {
-    let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
-    if next_kind == SyntaxKind::Eof {
-      return true;
-    }
-    if next_kind == SyntaxKind::Newline {
-      self.consume_md_newline_and_prefix(children);
-      let after = self.lex_ctx.peek_md(SKIP_NONE);
-      if matches!(after.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
-        return true;
-      }
-      if after.token.kind() == SyntaxKind::MdSymbol {
-        let text: String = after.token.chars().collect();
-        let first = text.chars().next().unwrap_or('\0');
-        if matches!(first, '#' | '-' | '*' | '+' | '>' | '|' | ':') {
-          return true;
-        }
-        if text == "===" {
-          return self
-            .expr_ctx_stack
-            .is_inside(|handler_ctx| matches!(handler_ctx, ExprCtx::MdContainerBlock { .. }));
-        }
-      }
-      // Indented table row
-      if after.token.kind() == SyntaxKind::Whitespace {
-        let after_ws = self.lex_ctx.peek_md(SKIP_WS);
-        if after_ws.token.kind() == SyntaxKind::MdSymbol
-          && after_ws.token.chars().collect::<String>() == "|"
-        {
-          return true;
-        }
-      }
-      if after.token.kind() == SyntaxKind::MdNumber {
-        return true;
-      }
-      if matches!(
-        after.token.kind(),
-        SyntaxKind::CodeBlock | SyntaxKind::MathBlock
-      ) {
-        return true;
-      }
-    }
-    false
-  }
-
-  /// Whether the next token starts an inline element
-  fn is_md_inline_start(&mut self) -> bool {
-    let next = self.lex_ctx.peek_md(SKIP_NONE);
-    match next.token.kind() {
-      SyntaxKind::LBracket => true,
-      SyntaxKind::InterpStart => true,
-      SyntaxKind::InlineMath | SyntaxKind::InlineCode => true,
-      SyntaxKind::MdSymbol => {
-        let text: String = next.token.chars().collect();
-        if matches!(text.as_str(), "*" | "_" | "**" | "***" | "~~" | "==" | "%%") {
-          return true;
-        }
-        // `![` starts a media embed
-        if text == "!" {
-          let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
-          return second.token.kind() == SyntaxKind::LBracket;
-        }
-        // `^ident` starts a block ID
-        if text == "^" {
-          return self.is_block_id_start(0);
-        }
-        false
-      }
-      _ => false,
-    }
-  }
-
-  // Consume leading whitespace tokens and return the count
-  fn consume_md_indent(&mut self, children: &mut Vec<GreenNode>) -> usize {
-    let mut count: usize = 0;
-    while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(children, SKIP_NONE);
-      count += 1;
-    }
-    count
-  }
-
-  // Return the offset of the first non-whitespace token at or after `offset`
-  fn peek_md_past_whitespace_at(&mut self, offset: usize) -> usize {
-    let mut position = offset;
-    while self.lex_ctx.peek_md_nth(position, SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      position += 1;
-    }
-    position
-  }
-
-  // Check whether tokens at `offset` match the expected prefix
-  fn peek_md_prefix_at(&mut self, offset: usize, flags: usize) -> Option<usize> {
-    let expected_tokens = self.expr_ctx_stack.md_prefix_tokens().to_vec();
-    let mut position = offset;
-    for expected_token in &expected_tokens {
-      let actual = self.lex_ctx.peek_md_nth(position, SKIP_NONE);
-      if actual.token != *expected_token {
-        if flags & MD_PREFIX_LAX != 0
-          && expected_token.kind() == SyntaxKind::Whitespace
-          && matches!(actual.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof)
-        {
-          // Skip optional whitespace prefix tokens on blank lines,
-          // but keep checking remaining non-whitespace tokens
-          continue;
-        }
-        return None;
-      }
-      position += 1;
-    }
-    Some(position)
-  }
-
-  // Peek whether the next token is a newline followed by the expected prefix
-  // Returns the offset after the matched prefix, or None if mismatch
-  // INVARIANT: The next token must be a Newline
-  fn peek_md_newline_and_prefix(&mut self, flags: usize) -> Option<usize> {
-    debug_assert!(
-      matches!(
-        self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
-        SyntaxKind::Newline | SyntaxKind::Eof
-      ),
-      "[ParseCtx::peek_md_newline_and_prefix] Expected next token to be Newline"
-    );
-    self.peek_md_prefix_at(1, flags)
-  }
-
-  // Like peek_md_newline_and_prefix but skips blank lines first
-  // Returns the offset after the matched prefix, or None if mismatch
-  // INVARIANT: The next token must be a Newline
-  fn peek_md_multinewline_and_prefix(&mut self, flags: usize) -> Option<usize> {
-    debug_assert!(
-      matches!(
-        self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
-        SyntaxKind::Newline | SyntaxKind::Eof
-      ),
-      "[ParseCtx::peek_md_multinewline_and_prefix] Expected next token to be Newline"
-    );
-    let mut offset = 1;
-    loop {
-      let kind = self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind();
-      if kind == SyntaxKind::Newline {
-        offset += 1;
-        continue;
-      }
-      // Skip prefix tokens on blank lines (e.g. bare `>` in blockquotes)
-      if (kind == SyntaxKind::Whitespace || kind == SyntaxKind::MdSymbol)
-        && let Some(past_prefix) = self.peek_md_prefix_at(offset, MD_PREFIX_LAX)
-      {
-        let after = self
-          .lex_ctx
-          .peek_md_nth(past_prefix, SKIP_NONE)
-          .token
-          .kind();
-        if after == SyntaxKind::Newline {
-          offset = past_prefix + 1;
-          continue;
-        }
-      }
-      break;
-    }
-    self.peek_md_prefix_at(offset, flags)
-  }
-}
-
-// Block element start detection helpers
-impl<S: Utf8Stream> ParseCtx<S> {
-  // `---`, `***`, or `___` (3+ same char) followed by newline/eof
-  fn is_horizontal_rule_start(&mut self, skip: usize) -> bool {
-    let next = self.lex_ctx.peek_md(skip);
-    if next.token.kind() != SyntaxKind::MdSymbol {
-      return false;
-    }
-    let text: String = next.token.chars().collect();
-    if text.len() < 3 {
-      return false;
-    }
-    let first = text.chars().next().unwrap();
-    if !matches!(first, '-' | '*' | '_') || !text.chars().all(|char| char == first) {
-      return false;
-    }
-    let after = self.lex_ctx.peek_md_nth(1, skip).token.kind();
-    matches!(after, SyntaxKind::Newline | SyntaxKind::Eof)
-  }
-
-  // WARNING: Prefix must be consumed already
-  fn is_heading_start(&mut self, skip: usize) -> bool {
-    let next = self.lex_ctx.peek_md(skip);
-    next.token.kind() == SyntaxKind::MdSymbol && next.token.chars().all(|char| char == '#')
-  }
-
-  fn is_bullet_list_start(&mut self, skip: usize) -> bool {
-    let next = self.lex_ctx.peek_md(skip);
-    if next.token.kind() != SyntaxKind::MdSymbol {
-      return false;
-    }
-    let text: String = next.token.chars().collect();
-    // Must not skip whitespace here since we need to detect the space after the bullet
-    let no_ws = skip & !SKIP_WS;
-    matches!(text.as_str(), "-" | "*" | "+")
-      && self.lex_ctx.peek_md_nth(1, no_ws).token.kind() == SyntaxKind::Whitespace
-  }
-
-  fn is_obsidian_callout_start(&mut self) -> bool {
-    let mut offset = 1;
-    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      offset += 1;
-    }
-    // [
-    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() != SyntaxKind::LBracket {
-      return false;
-    }
-    offset += 1;
-    // !
-    let bang = &self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token;
-    if bang.kind() != SyntaxKind::MdSymbol || bang.chars().collect::<String>() != "!" {
-      return false;
-    }
-    offset += 1;
-    // ident (callout type)
-    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() != SyntaxKind::Ident {
-      return false;
-    }
-    offset += 1;
-    // ]
-    self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() == SyntaxKind::RBracket
-  }
-
   // Obsidian callout: > [!type] optional title, followed by > prefixed body lines
+  #[inline]
   fn parse_obsidian_callout(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
 
@@ -2984,28 +2717,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdContainerBlock, &children), None)
   }
 
-  fn is_footnote_definition_start(&mut self, skip: usize) -> bool {
-    if self.lex_ctx.peek_md(skip).token.kind() != SyntaxKind::LBracket {
-      return false;
-    }
-    let second = &self.lex_ctx.peek_md_nth(1, skip).token;
-    if second.kind() != SyntaxKind::MdSymbol || second.chars().collect::<String>() != "^" {
-      return false;
-    }
-    if !matches!(
-      self.lex_ctx.peek_md_nth(2, skip).token.kind(),
-      SyntaxKind::Ident | SyntaxKind::MdNumber
-    ) {
-      return false;
-    }
-    // Scan past multi-token label to find ]:
-    let Some(rbracket_index) = self.scan_past_footnote_label(2) else {
-      return false;
-    };
-    let colon = &self.lex_ctx.peek_md_nth(rbracket_index + 1, skip).token;
-    colon.kind() == SyntaxKind::MdSymbol && colon.chars().collect::<String>() == ":"
-  }
-
+  #[inline]
   fn parse_footnote_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let mut children = vec![];
     // Consume [
@@ -3042,6 +2754,411 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::MdFootnoteDefinition, &children), None)
   }
 
+  // Consume a kebab-case identifier (e.g. directory-index)
+  // Advances through Ident, MdSymbol("-"), Ident sequences
+  #[inline]
+  fn consume_kebab_ident(&mut self, children: &mut Vec<GreenNode>) {
+    self.advance_md(children, SKIP_NONE);
+    loop {
+      let peek = self.lex_ctx.peek_md(SKIP_NONE);
+      if peek.token.kind() == SyntaxKind::MdSymbol
+        && peek.token.chars().collect::<String>() == "-"
+        && self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::Ident
+      {
+        self.advance_md(children, SKIP_NONE); // -
+        self.advance_md(children, SKIP_NONE); // ident
+      } else {
+        break;
+      }
+    }
+  }
+
+  // Consume the expected prefix on the next line
+  #[inline]
+  fn consume_md_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
+    debug_assert!(
+      self.lex_ctx.peek_md(SKIP_NONE).token.kind() != SyntaxKind::Newline,
+      "[ParseCtx::consume_md_prefix] Should be at line start, not sitting on a Newline"
+    );
+
+    let expected_prefix_tokens = self.expr_ctx_stack.md_prefix_tokens().to_vec();
+    if expected_prefix_tokens.is_empty() {
+      return true;
+    }
+
+    let mut prefix_children = vec![]; // Collect children for MdPrefix node
+
+    for expected_prefix_token in &expected_prefix_tokens {
+      let peek = self.lex_ctx.peek_md(SKIP_NONE);
+
+      // Mismatch, only tolerate optional whitespace prefix tokens on blank lines
+      if peek.token != *expected_prefix_token {
+        // Check if can be skipped
+        if expected_prefix_token.kind() == SyntaxKind::Whitespace
+          && matches!(peek.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof)
+        {
+          continue;
+        }
+
+        // Error!
+        self.emit_diagnostic(
+          TdDiagnosticKind::MissingExpectedMdPrefix {
+            expected_prefix: format!("{:?}", expected_prefix_tokens),
+          }
+          .into_error(self.offset(), self.offset()),
+        );
+
+        // Consume the prefix into a prefix node
+        if !prefix_children.is_empty() {
+          children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
+        }
+        return false;
+      }
+
+      self.advance_md(&mut prefix_children, SKIP_NONE);
+    }
+
+    // Consume the prefix into a prefix node
+    if !prefix_children.is_empty() {
+      children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
+    }
+    true
+  }
+
+  #[inline]
+  fn consume_md_whitespace(&mut self, children: &mut Vec<GreenNode>) {
+    while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      self.advance_md(children, SKIP_NONE);
+    }
+  }
+
+  // Consume a newline and the expected prefix on the next line
+  #[inline(always)]
+  fn consume_md_newline_and_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
+    self.advance_md(children, SKIP_WS);
+    self.consume_md_prefix(children)
+  }
+
+  // Consume one or more newlines (blank lines) and the expected prefix
+  #[inline]
+  fn consume_md_multinewline_and_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
+    self.advance_md(children, SKIP_NONE);
+    loop {
+      let kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+      if kind == SyntaxKind::Newline {
+        self.advance_md(children, SKIP_NONE);
+        continue;
+      }
+      // Skip prefix tokens on blank lines (e.g. bare `>` in blockquotes)
+      if matches!(kind, SyntaxKind::Whitespace | SyntaxKind::MdSymbol)
+        && let Some(past_prefix) = self.peek_md_prefix_at(0, MD_PREFIX_LAX)
+      {
+        // The token after the prefix
+        let after_nth_token = self
+          .lex_ctx
+          .peek_md_nth(past_prefix, SKIP_NONE)
+          .token
+          .kind();
+
+        // If it's a newline, it's a blank line
+        if after_nth_token == SyntaxKind::Newline {
+          let mut prefix_children = vec![];
+          for _ in 0..past_prefix {
+            self.advance_md(&mut prefix_children, SKIP_NONE);
+          }
+          children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
+          self.advance_md(children, SKIP_NONE);
+          continue;
+        }
+      }
+      break;
+    }
+    self.consume_md_prefix(children)
+  }
+
+  // If the next token should be handled by an outer context, return that context
+  // Otherwise consume the token into `error_children` for the caller to wrap as Error
+  #[inline]
+  fn consume_or_delegate_md(
+    &mut self,
+    current: ExprCtx,
+    error_children: &mut Vec<GreenNode>,
+  ) -> Option<ExprCtx> {
+    let handler = self
+      .expr_ctx_stack
+      .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
+    if handler.is_some_and(|ctx| ctx != current) {
+      return handler;
+    }
+    self.advance_md(error_children, SKIP_NONE);
+    None
+  }
+
+  /// Whether the current inline element should end due to EOF or a line boundary
+  /// Consumes the newline and prefix if present
+  #[inline]
+  fn should_end_inline_element(&mut self, children: &mut Vec<GreenNode>) -> bool {
+    let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
+    if next_kind == SyntaxKind::Eof {
+      return true;
+    }
+    if next_kind == SyntaxKind::Newline {
+      self.consume_md_newline_and_prefix(children);
+      let after = self.lex_ctx.peek_md(SKIP_NONE);
+      if matches!(after.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
+        return true;
+      }
+      if after.token.kind() == SyntaxKind::MdSymbol {
+        let text: String = after.token.chars().collect();
+        let first = text.chars().next().unwrap_or('\0');
+        if matches!(first, '#' | '-' | '*' | '+' | '>' | '|' | ':') {
+          return true;
+        }
+        if text == "===" {
+          return self
+            .expr_ctx_stack
+            .is_inside(|handler_ctx| matches!(handler_ctx, ExprCtx::MdContainerBlock { .. }));
+        }
+      }
+      // Indented table row
+      if after.token.kind() == SyntaxKind::Whitespace {
+        let after_ws = self.lex_ctx.peek_md(SKIP_WS);
+        if after_ws.token.kind() == SyntaxKind::MdSymbol
+          && after_ws.token.chars().collect::<String>() == "|"
+        {
+          return true;
+        }
+      }
+      if after.token.kind() == SyntaxKind::MdNumber {
+        return true;
+      }
+      if matches!(
+        after.token.kind(),
+        SyntaxKind::CodeBlock | SyntaxKind::MathBlock
+      ) {
+        return true;
+      }
+    }
+    false
+  }
+
+  /// Whether the next token starts an inline element
+  #[inline]
+  fn is_md_inline_start(&mut self) -> bool {
+    let next = self.lex_ctx.peek_md(SKIP_NONE);
+    match next.token.kind() {
+      SyntaxKind::LBracket => true,
+      SyntaxKind::InterpStart => true,
+      SyntaxKind::InlineMath | SyntaxKind::InlineCode => true,
+      SyntaxKind::MdSymbol => {
+        let text: String = next.token.chars().collect();
+        if matches!(text.as_str(), "*" | "_" | "**" | "***" | "~~" | "==" | "%%") {
+          return true;
+        }
+        // `![` starts a media embed
+        if text == "!" {
+          let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
+          return second.token.kind() == SyntaxKind::LBracket;
+        }
+        // `^ident` starts a block ID
+        if text == "^" {
+          return self.is_block_id_start(0);
+        }
+        false
+      }
+      _ => false,
+    }
+  }
+
+  // Consume leading whitespace tokens and return the count
+  #[inline]
+  fn consume_md_indent(&mut self, children: &mut Vec<GreenNode>) -> usize {
+    let mut count: usize = 0;
+    while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      self.advance_md(children, SKIP_NONE);
+      count += 1;
+    }
+    count
+  }
+
+  // Return the offset of the first non-whitespace token at or after `offset`
+  #[inline]
+  fn peek_md_past_whitespace_at(&mut self, offset: usize) -> usize {
+    let mut position = offset;
+    while self.lex_ctx.peek_md_nth(position, SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      position += 1;
+    }
+    position
+  }
+
+  // Check whether tokens at `offset` match the expected prefix
+  #[inline]
+  fn peek_md_prefix_at(&mut self, offset: usize, flags: usize) -> Option<usize> {
+    let expected_tokens = self.expr_ctx_stack.md_prefix_tokens().to_vec();
+    let mut position = offset;
+    for expected_token in &expected_tokens {
+      let actual = self.lex_ctx.peek_md_nth(position, SKIP_NONE);
+      if actual.token != *expected_token {
+        if flags & MD_PREFIX_LAX != 0
+          && expected_token.kind() == SyntaxKind::Whitespace
+          && matches!(actual.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof)
+        {
+          // Skip optional whitespace prefix tokens on blank lines,
+          // but keep checking remaining non-whitespace tokens
+          continue;
+        }
+        return None;
+      }
+      position += 1;
+    }
+    Some(position)
+  }
+
+  // Peek whether the next token is a newline followed by the expected prefix
+  // Returns the offset after the matched prefix, or None if mismatch
+  // INVARIANT: The next token must be a Newline
+  #[inline]
+  fn peek_md_newline_and_prefix(&mut self, flags: usize) -> Option<usize> {
+    debug_assert!(
+      matches!(
+        self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
+        SyntaxKind::Newline | SyntaxKind::Eof
+      ),
+      "[ParseCtx::peek_md_newline_and_prefix] Expected next token to be Newline"
+    );
+    self.peek_md_prefix_at(1, flags)
+  }
+
+  // Like peek_md_newline_and_prefix but skips blank lines first
+  // Returns the offset after the matched prefix, or None if mismatch
+  // INVARIANT: The next token must be a Newline
+  #[inline]
+  fn peek_md_multinewline_and_prefix(&mut self, flags: usize) -> Option<usize> {
+    debug_assert!(
+      matches!(
+        self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
+        SyntaxKind::Newline | SyntaxKind::Eof
+      ),
+      "[ParseCtx::peek_md_multinewline_and_prefix] Expected next token to be Newline"
+    );
+    let mut offset = 1;
+    loop {
+      let kind = self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind();
+      if kind == SyntaxKind::Newline {
+        offset += 1;
+        continue;
+      }
+      // Skip prefix tokens on blank lines (e.g. bare `>` in blockquotes)
+      if (kind == SyntaxKind::Whitespace || kind == SyntaxKind::MdSymbol)
+        && let Some(past_prefix) = self.peek_md_prefix_at(offset, MD_PREFIX_LAX)
+      {
+        let after = self
+          .lex_ctx
+          .peek_md_nth(past_prefix, SKIP_NONE)
+          .token
+          .kind();
+        if after == SyntaxKind::Newline {
+          offset = past_prefix + 1;
+          continue;
+        }
+      }
+      break;
+    }
+    self.peek_md_prefix_at(offset, flags)
+  }
+}
+
+// Block element start detection helpers
+impl<S: Utf8Stream> ParseCtx<S> {
+  // `---`, `***`, or `___` (3+ same char) followed by newline/eof
+  #[inline]
+  fn is_horizontal_rule_start(&mut self, skip: usize) -> bool {
+    let next = self.lex_ctx.peek_md(skip);
+    if next.token.kind() != SyntaxKind::MdSymbol {
+      return false;
+    }
+    let text: String = next.token.chars().collect();
+    if text.len() < 3 {
+      return false;
+    }
+    let first = text.chars().next().unwrap();
+    if !matches!(first, '-' | '*' | '_') || !text.chars().all(|char| char == first) {
+      return false;
+    }
+    let after = self.lex_ctx.peek_md_nth(1, skip).token.kind();
+    matches!(after, SyntaxKind::Newline | SyntaxKind::Eof)
+  }
+
+  // WARNING: Prefix must be consumed already
+  #[inline]
+  fn is_heading_start(&mut self, skip: usize) -> bool {
+    let next = self.lex_ctx.peek_md(skip);
+    next.token.kind() == SyntaxKind::MdSymbol && next.token.chars().all(|char| char == '#')
+  }
+
+  #[inline]
+  fn is_bullet_list_start(&mut self, skip: usize) -> bool {
+    let next = self.lex_ctx.peek_md(skip);
+    if next.token.kind() != SyntaxKind::MdSymbol {
+      return false;
+    }
+    let text: String = next.token.chars().collect();
+    // Must not skip whitespace here since we need to detect the space after the bullet
+    let no_ws = skip & !SKIP_WS;
+    matches!(text.as_str(), "-" | "*" | "+")
+      && self.lex_ctx.peek_md_nth(1, no_ws).token.kind() == SyntaxKind::Whitespace
+  }
+
+  #[inline]
+  fn is_obsidian_callout_start(&mut self) -> bool {
+    let mut offset = 1;
+    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
+      offset += 1;
+    }
+    // [
+    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() != SyntaxKind::LBracket {
+      return false;
+    }
+    offset += 1;
+    // !
+    let bang = &self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token;
+    if bang.kind() != SyntaxKind::MdSymbol || bang.chars().collect::<String>() != "!" {
+      return false;
+    }
+    offset += 1;
+    // ident (callout type)
+    if self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() != SyntaxKind::Ident {
+      return false;
+    }
+    offset += 1;
+    // ]
+    self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token.kind() == SyntaxKind::RBracket
+  }
+
+  #[inline]
+  fn is_footnote_definition_start(&mut self, skip: usize) -> bool {
+    if self.lex_ctx.peek_md(skip).token.kind() != SyntaxKind::LBracket {
+      return false;
+    }
+    let second = &self.lex_ctx.peek_md_nth(1, skip).token;
+    if second.kind() != SyntaxKind::MdSymbol || second.chars().collect::<String>() != "^" {
+      return false;
+    }
+    if !matches!(
+      self.lex_ctx.peek_md_nth(2, skip).token.kind(),
+      SyntaxKind::Ident | SyntaxKind::MdNumber
+    ) {
+      return false;
+    }
+    // Scan past multi-token label to find ]:
+    let Some(rbracket_index) = self.scan_past_footnote_label(2) else {
+      return false;
+    };
+    let colon = &self.lex_ctx.peek_md_nth(rbracket_index + 1, skip).token;
+    colon.kind() == SyntaxKind::MdSymbol && colon.chars().collect::<String>() == ":"
+  }
+
+  #[inline]
   fn is_link_reference_definition_start(&mut self, skip: usize) -> bool {
     if self.lex_ctx.peek_md(skip).token.kind() != SyntaxKind::LBracket {
       return false;
@@ -3060,6 +3177,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
   }
 
+  #[inline]
   fn collect_md_tokens_while(&mut self, predicate: impl Fn(SyntaxKind) -> bool) -> Vec<GreenNode> {
     let mut collected = vec![];
     while predicate(self.lex_ctx.peek_md(SKIP_NONE).token.kind()) {
@@ -3068,60 +3186,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     collected
   }
 
-  // Parse a link reference definition (`[label]: url "title"`)
-  fn parse_link_reference_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    debug_assert!(
-      self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket,
-      "[ParseCtx::parse_link_reference_definition] Expected ["
-    );
-    let mut children = vec![];
-
-    // `[label]:`
-    self.advance_md(&mut children, SKIP_NONE);
-    let label_children = self.collect_md_tokens_while(|kind| {
-      !matches!(
-        kind,
-        SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
-      )
-    });
-    children.push(self.emit(SyntaxKind::MdLinkLabel, &label_children));
-    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::RBracket {
-      self.advance_md(&mut children, SKIP_NONE);
-    }
-    if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol {
-      self.advance_md(&mut children, SKIP_NONE);
-    }
-
-    // URL
-    children.extend(self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace));
-    let url_children = self.collect_md_tokens_while(|kind| {
-      !matches!(
-        kind,
-        SyntaxKind::Whitespace | SyntaxKind::Newline | SyntaxKind::Eof
-      )
-    });
-    if !url_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdText, &url_children));
-    }
-
-    // Optional title
-    let title_ws = self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace);
-    let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
-    if !title_ws.is_empty() && !matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
-      children.extend(title_ws);
-      let title_children =
-        self.collect_md_tokens_while(|kind| !matches!(kind, SyntaxKind::Newline | SyntaxKind::Eof));
-      if !title_children.is_empty() {
-        children.push(self.emit(SyntaxKind::MdText, &title_children));
-      }
-    }
-
-    (
-      self.emit(SyntaxKind::MdLinkReferenceDefinition, &children),
-      None,
-    )
-  }
-
+  #[inline]
   fn is_ordered_list_start(&mut self, skip: usize) -> bool {
     let next = self.lex_ctx.peek_md(skip);
     if next.token.kind() != SyntaxKind::MdNumber {
@@ -3138,6 +3203,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     )
   }
 
+  #[inline]
   fn is_blockquote_start(&mut self, skip: usize) -> bool {
     let next = self.lex_ctx.peek_md(skip);
     if next.token.kind() != SyntaxKind::MdSymbol {
@@ -3155,6 +3221,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
           == "-")
   }
 
+  #[inline]
   fn is_table_start(&mut self, skip: usize) -> bool {
     // Skip leading whitespace since table rows can be indented
     let offset = self.peek_md_past_whitespace_at(0);
@@ -3162,6 +3229,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     next.token.kind() == SyntaxKind::MdSymbol && next.token.chars().collect::<String>() == "|"
   }
 
+  #[inline]
   fn is_container_start(&mut self, skip: usize) -> bool {
     let next = self.lex_ctx.peek_md(skip);
     next.token.kind() == SyntaxKind::MdSymbol && next.token.chars().collect::<String>() == ":::"
@@ -3170,6 +3238,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Check if `:::` at `position` is a bare closing delimiter vs a nested container opening
   /// Closing `:::` is followed only by whitespace/newline/EOF
   /// Opening `:::` is followed by a label (Ident) or props (`{`)
+  #[inline]
   fn is_container_close_at(&mut self, position: usize) -> bool {
     let token = self.lex_ctx.peek_md_nth(position, SKIP_NONE);
     if token.token.kind() != SyntaxKind::MdSymbol
@@ -3186,12 +3255,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
     !matches!(after.token.kind(), SyntaxKind::Ident | SyntaxKind::LBrace)
   }
 
+  #[inline]
   fn is_container_shorthand_start(&mut self, skip: usize) -> bool {
     self.lex_ctx.peek_md(skip).token.kind() == SyntaxKind::LBracket
       && self.lex_ctx.peek_md_nth(1, skip).token.kind() == SyntaxKind::LBracket
       && self.lex_ctx.peek_md_nth(2, skip).token.kind() == SyntaxKind::LBracket
   }
 
+  #[inline]
   fn is_media_block_start(&mut self, skip: usize) -> bool {
     let next = self.lex_ctx.peek_md(skip);
     if next.token.kind() != SyntaxKind::MdSymbol {
@@ -3201,6 +3272,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       && self.lex_ctx.peek_md_nth(1, skip).token.kind() == SyntaxKind::LBracket
   }
 
+  #[inline]
   fn is_code_or_math_block_start(&mut self, skip: usize) -> bool {
     let next = self.lex_ctx.peek_md(skip);
     matches!(
@@ -3210,6 +3282,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Check if token at a specific offset (using SKIP_NONE) starts a block element
+  #[inline]
   fn is_md_block_start_at(&mut self, offset: usize) -> bool {
     // Skip leading whitespace when inside a list item
     let mut offset = offset;

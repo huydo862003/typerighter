@@ -19,12 +19,14 @@ pub(super) struct NodeHeader {
 pub struct SyntaxNode(pub(super) *const NodeHeader);
 
 impl SyntaxNode {
+  #[inline]
   fn layout(n: usize) -> (Layout, usize) {
     Layout::new::<NodeHeader>()
       .extend(Layout::array::<GreenNode>(n).unwrap())
       .unwrap()
   }
 
+  #[inline]
   pub(super) fn from_raw_parts(kind: SyntaxKind, children: &[GreenNode]) -> Self {
     let lenth = children.len();
     let text_length = children.iter().map(|child| child.text_len()).sum();
@@ -51,23 +53,28 @@ impl SyntaxNode {
     }
   }
 
+  #[inline]
   pub fn kind(&self) -> SyntaxKind {
     unsafe { (*self.0).kind }
   }
 
+  #[inline]
   pub fn text_len(&self) -> usize {
     unsafe { (*self.0).text_length }
   }
 
+  #[inline]
   pub fn chars(&self) -> impl Iterator<Item = char> {
     self.children().iter().flat_map(|child| child.chars())
   }
 
+  #[inline]
   pub fn n_children(&self) -> u32 {
     unsafe { (*self.0).n_children }
   }
 
   /// Returns a slice of this node's children
+  #[inline]
   pub fn children(&self) -> &[GreenNode] {
     unsafe {
       let n = (*self.0).n_children as usize;
@@ -81,6 +88,7 @@ impl SyntaxNode {
 impl Clone for SyntaxNode {
   /// The clone is very cheap
   /// Suggest to use clone instead of &
+  #[inline]
   fn clone(&self) -> Self {
     unsafe { (*self.0).ref_count.fetch_add(1, Ordering::AcqRel) };
     Self(self.0)
@@ -88,6 +96,7 @@ impl Clone for SyntaxNode {
 }
 
 impl Drop for SyntaxNode {
+  #[inline]
   fn drop(&mut self) {
     let previous = unsafe { (*self.0).ref_count.fetch_sub(1, Ordering::AcqRel) };
     if previous != 1 {
@@ -106,6 +115,7 @@ impl Drop for SyntaxNode {
 }
 
 impl PartialEq for SyntaxNode {
+  #[inline]
   fn eq(&self, other: &Self) -> bool {
     self.0 == other.0 || (self.kind() == other.kind() && self.children() == other.children())
   }
@@ -114,6 +124,7 @@ impl PartialEq for SyntaxNode {
 impl Eq for SyntaxNode {}
 
 impl Debug for SyntaxNode {
+  #[inline]
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
       .debug_struct("SyntaxNode")
@@ -124,6 +135,7 @@ impl Debug for SyntaxNode {
 }
 
 impl Hash for SyntaxNode {
+  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
     let children = self.children();
     let mut buffer: SmallVec<[u64; 64]> = SmallVec::with_capacity(1 + children.len());

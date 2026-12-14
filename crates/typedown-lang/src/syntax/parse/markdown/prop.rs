@@ -12,6 +12,7 @@ use super::super::ctx::expr_ctx::ExprCtx;
 impl<S: Utf8Stream> ParseCtx<S> {
   // Parse a JS literal value for container props
   // Allowed: number, string, true/false/null/undefined/NaN/Infinity, list, dict, unary minus
+  #[inline]
   pub(super) fn parse_js_prop_value(&mut self) -> GreenNode {
     let mode = self.lex_ctx.mode();
     let peek = self.lex_ctx.peek(SKIP_NONE, mode);
@@ -70,6 +71,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Parse a list literal in prop value context: [value, value, ...]
+  #[inline]
   fn parse_js_prop_list(&mut self) -> GreenNode {
     let mode = self.lex_ctx.mode();
     let mut children = vec![];
@@ -104,6 +106,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.emit(SyntaxKind::ListLit, &children)
   }
 
+  #[inline]
   fn synchronize_js_prop_list(&mut self, children: &mut Vec<GreenNode>) {
     let mode = self.lex_ctx.mode();
     let mut bad = vec![];
@@ -125,6 +128,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Parse a dict literal in prop value context: {key: value, ...}
+  #[inline]
   fn parse_js_prop_dict(&mut self) -> GreenNode {
     let mode = self.lex_ctx.mode();
     let mut children = vec![];
@@ -190,6 +194,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.emit(SyntaxKind::DictLit, &children)
   }
 
+  #[inline]
   fn synchronize_js_prop_dict(&mut self, children: &mut Vec<GreenNode>) {
     let mode = self.lex_ctx.mode();
     let mut bad = vec![];
@@ -206,6 +211,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
   }
 
+  #[inline(always)]
   fn is_js_keyword_literal(token: &SyntaxToken) -> bool {
     matches!(
       token.text(),

@@ -8,6 +8,7 @@ use crate::syntax::syntax_kind::SyntaxKind;
 
 // Markdown body lexing
 impl<S: Utf8Stream> LexCtx<S> {
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_body(&mut self) -> LexResult {
     // If inside a formula/string context, dispatch accordingly
     match self.markdown_lex_ctx.interp_stack.last() {
@@ -142,6 +143,7 @@ impl<S: Utf8Stream> LexCtx<S> {
   }
 
   /// Enter formula-mode lexing for a prop value in a container heading
+  #[inline(always)]
   pub(in crate::syntax) fn enter_prop_value_mode(&mut self) {
     self
       .markdown_lex_ctx
@@ -151,6 +153,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /// Exit formula-mode lexing after a prop value is fully parsed
   /// Pops any stray contexts (unclosed strings, braces) left by malformed values
+  #[inline(always)]
   pub(in crate::syntax) fn exit_prop_value_mode(&mut self) {
     while !matches!(
       self.markdown_lex_ctx.interp_stack.last(),
@@ -170,6 +173,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Dollar */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_dollar(&mut self) -> LexResult {
     // Count opening $ delimiters
     let mut fence_count = 0;
@@ -240,6 +244,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* HTML entities */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_html_entity(&mut self) -> LexResult {
     // Consume `&`
     self.advance_avoid_invalid_utf8();
@@ -330,6 +335,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Text */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_text(&mut self) -> LexResult {
     let mut last = '\0';
     loop {
@@ -371,6 +377,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Symbols */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_symbol(&mut self) -> LexResult {
     let first = match self.peek() {
       Utf8Result::Char(char) => char,
@@ -390,6 +397,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Code spans */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_code(&mut self) -> LexResult {
     // Count opening backticks
     let mut fence_count = 0;
@@ -510,6 +518,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Numbers */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_number(&mut self) -> LexResult {
     loop {
       match self.peek() {
@@ -524,6 +533,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Formula mode (inside ${...} in markdown) */
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_formula(&mut self) -> LexResult {
     if let Utf8Result::Eof = self.peek() {
       self.markdown_lex_ctx.interp_stack.pop();
@@ -624,6 +634,7 @@ impl<S: Utf8Stream> LexCtx<S> {
     }
   }
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_resume_string(&mut self) -> LexResult {
     match self.markdown_lex_ctx.interp_stack.last() {
       Some(InterpContext::DqString) => {
@@ -638,6 +649,7 @@ impl<S: Utf8Stream> LexCtx<S> {
     }
   }
 
+  #[inline]
   pub(in crate::syntax::lex) fn lex_markdown_string_content(
     &mut self,
     closing: char,
@@ -754,6 +766,7 @@ impl<S: Utf8Stream> LexCtx<S> {
   }
 }
 
+#[inline(always)]
 fn is_md_symbol_char(char: char) -> bool {
   matches!(
     char,
@@ -779,6 +792,7 @@ fn is_md_symbol_char(char: char) -> bool {
 }
 
 // Characters that can be escaped with a backslash in markdown
+#[inline(always)]
 fn is_md_escapable_char(char: char) -> bool {
   matches!(
     char,
@@ -811,6 +825,7 @@ const KNOWN_CODE_PROPS: &[&str] = &["title", "line-numbers"];
 
 /// Validate code block props content (the text between { and })
 /// Returns a diagnostic if the content has invalid syntax or unknown prop names
+#[inline]
 fn validate_code_block_props(content: &str, offset: usize) -> Option<TdDiagnostic> {
   let trimmed = content.trim();
   if trimmed.is_empty() {
