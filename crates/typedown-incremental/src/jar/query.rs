@@ -77,7 +77,7 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> QueryJar<
         // (2b)
         {
           return QueryJarEntryLookup::Computed(
-            entry.value.clone(),
+            std::borrow::Cow::Borrowed(&entry.value),
             tagged_index as u32,
             entry.changed_at,
           );
@@ -134,7 +134,7 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> QueryJar<
         // (2b)
         {
           return QueryJarEntryLookup::Computed(
-            entry.value.clone(),
+            std::borrow::Cow::Borrowed(&entry.value),
             tagged_index as u32,
             entry.changed_at,
           );
@@ -169,7 +169,11 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> QueryJar<
               )
               .is_ok()
             {
-              return QueryJarEntryLookup::Computed(value, tagged_index as u32, changed_at);
+              return QueryJarEntryLookup::Computed(
+                std::borrow::Cow::Owned(value),
+                tagged_index as u32,
+                changed_at,
+              );
             }
             // Another thread claimed the slot, fall through to CAS below
           }
@@ -214,8 +218,8 @@ impl<K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> Default f
 }
 
 pub enum QueryJarEntryLookup<'a, K: Clone + Hash + PartialEq + Eq + 'static, V: Clone + PartialEq> {
-  /// value, entry_index, changed_at
-  Computed(V, u32, Revision),
+  /// Cow::Borrowed on cache hit (no clone), Cow::Owned on green-check snapshot
+  Computed(std::borrow::Cow<'a, V>, u32, Revision),
   Claimed(ClaimedEntry<'a, K, V>),
   /// entry_index of the slot being computed by another thread
   Waiting(u32),

@@ -233,7 +233,8 @@ fn make_get_method(
               },
               changed_at,
             );
-            return unsafe { ::std::mem::transmute::<#stored_ret_typ, #ret_typ>(value) };
+            let owned = value.into_owned();
+            return unsafe { ::std::mem::transmute::<#stored_ret_typ, #ret_typ>(owned) };
           }
           ::typedown_incremental::QueryJarEntryLookup::Claimed(claimed) => {
             let entry_index = claimed.entry_index();
@@ -293,7 +294,8 @@ fn make_spawn_task_method(
               },
               changed_at,
             );
-            return unsafe { ::std::mem::transmute::<#stored_ret_typ, #ret_typ>(value) };
+            let owned = value.into_owned();
+            return unsafe { ::std::mem::transmute::<#stored_ret_typ, #ret_typ>(owned) };
           }
           ::typedown_incremental::QueryJarEntryLookup::Claimed(claimed) => {
             let entry_index = claimed.entry_index();
