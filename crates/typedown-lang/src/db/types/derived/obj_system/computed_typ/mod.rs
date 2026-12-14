@@ -5,10 +5,7 @@ use std::collections::BTreeMap;
 
 use std::hash::Hash;
 use strum::FromRepr;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
-};
-use typedown_incremental::{StableCompare, query_derived};
+use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::func::TdFuncObj;
@@ -19,7 +16,7 @@ use crate::db::types::{FuncSignature, LazyTyp};
 use projection::resolve_projection;
 use unwrap::resolve_unwrap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr, StableCompare)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr)]
 #[repr(u8)]
 pub enum TypFn {
   // Projection<T, K>: field type of key K on type T
@@ -28,27 +25,9 @@ pub enum TypFn {
   Unwrap = 1,
 }
 
-impl StableHash for TypFn {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, _db: &DB, hasher: &mut StableHasher) {
-    (*self as u8).hash(hasher);
-  }
-}
-
-impl Encodable for TypFn {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    encoder.emit_u8(buffer, *self as u8);
-  }
-}
-
-impl Decodable for TypFn {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    TypFn::from_repr(decoder.read_u8(data)).expect("unknown TypFn tag")
-  }
-}
-
 /// Type-level computation that resolves lazily
 /// try_resolve returns Some when all args are concrete, None if variables remain
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdComputedTyp<'db> {
   pub func: TypFn,
   pub args: Vec<TdTypEnum<'db>>,
@@ -56,13 +35,13 @@ pub struct TdComputedTyp<'db> {
 
 impl<'db> TdComputedTyp<'db> {
   pub fn try_resolve(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    match self.func(db) {
+    match self.value(db).func {
       TypFn::Projection => {
-        let args = self.args(db);
+        let args = self.value(db).args.clone();
         resolve_projection(db, args.first()?, args.get(1)?)
       }
       TypFn::Unwrap => {
-        let args = self.args(db);
+        let args = self.value(db).args.clone();
         resolve_unwrap(db, args.first()?)
       }
     }
@@ -93,12 +72,13 @@ impl<'db> TdStaticTyp<'db> for TdComputedTyp<'db> {
     match self.try_resolve(db) {
       Some(resolved) => resolved.display_name(db),
       None => {
-        let func_name = match self.func(db) {
+        let func_name = match self.value(db).func {
           TypFn::Projection => "Projection",
           TypFn::Unwrap => "Unwrap",
         };
         let args: Vec<String> = self
-          .args(db)
+          .value(db)
+          .args
           .iter()
           .map(|arg| arg.display_name(db))
           .collect();

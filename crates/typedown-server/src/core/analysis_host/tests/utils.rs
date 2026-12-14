@@ -56,19 +56,29 @@ fn normalize_relative(path: &Path, root: &Path) -> String {
 // Capture tracked project files, parse/symbol status, vault config root match, and open editor ropes
 pub(super) fn get_host_state_snapshot(host: &AnalysisHost, root: &Path) -> String {
   let analysis = host.snapshot();
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config_root_matches = *get_vault_config(db, project).root_dir(db) == *root;
+  let config_root_matches = *get_vault_config(db, project).get().value(db).root_dir == *root;
   let mut lines = vec![format!("CONFIG_ROOT_MATCHES {config_root_matches}")];
 
   let mut file_entries: Vec<(String, bool, bool)> = project
-    .files(db)
+    .value(db)
+    .files
     .iter()
     .map(|(path, file)| {
       let relative = normalize_relative(path, root);
-      let parsed = !parse_file(db, project, *file).ast(db).text().is_empty();
-      let has_symbol = file_symbol(db, project, *file).value(db).is_some();
+      let parsed = !parse_file(db, project, *file)
+        .get()
+        .value(db)
+        .ast
+        .text()
+        .is_empty();
+      let has_symbol = file_symbol(db, project, *file)
+        .get()
+        .value(db)
+        .value
+        .is_some();
       (relative, parsed, has_symbol)
     })
     .collect();

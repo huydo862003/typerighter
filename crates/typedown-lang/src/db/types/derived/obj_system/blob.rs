@@ -6,7 +6,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_blob_typ, get_string_typ};
 use crate::db::types::{AssetKind, File, TdStringObj};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdBlobTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdBlobTyp<'db> {
@@ -33,7 +33,7 @@ impl<'db> TdStaticTyp<'db> for TdBlobTyp<'db> {
   }
   fn get_owned_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     match name {
-      "format" => Some(get_string_typ(db).into()),
+      "format" => Some(get_string_typ(db).get().into()),
       _ => None,
     }
   }
@@ -41,11 +41,11 @@ impl<'db> TdStaticTyp<'db> for TdBlobTyp<'db> {
 
 impl<'db> TdBlobTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdBlobTyp<'db> {
-    get_blob_typ(db)
+    get_blob_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdBlobObj<'db> {
   asset_kind: AssetKind,
   file: File,
@@ -58,7 +58,7 @@ impl<'db> TdRuntimeObj<'db> for TdBlobObj<'db> {
   fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     match key {
       "format" => {
-        Some(TdStringObj::new(db, self.asset_kind(db).as_format_str().to_string()).into())
+        Some(TdStringObj::new(db, self.value(db).asset_kind.as_format_str().to_string()).into())
       }
       _ => None,
     }

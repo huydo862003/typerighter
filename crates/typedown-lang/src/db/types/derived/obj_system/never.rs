@@ -6,7 +6,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_never_typ;
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdNeverTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNeverTyp<'db> {
@@ -30,7 +30,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
   }
 
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: &str) -> Option<TdTypEnum<'db>> {
-    Some(get_never_typ(db).into())
+    Some(get_never_typ(db).get().into())
   }
 
   fn index_typ(
@@ -42,7 +42,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
       db,
       None,
       vec![LazyTyp::eager(key_typ.clone())],
-      LazyTyp::eager(get_never_typ(db).into()),
+      LazyTyp::eager(get_never_typ(db).get().into()),
     ))
   }
 
@@ -56,7 +56,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
         db,
         None,
         arg_typs.into_iter().map(LazyTyp::eager).collect(),
-        LazyTyp::eager(get_never_typ(db).into()),
+        LazyTyp::eager(get_never_typ(db).get().into()),
       )),
       diagnostics: vec![],
     }
@@ -65,7 +65,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
 
 impl<'db> TdNeverTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdNeverTyp<'db> {
-    get_never_typ(db)
+    get_never_typ(db).get()
   }
 }
 
@@ -94,10 +94,10 @@ mod tests {
     );
 
     // index type returns signature returning never
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
     let index_signature = never_typ.index_typ(&db, &number_typ).unwrap();
     assert_eq!(
-      index_signature.ret(&db).resolve(&db),
+      index_signature.value(&db).ret.clone().resolve(&db),
       Some(never_enum.clone())
     );
 
@@ -105,7 +105,13 @@ mod tests {
     let call_result = never_typ.call_typ(&db, vec![number_typ]);
     assert!(call_result.diagnostics.is_empty());
     assert_eq!(
-      call_result.signature.unwrap().ret(&db).resolve(&db),
+      call_result
+        .signature
+        .unwrap()
+        .value(&db)
+        .ret
+        .clone()
+        .resolve(&db),
       Some(never_enum)
     );
   }

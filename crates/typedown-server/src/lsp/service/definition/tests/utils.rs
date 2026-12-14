@@ -72,7 +72,7 @@ pub(super) fn setup_with_vault(
   editing_content: String,
 ) -> (Analysis, Uri) {
   let uri = path_to_uri(&editing_path, "file");
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -81,7 +81,7 @@ pub(super) fn setup_with_vault(
     file_map.insert(
       path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(path, content, FileMetadata::default()),
       ),
     );
@@ -89,14 +89,14 @@ pub(super) fn setup_with_vault(
   file_map.insert(
     editing_path.clone(),
     File::new(
-      &db,
+      &mut db,
       FileHandle::Content(editing_path, editing_content, FileMetadata::default()),
     ),
   );
 
-  let project = Project::new(&db, root, file_map, None);
+  let project = Project::new(&mut db, root, file_map, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

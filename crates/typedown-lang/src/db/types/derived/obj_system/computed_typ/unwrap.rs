@@ -1,5 +1,5 @@
 use crate::db::TypedownDatabase;
-use crate::db::types::{TdBoundVariableTyp, TdFreeVariableTyp, TdTypEnum};
+use crate::db::types::TdTypEnum;
 
 // Unwrap<T>: strip nullable and list wrappers to extract the underlying schema type
 // null -> never (no element)
@@ -35,7 +35,8 @@ pub fn resolve_unwrap<'db>(
     // T | null -> strip null members, unwrap the rest
     TdTypEnum::TdSumTyp(sum) => {
       let non_null: Vec<TdTypEnum<'db>> = sum
-        .members(db)
+        .value(db)
+        .members
         .iter()
         .filter_map(|member| member.resolve(db))
         .filter(|member| member.as_td_null_typ().is_none())
@@ -62,14 +63,18 @@ pub fn resolve_unwrap<'db>(
     }
 
     // Bound/free variables: best-effort reduction using upper bound
-    TdTypEnum::TdBoundVariableTyp(bound) => TdBoundVariableTyp::upper_bound(*bound, db)
+    TdTypEnum::TdBoundVariableTyp(bound) => (*bound)
+      .value(db)
+      .upper_bound
       .resolve(db)
       .and_then(|upper| resolve_unwrap(db, &upper)),
-    TdTypEnum::TdFreeVariableTyp(free) => {
-      TdBoundVariableTyp::upper_bound(TdFreeVariableTyp::bound_origin(*free, db), db)
-        .resolve(db)
-        .and_then(|upper| resolve_unwrap(db, &upper))
-    }
+    TdTypEnum::TdFreeVariableTyp(free) => (*free)
+      .value(db)
+      .bound_origin
+      .value(db)
+      .upper_bound
+      .resolve(db)
+      .and_then(|upper| resolve_unwrap(db, &upper)),
 
     // Everything else: can't unwrap
     _ => None,

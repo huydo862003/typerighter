@@ -1,68 +1,39 @@
-use super::utils::make_db;
-use crate::QueryStorage;
-use std::path::PathBuf;
-use std::sync::atomic::Ordering;
-use typedown_incremental_macros::{query_db, query_input};
+use super::utils::*;
 
-#[query_db]
-struct Database {
-  storage: QueryStorage,
+#[test]
+fn input_should_return_initial_values() {
+  let mut db = make_db();
+  let settings = Settings::new(&mut db, 42, "hello".to_string());
+  assert_eq!(settings.value(&db).count, 42);
+  assert_eq!(settings.value(&db).label, "hello");
 }
 
-impl From<QueryStorage> for Database {
-  fn from(storage: QueryStorage) -> Self {
-    Self { storage }
+#[test]
+fn input_should_reflect_updated_field_values() {
+  let mut db = make_db();
+  let settings = Settings::new(&mut db, 1, "v1".to_string());
+  {
+    let value = settings.value_mut(&mut db);
+    value.count = 99;
+    value.label = "v2".to_string();
   }
-}
-
-#[query_input]
-struct ProgramFile {
-  path: PathBuf,
-  source: String,
-}
-
-/* initial value */
-
-#[test]
-// fields hold values passed to new()
-fn input_should_hold_correct_value_after_init() {
-  let db: Database = make_db();
-  let input = ProgramFile::new(&db, PathBuf::from("/src/main.td"), String::from("hello"));
-  assert_eq!(input.path(&db), PathBuf::from("/src/main.td"));
-  assert_eq!(input.source(&db), "hello");
+  assert_eq!(settings.value(&db).count, 99);
+  assert_eq!(settings.value(&db).label, "v2");
 }
 
 #[test]
-// creating an input does not bump the storage revision
-fn input_init_should_not_bump_revision() {
-  let db: Database = make_db();
-  let revision_before = db.storage.revision.load(Ordering::Acquire);
-  ProgramFile::new(&db, PathBuf::from("/src/main.td"), String::from("hello"));
-  let revision_after = db.storage.revision.load(Ordering::Acquire);
-  assert_eq!(revision_before, revision_after);
-}
-
-/* mutation */
-
-#[test]
-// setting a new value bumps revision and updates the field
-fn input_should_bump_revision_when_set_to_new_value() {
-  let mut db: Database = make_db();
-  let input = ProgramFile::new(&db, PathBuf::from("/src/main.td"), String::from("hello"));
-  let revision_before = db.storage.revision.load(Ordering::Acquire);
-  input.set_source(&mut db, String::from("world"));
-  let revision_after = db.storage.revision.load(Ordering::Acquire);
-  assert_eq!(input.source(&db), "world");
-  assert!(revision_after > revision_before);
+fn input_creation_should_not_bump_revision() {
+  let mut db = make_db();
+  let revision_before = db.storage.revision();
+  Settings::new(&mut db, 1, "a".to_string());
+  assert_eq!(db.storage.revision(), revision_before);
 }
 
 #[test]
-// setting the same value does not bump the revision
-fn input_should_not_bump_revision_when_set_to_same_value() {
-  let mut db: Database = make_db();
-  let input = ProgramFile::new(&db, PathBuf::from("/src/main.td"), String::from("hello"));
-  let revision_before = db.storage.revision.load(Ordering::Acquire);
-  input.set_source(&mut db, String::from("hello"));
-  let revision_after = db.storage.revision.load(Ordering::Acquire);
-  assert_eq!(revision_before, revision_after);
+fn input_mutation_should_bump_revision() {
+  let mut db = make_db();
+  let settings = Settings::new(&mut db, 1, "a".to_string());
+  let revision_before = db.storage.revision();
+  settings.value_mut(&mut db).count = 2;
+  assert!(db.storage.revision() > revision_before);
 }

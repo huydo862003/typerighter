@@ -1,6 +1,6 @@
-use super::super::utils::*;
 use super::{parse_frontmatter, parse_frontmatter_with_diagnostics};
 use crate::syntax::diagnostic::*;
+use crate::tests::utils::parse::*;
 
 /* string literals */
 

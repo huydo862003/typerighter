@@ -49,12 +49,14 @@ pub(super) fn complete(
 
 fn complete_reference_link_label(ctx: &CursorContext) -> Option<Vec<CompletionItem>> {
   let project_node = ProjectRedNode::new(ctx.project, ctx.file, ctx.node.clone());
-  let file_scope = scope(ctx.db, project_node);
-  let scope_members = members(ctx.db, file_scope);
+  let file_scope = scope(ctx.db, project_node).get();
+  let scope_members = members(ctx.db, file_scope).get();
   let items: Vec<CompletionItem> = scope_members
-    .members(ctx.db)
+    .value(ctx.db)
+    .members
+    .clone()
     .values()
-    .filter_map(|symbol| match symbol.kind(ctx.db) {
+    .filter_map(|symbol| match symbol.value(ctx.db).kind.clone() {
       SymbolKind::DocumentReferenceLink(_, _, definition_node, label) => {
         let detail = MdLinkReferenceDefinition::cast(definition_node.node)
           .and_then(|definition| definition.url_and_title())

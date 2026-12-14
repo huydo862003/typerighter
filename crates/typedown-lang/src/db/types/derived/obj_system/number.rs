@@ -1,3 +1,4 @@
+use typedown_incremental::QueryDependencyId;
 use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
@@ -5,9 +6,8 @@ use super::{TdObjEnum, TdTypEnum};
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_number_typ;
 use crate::db::types::Project;
-use typedown_incremental::Id;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdNumberTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNumberTyp<'db> {
@@ -46,11 +46,11 @@ impl<'db> TdStaticTyp<'db> for TdNumberTyp<'db> {
 
 impl<'db> TdNumberTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdNumberTyp<'db> {
-    get_number_typ(db)
+    get_number_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdNumberObj<'db> {
   pub value: f64,
 }
@@ -69,39 +69,39 @@ impl<'db> TdRuntimeObj<'db> for TdNumberObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).to_string()
+    self.value(db).value.to_string()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdNumberObj(other) = other {
-      self.value(db) == other.value(db)
+      self.value(db).value == other.value(db).value
     } else {
       self.as_id() == other.as_id()
     }
   }
   fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdNumberObj(other) = other {
-      self.value(db) < other.value(db)
+      self.value(db).value < other.value(db).value
     } else {
       self.as_id() < other.as_id()
     }
   }
   fn gt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdNumberObj(other) = other {
-      self.value(db) > other.value(db)
+      self.value(db).value > other.value(db).value
     } else {
       self.as_id() > other.as_id()
     }
   }
   fn le(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdNumberObj(other) = other {
-      self.value(db) <= other.value(db)
+      self.value(db).value <= other.value(db).value
     } else {
       self.as_id() <= other.as_id()
     }
   }
   fn ge(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdNumberObj(other) = other {
-      self.value(db) >= other.value(db)
+      self.value(db).value >= other.value(db).value
     } else {
       self.as_id() >= other.as_id()
     }

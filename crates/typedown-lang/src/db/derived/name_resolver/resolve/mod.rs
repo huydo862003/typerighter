@@ -15,10 +15,9 @@ use crate::syntax::ast::{
 };
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
-use typedown_incremental::QueryDatabase;
 use typedown_types::either::Either;
 
-#[query_derived(no_hash)]
+#[query_derived(TypedownDatabase)]
 pub fn resolve<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> ResolveResult<'db> {
   let mut diagnostics = vec![];
   collect_unresolved(db, project_node, &mut diagnostics);
@@ -76,8 +75,12 @@ fn collect_unresolved(
     if matches!(name.as_str(), "self" | "null" | "true" | "false") {
       return;
     }
-    let resolved = referee(db, project_node.clone());
-    if resolved.value(db).is_none() {
+    if referee(db, project_node.clone())
+      .get()
+      .value(db)
+      .value
+      .is_none()
+    {
       let (trimmed_offset, trimmed_len) = project_node.node.trimmed_range();
       diagnostics.push(
         TdDiagnosticKind::UnresolvedIdentifier {
@@ -172,8 +175,12 @@ fn collect_unresolved(
                 .into_error(trimmed_offset, trimmed_offset + trimmed_len),
             );
           } else {
-            let resolved = referee(db, project_node.clone());
-            if resolved.value(db).is_none() {
+            if referee(db, project_node.clone())
+              .get()
+              .value(db)
+              .value
+              .is_none()
+            {
               diagnostics.push(
                 TdDiagnosticKind::UnresolvedFileRef { path }
                   .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -260,7 +267,7 @@ fn collect_unresolved_in_md_body(
   // Check that reference-style links ([text][label] / [label][]) resolve to a definition
   if let Some(reference_link) = MdReferenceLink::cast(node.clone()) {
     let project_node = ProjectRedNode::new(project, file, node.clone());
-    if referee(db, project_node).value(db).is_none() {
+    if referee(db, project_node).get().value(db).value.is_none() {
       let (start, end) = node.trimmed_range();
       diagnostics.push(
         TdDiagnosticKind::UnresolvedLinkReference {
@@ -298,12 +305,13 @@ fn check_duplicate_link_reference_definition(
   let Some(label) = definition.label() else {
     return;
   };
-  let file_scope = scope(db, ProjectRedNode::new(project, file, node.clone()));
-  let scope_members = members(db, file_scope).members(db);
+  let file_scope = scope(db, ProjectRedNode::new(project, file, node.clone())).get();
+  let scope_members = members(db, file_scope).get().value(db).members.clone();
   let Some(symbol) = scope_members.get(&format!("@link_ref:{label}")) else {
     return;
   };
-  if let SymbolKind::DocumentReferenceLink(_, _, first_definition, _) = symbol.kind(db)
+  if let SymbolKind::DocumentReferenceLink(_, _, first_definition, _) =
+    symbol.value(db).kind.clone()
     && first_definition.node.start_offset() != node.start_offset()
   {
     let (start, end) = label_node.trimmed_range();
@@ -322,10 +330,15 @@ fn check_imports(
     return;
   };
   let project = mapping_node.project;
-  let root_dir = get_vault_config(db, project).root_dir(db);
+  let root_dir = get_vault_config(db, project)
+    .get()
+    .value(db)
+    .root_dir
+    .clone();
   let source_file_dir = mapping_node
     .file
-    .handle(db)
+    .value(db)
+    .handle
     .path()
     .and_then(|path| path.parent().map(|parent| parent.to_path_buf()))
     .unwrap_or_else(|| root_dir.clone());
@@ -344,7 +357,7 @@ fn check_imports(
     let Some(target_path) = resolve_fref_path(&path, &source_file_dir, &root_dir) else {
       continue;
     };
-    if !project.files(db).contains_key(&target_path) {
+    if !project.value(db).files.contains_key(&target_path) {
       diagnostics.push(TdDiagnosticKind::UnresolvedImport { path }.into_error(start, start + len));
     }
   }

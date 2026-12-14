@@ -1,7 +1,6 @@
 //! Schema names after `_type:`
 
 use lsp_types::{CompletionItem, CompletionItemKind, InsertTextFormat};
-use typedown_incremental::StableCompare;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use typedown_lang::db::derived::name_resolver::members::members;
@@ -19,9 +18,17 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
 fn collect_schema_completions(db: &TypedownDatabase, project: Project) -> Vec<CompletionItem> {
   let scope = Scope::new(db, ScopeKind::Project(project));
   members(db, scope)
-    .members(db)
+    .get()
+    .value(db)
+    .members
+    .clone()
     .iter()
-    .filter(|(_, symbol)| matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(..)))
+    .filter(|(_, symbol)| {
+      matches!(
+        symbol.value(db).kind.clone(),
+        SymbolKind::UserDefinedSchema(..)
+      )
+    })
     .map(|(name, symbol)| {
       let snippet = build_schema_snippet(db, name, symbol);
 
@@ -38,14 +45,14 @@ fn collect_schema_completions(db: &TypedownDatabase, project: Project) -> Vec<Co
 
 // Build a snippet with all schema fields as placeholders
 fn build_schema_snippet(db: &TypedownDatabase, name: &str, symbol: &Symbol) -> String {
-  let typ = evaluate_typ(db, *symbol).typ(db);
+  let typ = evaluate_typ(db, *symbol).get().value(db).typ.clone();
   let schema = typ.as_ref().and_then(|typ| typ.as_td_schema_typ());
 
   let Some(schema) = schema else {
     return name.to_string();
   };
 
-  let fields = schema.fields(db);
+  let fields = schema.value(db).fields.clone();
   let mut snippet = name.to_string();
   for (tab_stop, (field_name, prop_descriptor)) in fields.iter().enumerate() {
     let placeholder = make_snippet_placeholder(db, &prop_descriptor.field_typ, 0);
@@ -64,8 +71,13 @@ fn make_snippet_placeholder(db: &TypedownDatabase, lazy: &LazyTyp, indent: usize
   };
   match typ {
     TdTypEnum::TdSumTyp(sum) => {
-      let mut members: Vec<_> = sum.members(db).into_iter().collect();
-      members.sort_by(|left_member, right_member| left_member.stable_cmp(db, right_member));
+      let mut members: Vec<_> = sum.value(db).members.clone().into_iter().collect();
+      members.sort_by(|left_member, right_member| {
+        left_member
+          .resolve(db)
+          .map(|typ| typ.display_name(db))
+          .cmp(&right_member.resolve(db).map(|typ| typ.display_name(db)))
+      });
       // Optional type: use non-null member's placeholder
       let non_null: Vec<_> = members
         .iter()
@@ -81,9 +93,9 @@ fn make_snippet_placeholder(db: &TypedownDatabase, lazy: &LazyTyp, indent: usize
       // Enum: use first literal string option as default
       let first = members.iter().find_map(|member| {
         if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
-          && let LitValue::String(string) = lit.value(db)
+          && let LitValue::String(string) = &lit.value(db).value
         {
-          return Some(string);
+          return Some(string.clone());
         }
         None
       });
@@ -112,7 +124,7 @@ fn make_simple_typ_placeholder(db: &TypedownDatabase, typ: &TdTypEnum, indent: u
       format!("\n{pad}- {inner}")
     }
     TdTypEnum::TdSchemaTyp(schema) => {
-      format!("fref(\"{}\")", schema.name(db))
+      format!("fref(\"{}\")", schema.value(db).name.clone())
     }
     TdTypEnum::TdProductTyp(product) => {
       let fields = product.get_fields(db);

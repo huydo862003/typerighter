@@ -14,7 +14,12 @@ pub(super) fn complete(ctx: &CursorContext, binary: &BinaryExpr) -> Option<Vec<C
     return Some(items);
   };
   let project_node = ProjectRedNode::new(ctx.project, ctx.file, lhs.syntax().clone());
-  let Some(lhs_typ) = actual_node_typ(ctx.db, project_node).typ(ctx.db) else {
+  let Some(lhs_typ) = actual_node_typ(ctx.db, project_node)
+    .get()
+    .value(ctx.db)
+    .typ
+    .clone()
+  else {
     return Some(items);
   };
 

@@ -1,5 +1,5 @@
-use super::utils::*;
 use crate::syntax::diagnostic::*;
+use crate::tests::utils::parse::*;
 
 mod blockquotes;
 mod blocks;

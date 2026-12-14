@@ -1,6 +1,6 @@
-use super::utils::*;
 use crate::syntax::diagnostic::*;
 use crate::syntax::syntax_kind::SyntaxKind;
+use crate::tests::utils::parse::*;
 
 mod calls_and_indexing;
 mod closure_diagnostics;

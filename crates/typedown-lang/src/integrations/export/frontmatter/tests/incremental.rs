@@ -24,7 +24,7 @@ fn export_incremental_add_icon_to_schema_should_not_cycle() {
   let meta = || FileMetadata::default();
 
   let schema_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       schema_path.clone(),
       r#"---
@@ -39,7 +39,7 @@ properties:
     ),
   );
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       config_path.clone(),
       r#"version: "1.0.0"
@@ -51,7 +51,7 @@ vault:
     ),
   );
   let content_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       content_path.clone(),
       r#"---
@@ -71,18 +71,24 @@ name: "Alice"
   ]
   .into_iter()
   .collect();
-  let project = Project::new(&db, vault.clone(), files, None);
+  let project = Project::new(&mut db, vault.clone(), files, None);
 
-  let symbol = file_symbol(&db, project, schema_file).value(&db).unwrap();
-  let result = evaluate_typ(&db, symbol);
+  let symbol = file_symbol(&db, project, schema_file)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
+  let result = evaluate_typ(&db, symbol).get();
   assert!(
-    result.diagnostics(&db).is_empty(),
+    result.value(&db).diagnostics.is_empty(),
     "{:?}",
-    result.diagnostics(&db)
+    result.value(&db).diagnostics
   );
   assert!(
     result
-      .typ(&db)
+      .value(&db)
+      .typ
+      .as_ref()
       .unwrap()
       .get_builtin_field(&db, "_icon")
       .is_none()
@@ -91,11 +97,9 @@ name: "Alice"
   let exported = export_page_resource_markdown(&db, project, content_file).expect("should export");
   assert_eq!(exported.schema.as_deref(), Some("MySchema"));
 
-  schema_file.set_handle(
-    &mut db,
-    FileHandle::Content(
-      schema_path.clone(),
-      r#"---
+  schema_file.value_mut(&mut db).handle = FileHandle::Content(
+    schema_path.clone(),
+    r#"---
 _type: schema
 _icon: icon.book
 properties:
@@ -103,21 +107,26 @@ properties:
     type: string
 ---
 "#
-      .to_string(),
-      meta(),
-    ),
+    .to_string(),
+    meta(),
   );
 
-  let symbol2 = file_symbol(&db, project, schema_file).value(&db).unwrap();
-  let result2 = evaluate_typ(&db, symbol2);
+  let symbol2 = file_symbol(&db, project, schema_file)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
+  let result2 = evaluate_typ(&db, symbol2).get();
   assert!(
-    result2.diagnostics(&db).is_empty(),
+    result2.value(&db).diagnostics.clone().is_empty(),
     "after adding _icon: {:?}",
-    result2.diagnostics(&db)
+    result2.value(&db).diagnostics.clone()
   );
   assert!(
     result2
-      .typ(&db)
+      .value(&db)
+      .typ
+      .as_ref()
       .unwrap()
       .get_builtin_field(&db, "_icon")
       .is_some(),

@@ -11,7 +11,7 @@ use crate::db::derived::get_builtin_typs::{get_func_typ, get_string_typ};
 use crate::db::types::{FuncSignature, LazyTyp};
 
 /// Top type: `Object` (the universal supertype of all value types)
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdObjTyp<'db> {}
 
 impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
@@ -25,7 +25,12 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
 
   fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdFuncObj<'db>> {
     let mut result = BTreeMap::new();
-    let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
+    let signature = FuncSignature::new(
+      db,
+      None,
+      vec![],
+      LazyTyp::eager(get_string_typ(db).get().into()),
+    );
     let to_string_fn = TdFuncObj::new(
       db,
       BUILTIN_TO_STRING.to_string(),
@@ -38,8 +43,13 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
 
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
     let mut result = BTreeMap::new();
-    let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
-    let func_type = get_func_typ(db, signature).into();
+    let signature = FuncSignature::new(
+      db,
+      None,
+      vec![],
+      LazyTyp::eager(get_string_typ(db).get().into()),
+    );
+    let func_type = get_func_typ(db, signature).get().into();
     result.insert(BUILTIN_TO_STRING.to_string(), func_type);
     result
   }
@@ -78,16 +88,16 @@ mod tests {
   #[test]
   fn obj_typ_should_expose_to_string_as_func_type() {
     let db = make_db();
-    let obj_typ = get_obj_typ(&db);
+    let obj_typ = get_obj_typ(&db).get();
 
     let to_string_typ = obj_typ.lookup_field_typ(&db, "to_string").unwrap();
     let expected_signature = FuncSignature::new(
       &db,
       None,
       vec![],
-      LazyTyp::eager(get_string_typ(&db).into()),
+      LazyTyp::eager(get_string_typ(&db).get().into()),
     );
-    let expected_func_typ: TdTypEnum = get_func_typ(&db, expected_signature).into();
+    let expected_func_typ: TdTypEnum = get_func_typ(&db, expected_signature).get().into();
 
     assert_eq!(to_string_typ, expected_func_typ);
   }

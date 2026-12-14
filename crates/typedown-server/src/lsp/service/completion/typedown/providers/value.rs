@@ -52,13 +52,13 @@ fn push_scope_symbols(ctx: &CursorContext, inside_str: bool, items: &mut Vec<Com
   let current_scope = get_nearest_expr_ancestor(&ctx.node)
     .map(|expr| {
       let project_node = ProjectRedNode::new(ctx.project, ctx.file, expr.syntax().clone());
-      scope(ctx.db, project_node)
+      scope(ctx.db, project_node).get()
     })
     .unwrap_or_else(|| Scope::new(ctx.db, ScopeKind::File(ctx.project, ctx.file)));
 
   for (name, symbol) in all_visible_members(ctx.db, current_scope) {
     // Assets are not valid expression values
-    if name.starts_with('_') || matches!(symbol.kind(ctx.db), SymbolKind::Asset(..)) {
+    if name.starts_with('_') || matches!(symbol.value(ctx.db).kind.clone(), SymbolKind::Asset(..)) {
       continue;
     }
     // fref is usable in any expression position outside string literals
@@ -195,7 +195,7 @@ fn collect_enum_items(
   let Some(sum) = typ.as_td_sum_typ() else {
     return;
   };
-  for member in sum.members(db) {
+  for member in sum.value(db).members.clone() {
     let Some(resolved_member) = member.resolve(db) else {
       continue;
     };
@@ -212,7 +212,7 @@ fn push_lit_item(
   inside_str: bool,
   items: &mut Vec<CompletionItem>,
 ) {
-  let (label, insert_text, detail) = match lit.value(db) {
+  let (label, insert_text, detail) = match &lit.value(db).value {
     LitValue::String(string) => {
       let label = format!("\"{string}\"");
       let insert = if inside_str {

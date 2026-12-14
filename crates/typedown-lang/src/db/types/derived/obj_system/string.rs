@@ -1,3 +1,4 @@
+use typedown_incremental::QueryDependencyId;
 use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
@@ -6,9 +7,8 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_number_typ, get_string_typ};
 use crate::db::types::Project;
 use crate::db::types::{FuncSignature, LazyTyp};
-use typedown_incremental::Id;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdStringTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdStringTyp<'db> {
@@ -48,7 +48,7 @@ impl<'db> TdStaticTyp<'db> for TdStringTyp<'db> {
     db: &'db TypedownDatabase,
     _key_typ: &TdTypEnum<'db>,
   ) -> Option<FuncSignature<'db>> {
-    let key_typ: TdTypEnum = get_number_typ(db).into();
+    let key_typ: TdTypEnum = get_number_typ(db).get().into();
     Some(FuncSignature::new(
       db,
       None,
@@ -60,11 +60,11 @@ impl<'db> TdStaticTyp<'db> for TdStringTyp<'db> {
 
 impl<'db> TdStringTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdStringTyp<'db> {
-    get_string_typ(db)
+    get_string_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdStringObj<'db> {
   pub value: String,
 }
@@ -83,48 +83,48 @@ impl<'db> TdRuntimeObj<'db> for TdStringObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db)
+    self.value(db).value.clone()
   }
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let number = key.as_td_number_obj()?;
-    let index = number.value(db) as usize;
-    let char = self.value(db).chars().nth(index)?;
+    let index = number.value(db).value as usize;
+    let char = self.value(db).value.chars().nth(index)?;
     Some(TdStringObj::new(db, char.to_string()).into())
   }
   fn len(&self, db: &'db TypedownDatabase) -> Option<usize> {
-    Some(self.value(db).chars().count())
+    Some(self.value(db).value.chars().count())
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdStringObj(other) = other {
-      self.value(db) == other.value(db)
+      self.value(db).value == other.value(db).value
     } else {
       self.as_id() == other.as_id()
     }
   }
   fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdStringObj(other) = other {
-      self.value(db) < other.value(db)
+      self.value(db).value < other.value(db).value
     } else {
       self.as_id() < other.as_id()
     }
   }
   fn gt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdStringObj(other) = other {
-      self.value(db) > other.value(db)
+      self.value(db).value > other.value(db).value
     } else {
       self.as_id() > other.as_id()
     }
   }
   fn le(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdStringObj(other) = other {
-      self.value(db) <= other.value(db)
+      self.value(db).value <= other.value(db).value
     } else {
       self.as_id() <= other.as_id()
     }
   }
   fn ge(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdStringObj(other) = other {
-      self.value(db) >= other.value(db)
+      self.value(db).value >= other.value(db).value
     } else {
       self.as_id() >= other.as_id()
     }

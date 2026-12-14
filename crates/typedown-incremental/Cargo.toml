@@ -7,18 +7,17 @@ description = "Incremental computation engine for Typedown"
 repository = "https://github.com/Huy-DNA/typerighter"
 
 [dependencies]
+boxcar = "0.2"
+dashmap = "6"
+inventory = "0.3"
+rayon = "1"
+crossbeam-utils = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+stacker = "0.1"
+sharded-slab = "0.1.7"
 typedown-incremental-macros = { version = "0.74.3", path = "macros" }
 typedown-types = { version = "0.74.3", path = "../typedown-types" }
-dashmap = "6.2.1"
-inventory = "0.3.24"
-rustc-stable-hash = "0.1"
-memmap2 = "0.9"
-tempfile = "3"
-fs2 = { version = "0.4", optional = true }
-rand = { version = "0.10", optional = true }
 
 [dev-dependencies]
 typedown-macros = { version = "0.74.3", path = "../typedown-macros" }
-
-[features]
-session = ["fs2", "rand"]

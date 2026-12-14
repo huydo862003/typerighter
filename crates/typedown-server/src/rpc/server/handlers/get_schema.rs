@@ -10,16 +10,17 @@ pub(in crate::rpc::server) fn get_schema(
   analysis: &Analysis,
   schema: &str,
 ) -> RpcResult<TdSchemaInfo> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let schema_members = schema_members(db, project);
+  let schema_members = schema_members(db, project).get();
   let symbol = schema_members
-    .members(db)
+    .value(db)
+    .members
     .get(schema)
     .copied()
     .ok_or_else(|| RpcError::invalid_params("Schema not found"))?;
-  let SymbolKind::UserDefinedSchema(_, file) = symbol.kind(db) else {
+  let SymbolKind::UserDefinedSchema(_, file) = symbol.value(db).kind.clone() else {
     return Err(RpcError::invalid_params("Schema not found"));
   };
 

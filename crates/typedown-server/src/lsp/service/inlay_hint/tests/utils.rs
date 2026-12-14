@@ -44,7 +44,7 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
   let test_path = root.join("bob.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -52,7 +52,7 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
     (
       root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("typedown.yaml"),
           VAULT_CONFIG.to_string(),
@@ -63,7 +63,7 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
     (
       types_root.join("Person.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           types_root.join("Person.td"),
           SCHEMA_PERSON.to_string(),
@@ -74,7 +74,7 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
     (
       root.join("alice.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("alice.td"),
           CONTENT_ALICE.to_string(),
@@ -85,15 +85,15 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
     (
       test_path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(test_path, content.to_string(), FileMetadata::default()),
       ),
     ),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

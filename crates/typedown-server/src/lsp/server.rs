@@ -59,7 +59,7 @@ impl Server {
 
   pub fn save(self) {
     self.request_barrier.wait();
-    self.multiproject.save();
+    drop(self.multiproject);
   }
 
   /// Called when a client disconnects but the server should keep running for the next client

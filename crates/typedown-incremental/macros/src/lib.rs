@@ -1,47 +1,49 @@
+mod derived;
+mod input;
+mod interned;
+mod query;
+mod query_db;
+mod utils;
+
 use proc_macro::TokenStream;
 
-mod db;
-mod decodable;
-mod encodable;
-mod stable_compare;
-mod stable_hash;
+use crate::derived::derived_impl;
+use crate::input::input_impl;
+use crate::interned::interned_impl;
+use crate::query::query_impl;
+use crate::query_db::query_db_impl;
 
 #[proc_macro_attribute]
 pub fn query_db(attr: TokenStream, item: TokenStream) -> TokenStream {
-  db::query_db_impl(attr, item)
-}
-
-#[proc_macro_attribute]
-pub fn query_input(attr: TokenStream, item: TokenStream) -> TokenStream {
-  db::query_input_impl(attr, item)
+  query_db_impl(attr.into(), item.into()).into()
 }
 
 #[proc_macro_attribute]
 pub fn query_derived(attr: TokenStream, item: TokenStream) -> TokenStream {
-  db::query_derived_impl(attr, item)
+  let item_tokens: proc_macro2::TokenStream = item.clone().into();
+  match syn::parse::<syn::Item>(item) {
+    Ok(syn::Item::Fn(_)) => query_impl(attr.into(), item_tokens).into(),
+    _ => derived_impl(attr.into(), item_tokens).into(),
+  }
+}
+
+#[proc_macro_attribute]
+pub fn query_input(attr: TokenStream, item: TokenStream) -> TokenStream {
+  input_impl(attr.into(), item.into()).into()
 }
 
 #[proc_macro_attribute]
 pub fn query_interned(attr: TokenStream, item: TokenStream) -> TokenStream {
-  db::query_interned_impl(attr, item)
+  interned_impl(attr.into(), item.into()).into()
 }
 
-#[proc_macro_derive(Encodable)]
-pub fn encodable_derive(item: TokenStream) -> TokenStream {
-  encodable::encodable_derive_impl(item)
-}
-
-#[proc_macro_derive(Decodable)]
-pub fn decodable_derive(item: TokenStream) -> TokenStream {
-  decodable::decodable_derive_impl(item)
-}
-
-#[proc_macro_derive(StableHash)]
-pub fn stable_hash_derive(item: TokenStream) -> TokenStream {
-  stable_hash::stable_hash_derive_impl(item)
-}
-
-#[proc_macro_derive(StableCompare)]
-pub fn stable_compare_derive(item: TokenStream) -> TokenStream {
-  stable_compare::stable_compare_derive_impl(item)
+#[proc_macro]
+pub fn task_thread_local(input: TokenStream) -> TokenStream {
+  let input: proc_macro2::TokenStream = input.into();
+  quote::quote! {
+    ::std::thread_local! {
+      #input
+    }
+  }
+  .into()
 }

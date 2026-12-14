@@ -7,12 +7,12 @@ use super::utils::{get_sidebar_paths_for_vault, make_vault};
 #[test]
 fn list_sidebar_should_hide_only_index_file_and_keep_siblings_visible() {
   // people/index.td is hidden but alice and bob have no _ssg - they remain visible
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let vault = PathBuf::from("/vault_hidden_index");
   let files = make_vault(
-    &db,
+    &mut db,
     &vault,
     &[
       (
@@ -47,7 +47,7 @@ _label: "Bob"
       ),
     ],
   );
-  let paths = get_sidebar_paths_for_vault(&db, &vault, files);
+  let paths = get_sidebar_paths_for_vault(&mut db, &vault, files);
 
   assert!(
     paths.iter().any(|path| path.contains("root")),
@@ -70,12 +70,12 @@ _label: "Bob"
 #[test]
 fn list_sidebar_should_keep_nested_subdirectories_visible_when_index_hidden() {
   // people/index.td hidden; alice and hemingway have no _ssg so they remain visible
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let vault = PathBuf::from("/vault_nested_hidden");
   let files = make_vault(
-    &db,
+    &mut db,
     &vault,
     &[
       (
@@ -116,7 +116,7 @@ _label: "Note"
       ),
     ],
   );
-  let paths = get_sidebar_paths_for_vault(&db, &vault, files);
+  let paths = get_sidebar_paths_for_vault(&mut db, &vault, files);
 
   assert!(
     !paths.iter().any(|path| path == "people/index.td"),
@@ -139,13 +139,12 @@ _label: "Note"
 #[test]
 fn list_sidebar_should_hide_nested_index_independently_of_parent_and_siblings() {
   // people/index.td visible, people/internal/index.td hidden
-  // people/alice.td visible; people/internal/secret.td hidden
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let vault = PathBuf::from("/vault_nested_partial");
   let files = make_vault(
-    &db,
+    &mut db,
     &vault,
     &[
       (
@@ -179,7 +178,7 @@ _label: "Secret"
       ),
     ],
   );
-  let paths = get_sidebar_paths_for_vault(&db, &vault, files);
+  let paths = get_sidebar_paths_for_vault(&mut db, &vault, files);
 
   assert!(
     paths.iter().any(|path| path.contains("alice")),
@@ -203,12 +202,12 @@ _label: "Secret"
 #[test]
 fn list_sidebar_should_not_cascade_hidden_index_to_child_files() {
   // people/index.td is hidden but alice.td has no _ssg - alice should still appear
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let vault = PathBuf::from("/vault_no_cascade");
   let files = make_vault(
-    &db,
+    &mut db,
     &vault,
     &[
       (
@@ -229,7 +228,7 @@ _label: "Alice"
       ),
     ],
   );
-  let paths = get_sidebar_paths_for_vault(&db, &vault, files);
+  let paths = get_sidebar_paths_for_vault(&mut db, &vault, files);
 
   assert!(
     !paths.iter().any(|path| path == "people/index.td"),

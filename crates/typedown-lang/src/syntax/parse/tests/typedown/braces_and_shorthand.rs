@@ -1,4 +1,4 @@
-use super::super::utils::*;
+use crate::tests::utils::parse::*;
 
 /* container shorthand syntax */
 

@@ -8,7 +8,9 @@ pub(super) fn complete_label(ctx: &CursorContext) -> Option<Vec<CompletionItem>>
   let items: Vec<CompletionItem> = file_document_symbols(ctx.db, ctx.project, ctx.file)
     .iter()
     .filter_map(|symbol| {
-      if let SymbolKind::DocumentFootnoteDefinition(_, _, _, ref label) = symbol.kind(ctx.db) {
+      if let SymbolKind::DocumentFootnoteDefinition(_, _, _, ref label) =
+        symbol.value(ctx.db).kind.clone()
+      {
         Some(CompletionItem {
           label: label.clone(),
           kind: Some(CompletionItemKind::REFERENCE),

@@ -8,10 +8,6 @@ use crate::db::types::{
 };
 use crate::syntax::diagnostic::TdDiagnostic;
 use strum::FromRepr;
-use typedown_incremental::StableCompare;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, Id, QueryDatabase, StableHash, StableHasher,
-};
 use typedown_types::either::Either;
 
 pub type NativeFunc<'db> = fn(
@@ -21,7 +17,7 @@ pub type NativeFunc<'db> = fn(
   Vec<TdObjEnum<'db>>,
 ) -> Result<TdObjEnum<'db>, Vec<TdDiagnostic>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr, StableCompare)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr)]
 #[repr(u8)]
 pub enum NativeFuncKind {
   ToStringMethod = 0,
@@ -34,25 +30,6 @@ pub enum NativeFuncKind {
   NodeSetCount = 7,
   NodeSetContains = 8,
   NodeSetFromNode = 9,
-}
-
-impl StableHash for NativeFuncKind {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    (*self as u8).stable_hash(db, hasher);
-  }
-}
-
-impl Encodable for NativeFuncKind {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    encoder.emit_u8(buffer, *self as u8);
-  }
-}
-
-impl Decodable for NativeFuncKind {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let tag = decoder.read_u8(data);
-    NativeFuncKind::from_repr(tag).expect("unknown NativeFuncKind tag")
-  }
 }
 
 impl NativeFuncKind {
@@ -161,7 +138,7 @@ fn node_set_follow<'db>(
   let Some(field_name) = args
     .first()
     .and_then(|arg| arg.as_td_string_obj())
-    .map(|string_obj| string_obj.value(db))
+    .map(|string_obj| string_obj.value(db).value.clone())
   else {
     return Err(vec![]);
   };
@@ -207,7 +184,7 @@ fn node_set_follow_back<'db>(
   let Some(field_name) = args
     .get(1)
     .and_then(|arg| arg.as_td_string_obj())
-    .map(|string_obj| string_obj.value(db))
+    .map(|string_obj| string_obj.value(db).value.clone())
   else {
     return Err(vec![]);
   };
@@ -236,7 +213,7 @@ fn node_set_to_list<'db>(
   let Some(TdObjEnum::TdNodeSetObj(node_set)) = this else {
     return Err(vec![]);
   };
-  Ok(materialize_as_list(db, node_set).into())
+  Ok(materialize_as_list(db, node_set).get().into())
 }
 
 fn node_set_first<'db>(
@@ -249,7 +226,10 @@ fn node_set_first<'db>(
     return Err(vec![]);
   };
   let first = materialize_as_list(db, node_set)
-    .items(db)
+    .get()
+    .value(db)
+    .items
+    .clone()
     .into_iter()
     .find_map(|entry| match entry {
       Either::Right(obj) => Some(obj),
@@ -267,7 +247,17 @@ fn node_set_count<'db>(
   let Some(TdObjEnum::TdNodeSetObj(node_set)) = this else {
     return Err(vec![]);
   };
-  Ok(TdNumberObj::new(db, materialize_as_list(db, node_set).items(db).len() as f64).into())
+  Ok(
+    TdNumberObj::new(
+      db,
+      materialize_as_list(db, node_set)
+        .get()
+        .value(db)
+        .items
+        .len() as f64,
+    )
+    .into(),
+  )
 }
 
 fn node_set_contains<'db>(
@@ -284,7 +274,10 @@ fn node_set_contains<'db>(
   };
   let target_id = target.as_id();
   let found = materialize_as_list(db, node_set)
-    .items(db)
+    .get()
+    .value(db)
+    .items
+    .clone()
     .into_iter()
     .filter_map(|entry| match entry {
       Either::Right(obj) => Some(obj),
@@ -294,59 +287,10 @@ fn node_set_contains<'db>(
   Ok(TdBoolObj::new(db, found).into())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, StableCompare)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FuncKind<'db> {
   Native(NativeFuncKind),
   UserDefined(ProjectRedNode, RuntimeScope<'db>),
-}
-
-#[derive(FromRepr)]
-#[repr(u8)]
-enum FuncKindTag {
-  Native = 0,
-  UserDefined = 1,
-}
-
-impl<'db> StableHash for FuncKind<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    std::mem::discriminant(self).stable_hash(db, hasher);
-    match self {
-      FuncKind::Native(kind) => kind.stable_hash(db, hasher),
-      FuncKind::UserDefined(hir, runtime_scope) => {
-        hir.stable_hash(db, hasher);
-        runtime_scope.stable_hash(db, hasher);
-      }
-    }
-  }
-}
-
-impl<'db> Encodable for FuncKind<'db> {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    match self {
-      FuncKind::Native(kind) => {
-        encoder.emit_u8(buffer, FuncKindTag::Native as u8);
-        kind.encode(buffer, encoder);
-      }
-      FuncKind::UserDefined(hir, runtime_scope) => {
-        encoder.emit_u8(buffer, FuncKindTag::UserDefined as u8);
-        hir.field_encode(buffer, encoder);
-        runtime_scope.field_encode(buffer, encoder);
-      }
-    }
-  }
-}
-
-impl<'db> Decodable for FuncKind<'db> {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let tag = decoder.read_u8(data);
-    match FuncKindTag::from_repr(tag).expect("unknown FuncKind tag") {
-      FuncKindTag::Native => FuncKind::Native(NativeFuncKind::decode(data, decoder)),
-      FuncKindTag::UserDefined => FuncKind::UserDefined(
-        ProjectRedNode::field_decode(data, decoder),
-        RuntimeScope::field_decode(data, decoder),
-      ),
-    }
-  }
 }
 
 #[cfg(test)]
@@ -359,10 +303,10 @@ mod tests {
   use std::path::PathBuf;
 
   fn make_db() -> (TypedownDatabase, Project) {
-    let db = TypedownDatabase {
+    let mut db = TypedownDatabase {
       storage: QueryStorage::default(),
     };
-    let project = Project::new(&db, PathBuf::from("/test"), HashMap::new(), None);
+    let project = Project::new(&mut db, PathBuf::from("/test"), HashMap::new(), None);
     (db, project)
   }
 
@@ -381,7 +325,7 @@ mod tests {
   fn to_string_method_should_require_this() {
     let (db, project) = make_db();
     let native_func = NativeFuncKind::ToStringMethod.resolve();
-    let number_obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).into();
+    let number_obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).get().into();
 
     let result_with_this = native_func(&db, project, Some(number_obj), vec![]);
     assert!(result_with_this.is_ok());
@@ -400,8 +344,8 @@ mod tests {
   #[test]
   fn node_set_count_should_return_node_count() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let result = NativeFuncKind::NodeSetCount.resolve()(&db, project, Some(node_set), vec![]);
@@ -413,8 +357,8 @@ mod tests {
   #[test]
   fn node_set_first_should_return_first_node() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let result = NativeFuncKind::NodeSetFirst.resolve()(&db, project, Some(node_set), vec![]);
@@ -426,7 +370,7 @@ mod tests {
   #[test]
   fn node_set_contains_should_return_true_for_member() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1.clone()]);
 
     let result = NativeFuncKind::NodeSetContains.resolve()(&db, project, Some(node_set), vec![n1]);
@@ -438,8 +382,8 @@ mod tests {
   #[test]
   fn node_set_contains_should_return_false_for_non_member() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1]);
 
     let result = NativeFuncKind::NodeSetContains.resolve()(&db, project, Some(node_set), vec![n2]);
@@ -451,8 +395,8 @@ mod tests {
   #[test]
   fn node_set_to_list_should_produce_list_with_all_nodes() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let result = NativeFuncKind::NodeSetToList.resolve()(&db, project, Some(node_set), vec![]);
@@ -460,7 +404,7 @@ mod tests {
     let list = result.unwrap();
     assert!(list.is_td_list_obj());
     let list_obj = list.as_td_list_obj().unwrap();
-    assert_eq!(list_obj.items(&db).len(), 2);
+    assert_eq!(list_obj.value(&db).items.clone().len(), 2);
   }
 
   /* missing this argument errors */
@@ -499,8 +443,8 @@ mod tests {
   #[test]
   fn node_set_should_produce_consistent_results_across_terminal_ops() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let count =
@@ -508,7 +452,17 @@ mod tests {
     let list = NativeFuncKind::NodeSetToList.resolve()(&db, project, Some(node_set), vec![]);
 
     assert_eq!(count.unwrap().to_display_string(&db), "2");
-    assert_eq!(list.unwrap().as_td_list_obj().unwrap().items(&db).len(), 2);
+    assert_eq!(
+      list
+        .unwrap()
+        .as_td_list_obj()
+        .unwrap()
+        .value(&db)
+        .items
+        .clone()
+        .len(),
+      2
+    );
   }
 
   /* filter argument validation */
@@ -517,10 +471,10 @@ mod tests {
   #[test]
   fn node_set_filter_should_error_on_wrong_this_or_missing_predicate() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1]);
 
-    let wrong_this: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let wrong_this: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let result = NativeFuncKind::NodeSetFilter.resolve()(&db, project, Some(wrong_this), vec![]);
     assert!(result.is_err());
 
@@ -534,7 +488,7 @@ mod tests {
   #[test]
   fn node_set_follow_should_return_empty_set_for_unknown_field() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1]);
     let field_arg: TdObjEnum =
       super::super::string::TdStringObj::new(&db, "nonexistent".to_string()).into();
@@ -566,13 +520,15 @@ mod graph_query_tests {
   use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
   use crate::db::derived::name_resolver::file_symbol::file_symbol;
   use crate::db::types::{File, Project};
-  use crate::tests::utils::fixture::load_vault_fixture;
+  use crate::tests::utils::fixture::load_local_vault;
 
-  const VAULT: &str = "evaluate/graph_query_vault";
+  const VAULT: &str = "graph_query_vault";
 
   fn get_file(db: &TypedownDatabase, project: Project, suffix: &str) -> File {
     *project
-      .files(db)
+      .value(db)
+      .files
+      .clone()
       .iter()
       .find(|(path, _)| path.ends_with(suffix))
       .unwrap_or_else(|| panic!("{suffix} not found in project"))
@@ -585,8 +541,19 @@ mod graph_query_tests {
     suffix: &str,
   ) -> TdObjEnum<'db> {
     let file = get_file(db, project, suffix);
-    let symbol = file_symbol(db, project, file).value(db).unwrap();
-    TdObjEnum::TdTypObj(evaluate_typ(db, symbol).typ(db).unwrap())
+    let symbol = file_symbol(db, project, file)
+      .get()
+      .value(db)
+      .value
+      .unwrap();
+    TdObjEnum::TdTypObj(
+      evaluate_typ(db, symbol)
+        .get()
+        .value(db)
+        .typ
+        .clone()
+        .unwrap(),
+    )
   }
 
   fn get_resource_obj<'db>(
@@ -595,8 +562,17 @@ mod graph_query_tests {
     suffix: &str,
   ) -> TdObjEnum<'db> {
     let file = get_file(db, project, suffix);
-    let symbol = file_symbol(db, project, file).value(db).unwrap();
-    evaluate_resource(db, symbol).value(db).unwrap()
+    let symbol = file_symbol(db, project, file)
+      .get()
+      .value(db)
+      .value
+      .unwrap();
+    evaluate_resource(db, symbol)
+      .get()
+      .value(db)
+      .value
+      .clone()
+      .unwrap()
   }
 
   fn from_nodes<'db>(
@@ -647,7 +623,7 @@ mod graph_query_tests {
   // from_nodes(Person) returns all Person resources in the vault
   #[test]
   fn from_nodes_should_return_all_persons() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     assert_eq!(count(&db, project, from_nodes(&db, project, person)), 3);
   }
@@ -655,7 +631,7 @@ mod graph_query_tests {
   // from_nodes(Company) returns all Company resources in the vault
   #[test]
   fn from_nodes_should_return_all_companies() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     assert_eq!(count(&db, project, from_nodes(&db, project, company)), 2);
   }
@@ -663,20 +639,26 @@ mod graph_query_tests {
   // to_list length must equal the count reported by count
   #[test]
   fn from_nodes_to_list_length_should_match_count() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let node_set = from_nodes(&db, project, person);
     let list =
       NativeFuncKind::NodeSetToList.resolve()(&db, project, Some(node_set.clone()), vec![])
         .unwrap();
-    let list_len = list.as_td_list_obj().unwrap().items(&db).len();
+    let list_len = list
+      .as_td_list_obj()
+      .unwrap()
+      .value(&db)
+      .items
+      .clone()
+      .len();
     assert_eq!(list_len, count(&db, project, node_set));
   }
 
   // first on a non-empty node set must not be null
   #[test]
   fn from_nodes_first_should_not_be_null() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let node_set = from_nodes(&db, project, person);
     let first =
@@ -689,7 +671,7 @@ mod graph_query_tests {
   // contains returns true for a node fetched from the same set
   #[test]
   fn node_set_contains_should_return_true_for_known_node() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let alice = get_resource_obj(&db, project, "alice.td");
     let node_set = from_nodes(&db, project, person);
@@ -701,7 +683,7 @@ mod graph_query_tests {
   // contains returns false for a node from a different schema's set
   #[test]
   fn node_set_contains_should_return_false_for_node_of_wrong_schema() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let alice = get_resource_obj(&db, project, "alice.td");
     let company_set = from_nodes(&db, project, company);
@@ -716,7 +698,7 @@ mod graph_query_tests {
   // follow deduplicates when multiple source nodes point to the same target
   #[test]
   fn follow_should_deduplicate_targets() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person);
     let employers = follow(&db, project, persons, "employer");
@@ -727,7 +709,7 @@ mod graph_query_tests {
   // follow on an unknown field yields an empty node set
   #[test]
   fn follow_should_yield_empty_set_for_unknown_field() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person);
     let result = follow(&db, project, persons, "nonexistent");
@@ -739,7 +721,7 @@ mod graph_query_tests {
   // follow_back via employer from all companies returns all persons
   #[test]
   fn follow_back_should_return_all_referencing_nodes() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let companies = from_nodes(&db, project, company);
@@ -750,7 +732,7 @@ mod graph_query_tests {
   // follow then follow_back round-trips to the original set
   #[test]
   fn follow_then_follow_back_should_round_trip() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let persons = from_nodes(&db, project, person.clone());
     let employers = follow(&db, project, persons, "employer");
@@ -761,7 +743,7 @@ mod graph_query_tests {
   // follow_back from a single company returns only its direct employees
   #[test]
   fn follow_back_from_single_company_should_return_only_its_employees() {
-    let (db, project, _) = load_vault_fixture(VAULT, "typedown.yaml");
+    let (db, project, _) = load_local_vault(file!(), VAULT, "typedown.yaml");
     let person = get_schema_obj(&db, project, "_types/Person.td");
     let company = get_schema_obj(&db, project, "_types/Company.td");
     let companies = from_nodes(&db, project, company);

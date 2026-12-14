@@ -1,26 +1,49 @@
-/// We need this so macros can be used within this crate
 extern crate self as typedown_incremental;
 
-mod cancel;
+mod core;
 mod db;
-mod id;
-mod ingredient;
-mod serial;
+mod dependency;
+mod ingredients;
+mod jar;
 mod storage;
 #[cfg(test)]
 mod tests;
 
-pub use cancel::*;
-pub use db::*;
-pub use id::*;
-pub use ingredient::*;
-pub use serial::Codec;
-pub use serial::SerializableQueryDatabase;
-pub use serial::format::*;
-pub use serial::ingredient::*;
-pub use storage::*;
+#[doc(hidden)]
+pub use core::SegPool;
+#[doc(hidden)]
+pub use core::TaggedIndex;
+pub use db::QueryDatabase;
+#[doc(hidden)]
+pub use dependency::DependencyId;
+pub use dependency::QueryDependencyId;
+pub use ingredients::{DerivedIngredient, InputIngredient, InternedIngredient, QueryIngredient};
+#[doc(hidden)]
+pub use inventory;
+#[doc(hidden)]
+pub use jar::DerivedJar;
+#[doc(hidden)]
+pub use jar::InputJar;
+#[doc(hidden)]
+pub use jar::InternedJar;
+#[doc(hidden)]
+pub use jar::JAR_OFFSET_UNINIT;
+#[doc(hidden)]
+pub use jar::JarDescriptor;
+#[doc(hidden)]
+pub use jar::QueryJar;
+#[doc(hidden)]
+pub use jar::QueryJarEntryLookup;
+#[doc(hidden)]
+#[doc(hidden)]
+pub use storage::Cancelled;
+pub use storage::QueryCycle;
+pub use storage::QueryExecutionGuard;
+pub use storage::QueryStorage;
+pub use storage::Revision;
+pub mod tasks;
 
+pub use tasks::init_task_pool;
 pub use typedown_incremental_macros::{
-  Decodable, Encodable, StableCompare, StableHash, query_db, query_derived, query_input,
-  query_interned,
+  query_db, query_derived, query_input, query_interned, task_thread_local,
 };

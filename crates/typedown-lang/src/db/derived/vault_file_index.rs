@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
@@ -10,7 +9,7 @@ use crate::db::utils::strip_content_extension;
 
 /// Per-project file lookup index, built once and memoized
 /// Enables O(log n) wiki link resolution instead of scanning all vault files
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct VaultFileIndex<'db> {
   /// exact stem -> shallowest-path file
   pub stems: BTreeMap<String, File>,
@@ -20,17 +19,17 @@ pub struct VaultFileIndex<'db> {
   pub vault_paths: BTreeMap<String, File>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn vault_file_index<'db>(db: &'db TypedownDatabase, project: Project) -> VaultFileIndex<'db> {
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = config.value(db).root_dir.clone();
 
   // Track depth alongside file so we can keep the shallowest match
   let mut stems: BTreeMap<String, (usize, File)> = BTreeMap::new();
   let mut lowercase_stems: BTreeMap<String, (usize, File)> = BTreeMap::new();
   let mut vault_paths: BTreeMap<String, File> = BTreeMap::new();
 
-  for (path, file) in project.files(db).iter() {
+  for (path, file) in project.value(db).files.iter() {
     if !path.starts_with(&*root_dir) {
       continue;
     }

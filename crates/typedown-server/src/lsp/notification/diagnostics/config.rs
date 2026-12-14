@@ -10,14 +10,14 @@ use crate::core::utils::position::byte_offset_to_lsp_position;
 use crate::core::utils::uri::path_to_uri;
 
 pub fn publish_diagnostics(analysis: &Analysis) -> Vec<Notification> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let root = project.root_dir(db);
+  let root = project.value(db).root_dir.clone();
 
   // Find the vault config file path
   let config_path = [root.join("typedown.yaml"), root.join("typedown.yml")]
     .into_iter()
-    .find(|path| project.files(db).contains_key(path));
+    .find(|path| project.value(db).files.clone().contains_key(path));
 
   let Some(config_path) = config_path else {
     return vec![];
@@ -28,9 +28,11 @@ pub fn publish_diagnostics(analysis: &Analysis) -> Vec<Notification> {
     None => return vec![],
   };
 
-  let config_result = get_vault_config(db, project);
+  let config_result = get_vault_config(db, project).get();
   let lsp_diagnostics = config_result
-    .diagnostics(db)
+    .value(db)
+    .diagnostics
+    .clone()
     .iter()
     .map(|diagnostic| to_lsp_diagnostic(diagnostic, &rope))
     .collect();

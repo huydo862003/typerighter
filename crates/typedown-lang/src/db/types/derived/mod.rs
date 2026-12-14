@@ -12,19 +12,17 @@ use std::path::PathBuf;
 use crate::db::types::FuncSignature;
 use crate::syntax::diagnostic::{TdDiagnostic, TdDiagnosticKind};
 
+use crate::db::TypedownDatabase;
 use crate::syntax::ast::{
   AstNode, DictLit, ListLit, SourceFile, YamlFrontmatter, YamlMapping, YamlSequence,
 };
 use crate::syntax::red::RedNode;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableCompare, StableHash, StableHasher,
-  query_derived,
-};
+use typedown_incremental::query_derived;
 
 use super::inputs::{File, FileHandle, Project};
 
 /// A RedNode bound to a file
-/// Carries the file identity so StableHash can use O(1) hashing
+/// Carries the file identity so  can use O(1) hashing
 /// (file mtime + offset + kind + text_len) instead of recursively walking the tree
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectRedNode {
@@ -132,44 +130,7 @@ impl std::ops::Deref for ProjectRedNode {
   }
 }
 
-impl StableHash for ProjectRedNode {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    self.project.stable_hash(db, hasher);
-    self.file.stable_hash(db, hasher);
-    (self.node.start_offset() as u64).stable_hash(db, hasher);
-    self.node.kind().stable_hash(db, hasher);
-    (self.node.text_len() as u64).stable_hash(db, hasher);
-  }
-}
-
-impl Encodable for ProjectRedNode {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    self.project.field_encode(buffer, encoder);
-    self.file.field_encode(buffer, encoder);
-    self.node.encode(buffer, encoder);
-  }
-}
-
-impl Decodable for ProjectRedNode {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    Self {
-      project: Project::field_decode(data, decoder),
-      file: File::field_decode(data, decoder),
-      node: RedNode::decode(data, decoder),
-    }
-  }
-}
-
-impl typedown_incremental::StableCompare for ProjectRedNode {
-  fn stable_cmp<DB: QueryDatabase + ?Sized>(&self, db: &DB, other: &Self) -> std::cmp::Ordering {
-    self
-      .file
-      .stable_cmp(db, &other.file)
-      .then_with(|| self.node.stable_cmp(db, &other.node))
-  }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default, Hash, StableCompare)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Hash)]
 pub struct CustomLayoutConfig {
   // Custom layout component path (theme.layout as string)
   pub component: Option<String>,
@@ -179,36 +140,8 @@ pub struct CustomLayoutConfig {
   pub not_found: Option<String>,
 }
 
-impl StableHash for CustomLayoutConfig {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    self.component.stable_hash(db, hasher);
-    self.slots.stable_hash(db, hasher);
-    self.not_found.stable_hash(db, hasher);
-  }
-}
-
-impl Encodable for CustomLayoutConfig {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    self.component.encode(buffer, encoder);
-    self.slots.encode(buffer, encoder);
-    self.not_found.encode(buffer, encoder);
-  }
-}
-
-impl Decodable for CustomLayoutConfig {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    let component = <Option<String> as Decodable>::decode(data, decoder);
-    let slots = <BTreeMap<String, String> as Decodable>::decode(data, decoder);
-    let not_found = <Option<String> as Decodable>::decode(data, decoder);
-    Self {
-      component,
-      slots,
-      not_found,
-    }
-  }
-}
-
-#[query_derived]
+#[allow(clippy::too_many_arguments)]
+#[query_derived(TypedownDatabase)]
 pub struct VaultConfigResult<'db> {
   version: String,
   root_dir: PathBuf,
@@ -222,24 +155,24 @@ pub struct VaultConfigResult<'db> {
   author: Option<String>,
   license: Option<String>,
   public_dir: String,
-  // (text, link, icon_name) tuples for StableHash/Encodable/Decodable compatibility
+  // (text, link, icon_name) tuples for // compatibility
   nav_items: Vec<(String, String, Option<String>)>,
   component_entries: Vec<CustomComponentEntry>,
   layout: Option<CustomLayoutConfig>,
   diagnostics: Vec<TdDiagnostic>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct CustomComponentContractResult<'db> {
   entries: Vec<CustomComponentTyp>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct CustomComponentCheckResult<'db> {
   diagnostics: Vec<TdDiagnostic>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, StableCompare, Encodable, Decodable, StableHash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CustomComponentTyp {
   pub name: String,
   pub source: String,
@@ -253,19 +186,19 @@ pub struct CustomComponentTyp {
   pub resource: Option<BTreeMap<String, ResourceFieldSource>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, StableCompare, Encodable, Decodable, StableHash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ResourceFieldKind {
   Slot,
   Prop,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, StableCompare, Encodable, Decodable, StableHash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResourceFieldSource {
   pub kind: ResourceFieldKind,
   pub name: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, StableCompare, Encodable, Decodable, StableHash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CustomComponentProp {
   pub name: String,
   pub typ_name: String,
@@ -273,13 +206,13 @@ pub struct CustomComponentProp {
   pub description: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, StableCompare, Encodable, Decodable, StableHash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CustomComponentEntry {
   Dir { path: String },
   Explicit { name: String, source: String },
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct FileAstResult<'db> {
   #[id]
   handle: FileHandle,
@@ -289,28 +222,28 @@ pub struct FileAstResult<'db> {
   diagnostics: Vec<TdDiagnostic>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct SchemaAstResults<'db> {
   files: BTreeMap<PathBuf, FileAstResult<'db>>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TypecheckResult<'db> {
   diagnostics: Vec<TdDiagnostic>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct ResolveResult<'db> {
   diagnostics: Vec<TdDiagnostic>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TypResult<'db> {
   typ: Option<TdTypEnum<'db>>,
   diagnostics: Vec<TdDiagnostic>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct InstantiateResult<'db> {
   pub typ: TdTypEnum<'db>,
   pub diagnostics: Vec<TdDiagnostic>,
@@ -321,7 +254,7 @@ pub struct CallTypResult<'db> {
   pub diagnostics: Vec<TdDiagnosticKind>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct ResourceResult<'db> {
   pub value: Option<TdObjEnum<'db>>,
   pub diagnostics: Vec<TdDiagnostic>,

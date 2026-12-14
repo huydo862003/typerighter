@@ -11,14 +11,20 @@ pub fn format_document(
   analysis: &Analysis,
   params: DocumentFormattingParams,
 ) -> Option<Vec<TextEdit>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let path = uri_to_path(&params.text_document.uri)?;
-  let file = *project.files(db).get(&path)?;
+  let file = *project.value(db).files.clone().get(&path)?;
   let rope = analysis.file_rope(&path)?;
 
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let source_file = SourceFile::cast(root)?;
   let body = source_file.body()?;
 

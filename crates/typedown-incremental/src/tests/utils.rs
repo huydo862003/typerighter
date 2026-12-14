@@ -1,53 +1,83 @@
-use std::fmt;
-#[cfg(feature = "session")]
-use std::path::Path;
-use std::sync::Arc;
+use std::cell::RefCell;
 
-#[cfg(feature = "session")]
-use super::fixtures::identity::Database as IdentityDatabase;
-#[cfg(feature = "session")]
-use crate::CacheSession;
-use crate::{QueryStorage, SerializableQueryDatabase};
+use crate::{QueryStorage, query_db, query_derived, query_input, query_interned};
 
-pub fn make_db<DB: From<QueryStorage>>() -> DB {
-  DB::from(QueryStorage::default())
+thread_local! {
+  static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-#[cfg(feature = "session")]
-pub fn open_session(dir: &Path) -> (CacheSession, Option<IdentityDatabase>) {
-  let (session, serialized) = CacheSession::open(dir).expect("open failed");
-  let db = serialized.map(|serialized_entry| {
-    let storage = QueryStorage::from_serialized(serialized_entry);
-    IdentityDatabase::from(Arc::try_unwrap(storage).unwrap_or_else(|arc| (*arc).clone()))
-  });
-  (session, db)
+pub fn log_event(message: impl Into<String>) {
+  LOG.with(|log| log.borrow_mut().push(message.into()));
 }
 
-#[cfg(feature = "session")]
-pub fn finalize<DB: SerializableQueryDatabase>(session: CacheSession, db: &DB) {
-  let serialized = db.dump();
-  let revision = serialized.dep_graph.header.revision;
-  session
-    .finalize(&serialized, revision)
-    .expect("finalize failed");
+pub fn take_log() -> Vec<String> {
+  LOG.with(|log| std::mem::take(&mut *log.borrow_mut()))
 }
 
-pub fn dump_and_reload<DB: SerializableQueryDatabase>(
-  db: &DB,
-  make_db: impl FnOnce(QueryStorage) -> DB,
-) -> DB {
-  let serialized = db.dump();
-  let storage = QueryStorage::from_serialized(serialized);
-  make_db(Arc::try_unwrap(storage).unwrap_or_else(|arc| (*arc).clone()))
+#[query_db]
+pub struct TestDb {
+  pub storage: QueryStorage<TestDb>,
 }
 
-pub fn find_entry<T>(
-  iter: impl IntoIterator<Item = T>,
-  predicate: impl Fn(&T) -> bool,
-  label: impl fmt::Display,
-) -> T {
-  iter
-    .into_iter()
-    .find(predicate)
-    .unwrap_or_else(|| panic!("{} not found", label))
+pub fn make_db() -> TestDb {
+  TestDb {
+    storage: QueryStorage::new(),
+  }
+}
+
+#[query_input(TestDb)]
+pub struct Settings {
+  count: usize,
+  label: String,
+}
+
+#[query_input(TestDb)]
+pub struct VersionConfig {
+  version: usize,
+}
+
+#[query_input(TestDb)]
+pub struct RangeConfig {
+  count: usize,
+}
+
+#[query_interned(TestDb)]
+pub struct Symbol {
+  name: String,
+}
+
+#[query_derived(TestDb)]
+pub fn fib<'db>(db: &'db TestDb, n: usize) -> usize {
+  log_event(format!("computing fib({n}).get()"));
+  if n < 2 {
+    n
+  } else {
+    fib(db, n - 1).get() + fib(db, n - 2).get()
+  }
+}
+
+#[query_derived(TestDb)]
+pub fn versioned_result<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
+  log_event("executing versioned_result");
+  config.value(db).version
+}
+
+#[query_derived(TestDb)]
+pub fn downstream_of_versioned<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
+  let version = versioned_result(db, config).get();
+  log_event("executing downstream_of_versioned");
+  version + 1000
+}
+
+#[query_derived(TestDb)]
+pub fn parity_of_version<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
+  log_event("executing parity_of_version");
+  config.value(db).version % 2
+}
+
+#[query_derived(TestDb)]
+pub fn downstream_of_parity<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
+  let parity = parity_of_version(db, config).get();
+  log_event("executing downstream_of_parity");
+  parity + 1000
 }

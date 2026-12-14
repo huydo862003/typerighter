@@ -26,12 +26,12 @@ pub(super) fn setup(content: &str) -> Analysis {
   let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
   let test_path = root.join("file.td");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -39,7 +39,7 @@ pub(super) fn setup(content: &str) -> Analysis {
     ),
   );
   let person_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("_types/Person.td"),
       SCHEMA_PERSON.to_string(),
@@ -47,7 +47,7 @@ pub(super) fn setup(content: &str) -> Analysis {
     ),
   );
   let test_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -61,9 +61,9 @@ pub(super) fn setup(content: &str) -> Analysis {
     (test_path, test_file),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),
@@ -73,12 +73,12 @@ pub(super) fn setup(content: &str) -> Analysis {
 
 pub(super) fn setup_with_config(config_yaml: &str) -> Analysis {
   let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       config_yaml.to_string(),
@@ -87,9 +87,9 @@ pub(super) fn setup_with_config(config_yaml: &str) -> Analysis {
   );
 
   let files = HashMap::from([(root.join("typedown.yaml"), config_file)]);
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),
@@ -102,12 +102,12 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> Analysi
   let test_path = root.join("file.td");
   let contract_path = root.join(".typedown/components.json");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -115,7 +115,7 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> Analysi
     ),
   );
   let test_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -123,7 +123,7 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> Analysi
     ),
   );
   let contract_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       contract_path.clone(),
       contract_json.to_string(),
@@ -137,9 +137,9 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> Analysi
     (contract_path, contract_file),
   ]);
 
-  let project = Project::new(&db, root, files, Some(contract_file));
+  let project = Project::new(&mut db, root, files, Some(contract_file));
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

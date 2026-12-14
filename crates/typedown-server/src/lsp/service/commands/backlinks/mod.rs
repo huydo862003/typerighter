@@ -18,7 +18,7 @@ pub struct BacklinksArgs {
 
 /// Find all files that reference the given file via fref, _type, or markdown links
 pub fn execute(analysis: &Analysis, args: BacklinksArgs) -> Vec<Location> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let target_uri: lsp_types::Uri = match args.uri.parse() {
@@ -31,19 +31,19 @@ pub fn execute(analysis: &Analysis, args: BacklinksArgs) -> Vec<Location> {
     None => return vec![],
   };
 
-  let target_file = match project.files(db).get(&target_path) {
+  let target_file = match project.value(db).files.get(&target_path) {
     Some(file) => *file,
     None => return vec![],
   };
 
-  let symbol = match file_symbol(db, project, target_file).value(db) {
+  let symbol = match file_symbol(db, project, target_file).get().value(db).value {
     Some(symbol) => symbol,
     None => return vec![],
   };
 
   // Skip builtin symbols
   if matches!(
-    symbol.kind(db),
+    symbol.value(db).kind,
     SymbolKind::BuiltinSchema(_) | SymbolKind::BuiltinMacro(_)
   ) {
     return vec![];
@@ -53,7 +53,7 @@ pub fn execute(analysis: &Analysis, args: BacklinksArgs) -> Vec<Location> {
   let mut locations: Vec<Location> = refs
     .into_iter()
     .filter_map(|reference| {
-      let reference_path = reference.node.file.handle(db).path()?.clone();
+      let reference_path = reference.node.file.value(db).handle.path()?.clone();
       // Skip self-references
       if reference_path == target_path {
         return None;

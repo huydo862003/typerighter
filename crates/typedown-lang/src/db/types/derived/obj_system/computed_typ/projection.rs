@@ -1,5 +1,5 @@
 use crate::db::TypedownDatabase;
-use crate::db::types::{LitValue, TdBoundVariableTyp, TdFreeVariableTyp, TdTypEnum};
+use crate::db::types::{LitValue, TdTypEnum};
 
 use super::super::TdStaticTyp;
 
@@ -12,7 +12,7 @@ pub fn resolve_projection<'db>(
   key_typ: &TdTypEnum<'db>,
 ) -> Option<TdTypEnum<'db>> {
   let key = match key_typ {
-    TdTypEnum::TdLitTyp(lit) => match lit.value(db) {
+    TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
       LitValue::String(string) => string,
       _ => return None,
     },
@@ -20,20 +20,24 @@ pub fn resolve_projection<'db>(
   };
 
   // Try direct lookup first
-  if let Some(result) = object_typ.lookup_field_typ(db, &key) {
+  if let Some(result) = object_typ.lookup_field_typ(db, key) {
     return Some(result);
   }
 
   // Best-effort: if object is a variable, try its upper bound
   match object_typ {
-    TdTypEnum::TdBoundVariableTyp(bound) => TdBoundVariableTyp::upper_bound(*bound, db)
+    TdTypEnum::TdBoundVariableTyp(bound) => (*bound)
+      .value(db)
+      .upper_bound
       .resolve(db)?
-      .lookup_field_typ(db, &key),
-    TdTypEnum::TdFreeVariableTyp(free) => {
-      TdBoundVariableTyp::upper_bound(TdFreeVariableTyp::bound_origin(*free, db), db)
-        .resolve(db)?
-        .lookup_field_typ(db, &key)
-    }
+      .lookup_field_typ(db, key),
+    TdTypEnum::TdFreeVariableTyp(free) => (*free)
+      .value(db)
+      .bound_origin
+      .value(db)
+      .upper_bound
+      .resolve(db)?
+      .lookup_field_typ(db, key),
     _ => None,
   }
 }

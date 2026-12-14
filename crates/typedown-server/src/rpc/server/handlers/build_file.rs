@@ -1,4 +1,4 @@
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::integrations::export::export_page_resource_html;
@@ -22,12 +22,12 @@ pub(in crate::rpc::server) fn build_files(
   analysis: &Analysis,
   file_paths: &[String],
 ) -> RpcResult<Vec<TdBuiltResource>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = config.value(db).root_dir.clone();
+  let files = project.value(db).files.clone();
 
   /* Resolve file handles sequentially before the parallel phase */
   let resolved: RpcResult<Vec<(usize, _)>> = file_paths

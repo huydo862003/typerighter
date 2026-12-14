@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use ropey::Rope;
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::check_schemas::check_schemas;
@@ -33,19 +33,19 @@ pub(in crate::rpc::server) fn check_vault(
   analysis: &Analysis,
   options: &CheckVaultOptions,
 ) -> RpcResult<TdDiagnosticReport> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = &config.value(db).root_dir;
+  let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| path.starts_with(&*root_dir) && is_content_file(path) && !is_typ_file(path))
     .map(|(path, &file)| {
-      let relative_path = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+      let relative_path = normalize_path(path.strip_prefix(root_dir).unwrap_or(path));
       (file, relative_path, path.clone())
     })
     .collect();
@@ -75,10 +75,10 @@ pub(in crate::rpc::server) fn check_vault(
   }
 
   // Check for duplicate schema files
-  let schema_check = check_schemas(db, project);
-  for schema_diagnostic in schema_check.diagnostics(db) {
+  let schema_check = check_schemas(db, project).get();
+  for schema_diagnostic in &schema_check.value(db).diagnostics {
     let filepath = if let TdDiagnostic {
-      kind: TdDiagnosticKind::DuplicateSchemaName { ref path, .. },
+      kind: TdDiagnosticKind::DuplicateSchemaName { path, .. },
       ..
     } = schema_diagnostic
     {
@@ -120,32 +120,53 @@ fn collect_raw_diagnostics(
   file: File,
   include_lint: bool,
 ) -> Vec<TdDiagnostic> {
-  // Parse errors
-  let parse_result = parse_file(db, project, file);
-  let mut diagnostics: Vec<TdDiagnostic> = parse_result.diagnostics(db).to_vec();
+  // Parse errors (spawn_task: free calling thread for work-stealing in par_iter)
+  let parse_result = parse_file(db, project, file).spawn_task();
+  let mut diagnostics: Vec<TdDiagnostic> = parse_result.value(db).diagnostics.clone().to_vec();
 
   // Typecheck and name resolution errors
-  let root = parse_result.ast(db).node.clone();
+  let root = parse_result.value(db).ast.clone().node.clone();
   let project_node = ProjectRedNode::new(project, file, root);
-  let typecheck_result = typecheck(db, project_node.clone());
-  diagnostics.extend(typecheck_result.diagnostics(db).iter().cloned());
-  let resolve_result = resolve(db, project_node);
-  diagnostics.extend(resolve_result.diagnostics(db).iter().cloned());
+  let typecheck_result = typecheck(db, project_node.clone()).spawn_task();
+  diagnostics.extend(
+    typecheck_result
+      .value(db)
+      .diagnostics
+      .clone()
+      .iter()
+      .cloned(),
+  );
+  let resolve_result = resolve(db, project_node).spawn_task();
+  diagnostics.extend(resolve_result.value(db).diagnostics.clone().iter().cloned());
 
   // Evaluation errors
-  if let Some(symbol) = file_symbol(db, project, file).value(db) {
-    if symbol.kind(db).is_schema() {
-      let evaluate_result = evaluate_typ(db, symbol);
-      diagnostics.extend(evaluate_result.diagnostics(db).iter().cloned());
+  if let Some(symbol) = file_symbol(db, project, file).spawn_task().value(db).value {
+    if symbol.value(db).kind.is_schema() {
+      let evaluate_result = evaluate_typ(db, symbol).spawn_task();
+      diagnostics.extend(
+        evaluate_result
+          .value(db)
+          .diagnostics
+          .clone()
+          .iter()
+          .cloned(),
+      );
     } else {
-      let evaluate_result = evaluate_resource(db, symbol);
-      diagnostics.extend(evaluate_result.diagnostics(db).iter().cloned());
+      let evaluate_result = evaluate_resource(db, symbol).spawn_task();
+      diagnostics.extend(
+        evaluate_result
+          .value(db)
+          .diagnostics
+          .clone()
+          .iter()
+          .cloned(),
+      );
     }
   }
 
   // Lint warnings
   if include_lint {
-    let root = parse_result.ast(db).node.clone();
+    let root = parse_result.value(db).ast.clone().node;
     if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
       diagnostics.extend(lint_markdown(&body));
     }

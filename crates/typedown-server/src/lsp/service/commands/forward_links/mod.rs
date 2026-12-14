@@ -18,7 +18,7 @@ pub struct ForwardLinksArgs {
 
 /// Find all files that the given file references via fref, _type, or markdown links
 pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let source_uri: lsp_types::Uri = match args.uri.parse() {
@@ -31,18 +31,20 @@ pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
     None => return vec![],
   };
 
-  let source_file = match project.files(db).get(&source_path) {
+  let source_file = match project.value(db).files.get(&source_path) {
     Some(file) => *file,
     None => return vec![],
   };
 
   let def_id_to_path: HashMap<String, PathBuf> = project
-    .files(db)
+    .value(db)
+    .files
+    .clone()
     .iter()
     .filter_map(|(path, file)| {
-      let symbol = file_symbol(db, project, *file).value(db)?;
+      let symbol = file_symbol(db, project, *file).get().value(db).value?;
       if matches!(
-        symbol.kind(db),
+        symbol.value(db).kind,
         SymbolKind::BuiltinSchema(_) | SymbolKind::BuiltinMacro(_)
       ) {
         return None;
@@ -51,7 +53,7 @@ pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
     })
     .collect();
 
-  let index = resolution_index(db, project, source_file);
+  let index = resolution_index(db, project, source_file).get();
   let mut locations: Vec<Location> = index
     .definition_ids(db)
     .into_iter()

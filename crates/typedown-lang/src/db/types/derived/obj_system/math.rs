@@ -6,7 +6,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_math_typ;
 use crate::db::types::Project;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdMathTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdMathTyp<'db> {
@@ -45,11 +45,11 @@ impl<'db> TdStaticTyp<'db> for TdMathTyp<'db> {
 
 impl<'db> TdMathTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdMathTyp<'db> {
-    get_math_typ(db)
+    get_math_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdMathObj<'db> {
   pub value: String,
 }
@@ -68,6 +68,6 @@ impl<'db> TdRuntimeObj<'db> for TdMathObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    format!("${}$", self.value(db))
+    format!("${}$", self.value(db).value)
   }
 }

@@ -8,4 +8,3 @@ mod operators;
 mod optionals;
 mod queries;
 mod resources;
-mod utils;

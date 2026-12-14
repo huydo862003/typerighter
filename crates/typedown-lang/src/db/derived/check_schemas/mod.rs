@@ -1,5 +1,8 @@
 //! Check that schema files have unique names across the _types directory
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -11,25 +14,24 @@ use crate::db::derived::get_vault_config::get_vault_config;
 use crate::db::types::Project;
 use crate::db::utils::is_typ_file;
 use crate::syntax::diagnostic::*;
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct SchemaCheckResult<'db> {
   diagnostics: Vec<TdDiagnostic>,
 }
 
 /// Check all files in _types for duplicate schema names
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn check_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> SchemaCheckResult<'db> {
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let project_files = project.files(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = &config.value(db).root_dir;
+  let project_files = &project.value(db).files;
   let mut diagnostics = vec![];
   let mut seen_schemas: BTreeMap<String, PathBuf> = BTreeMap::new();
 
   let mut schema_paths: Vec<_> = project_files
     .keys()
-    .filter(|path| path.starts_with(&root_dir) && is_typ_file(path))
+    .filter(|path| path.starts_with(root_dir) && is_typ_file(path))
     .collect();
   schema_paths.sort();
 
@@ -40,12 +42,12 @@ pub fn check_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> Schema
       .unwrap_or_default()
       .to_string();
 
-    let relative_path = path.strip_prefix(&root_dir).unwrap_or(path);
+    let relative_path = path.strip_prefix(root_dir).unwrap_or(path);
     let normalized_path = normalize_path(relative_path);
 
     if let Some(existing_path) = seen_schemas.get(&name) {
       let existing_relative = existing_path
-        .strip_prefix(&root_dir)
+        .strip_prefix(root_dir)
         .unwrap_or(existing_path);
       diagnostics.push(
         TdDiagnosticKind::DuplicateSchemaName {
@@ -62,6 +64,3 @@ pub fn check_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> Schema
 
   SchemaCheckResult::new(db, diagnostics)
 }
-
-#[cfg(test)]
-mod tests;

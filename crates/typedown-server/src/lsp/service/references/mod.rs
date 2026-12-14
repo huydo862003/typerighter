@@ -19,7 +19,7 @@ use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
 
 pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<Vec<Location>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
   let include_declaration = params.context.include_declaration;
 
@@ -28,13 +28,13 @@ pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<V
   let rope = analysis.file_rope(&path)?;
 
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position.position)?;
-  let file = *project.files(db).get(&path)?;
+  let file = *project.value(db).files.clone().get(&path)?;
 
   // resolve the symbol the cursor is pointing at
   let symbol = resolve_symbol(db, project, file, offset).filter(|symbol| {
     // builtin symbols (schema, fref macro) have no user references, treat as unresolved
     !matches!(
-      symbol.kind(db),
+      symbol.value(db).kind.clone(),
       SymbolKind::BuiltinSchema(_) | SymbolKind::BuiltinMacro(_)
     )
   })?;
@@ -44,7 +44,7 @@ pub fn find_references(analysis: &Analysis, params: ReferenceParams) -> Option<V
   let mut locations: Vec<Location> = references
     .into_iter()
     .filter_map(|reference| {
-      let reference_path = reference.node.file.handle(db).path()?.clone();
+      let reference_path = reference.node.file.value(db).handle.clone().path()?.clone();
       let reference_rope = analysis.file_rope(&reference_path)?;
 
       let range = match reference.kind {
@@ -124,14 +124,19 @@ fn resolve_symbol(
 
   let rename_symbol = find_symbol_at_cursor(db, project, file, offset)?;
   match &rename_symbol {
-    CursorSymbol::MdLinkUrl { target_file, .. } => file_symbol(db, project, *target_file).value(db),
+    CursorSymbol::MdLinkUrl { target_file, .. } => {
+      file_symbol(db, project, *target_file).get().value(db).value
+    }
     _ => {
       let syntax = match &rename_symbol {
         CursorSymbol::Fref { call_node } => call_node.syntax().clone(),
         CursorSymbol::Identifier { ident_node } => ident_node.syntax().clone(),
         CursorSymbol::MdLinkUrl { .. } => unreachable!(),
       };
-      referee(db, ProjectRedNode::new(project, file, syntax)).value(db)
+      referee(db, ProjectRedNode::new(project, file, syntax))
+        .get()
+        .value(db)
+        .value
     }
   }
 }
@@ -143,11 +148,20 @@ fn resolve_wiki_link_symbol(
   file: File,
   offset: usize,
 ) -> Option<Symbol> {
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let wiki_link_node = find_ancestor(&node, SyntaxKind::MdWikiLink)?;
   MdWikiLink::cast(wiki_link_node.clone())?;
-  referee(db, ProjectRedNode::new(project, file, wiki_link_node)).value(db)
+  referee(db, ProjectRedNode::new(project, file, wiki_link_node))
+    .get()
+    .value(db)
+    .value
 }
 
 /// Build the declaration Location for a symbol, pointing to the top of its backing file

@@ -398,7 +398,7 @@ fn ensure_trailing_newline(mut text: String) -> String {
 mod tests {
   use super::*;
   use crate::syntax::ast::SourceFile;
-  use crate::syntax::parse::tests::utils::parse;
+  use crate::tests::utils::parse::parse;
 
   fn fmt(source: &str) -> String {
     let (green, _) = parse(source);

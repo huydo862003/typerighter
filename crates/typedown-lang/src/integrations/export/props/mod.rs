@@ -28,13 +28,13 @@ pub fn export_prop_descriptors(
   project: Project,
   file: File,
 ) -> Option<serde_json::Value> {
-  let file_symbol = file_symbol(db, project, file);
-  let symbol = file_symbol.value(db)?;
-  let evaluated_result = evaluate_typ(db, symbol);
-  let typ = evaluated_result.typ(db)?;
+  let file_symbol = file_symbol(db, project, file).get();
+  let symbol = file_symbol.value(db).value?;
+  let evaluated_result = evaluate_typ(db, symbol).get();
+  let typ = evaluated_result.value(db).typ.clone()?;
 
   let schema = typ.as_td_schema_typ()?;
-  let fields = schema.fields(db);
+  let fields = schema.value(db).fields.clone();
 
   let mut props = serde_json::Map::new();
 
@@ -60,7 +60,7 @@ fn export_lazy_to_descriptor(db: &TypedownDatabase, lazy: &LazyTyp) -> serde_jso
 
   // Sum of string literals is a select; filter out TdNullType for nullable T? types
   if let Some(sum) = typ.as_td_sum_typ() {
-    let members = sum.members(db);
+    let members = sum.value(db).members.clone();
     let non_null_members: Vec<LazyTyp> = members
       .iter()
       .filter(|member| {
@@ -81,7 +81,7 @@ fn export_lazy_to_descriptor(db: &TypedownDatabase, lazy: &LazyTyp) -> serde_jso
       .iter()
       .filter_map(|member| {
         if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
-          && let LitValue::String(string) = lit.value(db)
+          && let LitValue::String(string) = lit.value(db).value.clone()
         {
           Some(string)
         } else {
@@ -103,12 +103,12 @@ fn export_lazy_to_descriptor(db: &TypedownDatabase, lazy: &LazyTyp) -> serde_jso
       && let Some(element_typ) = element_lazy.resolve(db)
     {
       if let Some(sum) = element_typ.as_td_sum_typ() {
-        let members = sum.members(db);
+        let members = sum.value(db).members.clone();
         let mut lits: Vec<String> = members
           .iter()
           .filter_map(|member| {
             if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
-              && let LitValue::String(string) = lit.value(db)
+              && let LitValue::String(string) = lit.value(db).value.clone()
             {
               Some(string)
             } else {
@@ -153,7 +153,7 @@ fn export_simple_typ_to_descriptor(db: &TypedownDatabase, typ: &TdTypEnum) -> se
       None => serde_json::json!({ "widget": Widget::List }),
     },
     TdTypEnum::TdSchemaTyp(schema) => {
-      serde_json::json!({ "widget": Widget::Relation, "schema": schema.name(db) })
+      serde_json::json!({ "widget": Widget::Relation, "schema": schema.value(db).name })
     }
     _ => serde_json::json!({ "widget": Widget::Text }),
   }

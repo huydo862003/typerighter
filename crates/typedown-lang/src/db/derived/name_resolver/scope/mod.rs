@@ -3,14 +3,13 @@ use typedown_incremental::{query_derived, query_interned};
 use crate::db::TypedownDatabase;
 use crate::db::types::{File, Project, ProjectRedNode, RuntimeScope, Scope, ScopeKind};
 use crate::syntax::syntax_kind::SyntaxKind;
-use typedown_incremental::QueryDatabase;
 
-#[query_interned]
+#[query_interned(TypedownDatabase)]
 pub struct MaybeScope {
   pub value: Option<Scope>,
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn scope<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> Scope {
   let project = project_node.project;
   let file = project_node.file;
@@ -30,9 +29,9 @@ pub fn scope<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> Sc
   Scope::new(db, ScopeKind::File(project, file))
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn parent_scope<'db>(db: &'db TypedownDatabase, scope: Scope) -> MaybeScope {
-  match scope.kind(db) {
+  match scope.value(db).kind.clone() {
     ScopeKind::Builtin(_) => MaybeScope::new(db, None),
     ScopeKind::Project(project) => {
       MaybeScope::new(db, Some(Scope::new(db, ScopeKind::Builtin(project))))
@@ -40,11 +39,13 @@ pub fn parent_scope<'db>(db: &'db TypedownDatabase, scope: Scope) -> MaybeScope 
     ScopeKind::File(project, _) => {
       MaybeScope::new(db, Some(Scope::new(db, ScopeKind::Project(project))))
     }
-    ScopeKind::Func(_project, _file, value) => MaybeScope::new(db, Some(self::scope(db, value))),
+    ScopeKind::Func(_project, _file, value) => {
+      MaybeScope::new(db, Some(self::scope(db, value).get()))
+    }
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_builtin_runtime_scope<'db>(
   db: &'db TypedownDatabase,
   project: Project,
@@ -57,12 +58,12 @@ pub fn get_builtin_runtime_scope<'db>(
   )
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_project_runtime_scope<'db>(
   db: &'db TypedownDatabase,
   project: Project,
 ) -> RuntimeScope<'db> {
-  let parent = get_builtin_runtime_scope(db, project);
+  let parent = get_builtin_runtime_scope(db, project).get();
   RuntimeScope::new(
     db,
     Scope::new(db, ScopeKind::Project(project)),
@@ -71,13 +72,13 @@ pub fn get_project_runtime_scope<'db>(
   )
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_file_runtime_scope<'db>(
   db: &'db TypedownDatabase,
   project: Project,
   file: File,
 ) -> RuntimeScope<'db> {
-  let parent = get_project_runtime_scope(db, project);
+  let parent = get_project_runtime_scope(db, project).get();
   RuntimeScope::new(
     db,
     Scope::new(db, ScopeKind::File(project, file)),

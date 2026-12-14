@@ -7,7 +7,7 @@ use crate::db::TypedownDatabase;
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp, TypParams};
 
 /// Existential type: `exists <T0 <: Bound, ...>. Body`
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdExistentialTyp<'db> {
   #[id]
   pub typ_params: TypParams<'db>,
@@ -16,14 +16,19 @@ pub struct TdExistentialTyp<'db> {
 }
 
 impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
+  fn typ_params(&self, db: &'db TypedownDatabase) -> Option<TypParams<'db>> {
+    Some(self.value(db).typ_params)
+  }
+
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    let params = Self::typ_params(*self, db);
+    let params = self.value(db).typ_params;
     let params_string = params
-      .params(db)
+      .value(db)
+      .params
       .iter()
       .enumerate()
       .map(|(index, param)| {
-        if let Some(bound) = param.upper_bound(db).resolve(db) {
+        if let Some(bound) = param.value(db).upper_bound.resolve(db) {
           format!("T{} <: {}", index, bound.display_name(db))
         } else {
           format!("T{}", index)
@@ -33,7 +38,9 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .join(", ");
 
     let body_string = self
-      .body(db)
+      .value(db)
+      .body
+      .clone()
       .and_then(|body| body.resolve(db))
       .map(|body| body.display_name(db))
       .unwrap_or_else(|| "Never".to_string());
@@ -47,7 +54,9 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
 
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
     self
-      .body(db)
+      .value(db)
+      .body
+      .clone()
       .and_then(|body| body.resolve(db))
       .map(|body| body.static_vtable(db))
       .unwrap_or_default()
@@ -55,7 +64,9 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
 
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
     self
-      .body(db)
+      .value(db)
+      .body
+      .clone()
       .and_then(|body| body.resolve(db))
       .map(|body| body.get_fields(db))
       .unwrap_or_default()
@@ -63,7 +74,9 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
 
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self
-      .body(db)
+      .value(db)
+      .body
+      .clone()
       .and_then(|body| body.resolve(db))?
       .lookup_field_typ(db, name)
   }
@@ -74,7 +87,9 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
     key_typ: &TdTypEnum<'db>,
   ) -> Option<FuncSignature<'db>> {
     self
-      .body(db)
+      .value(db)
+      .body
+      .clone()
       .and_then(|body| body.resolve(db))?
       .index_typ(db, key_typ)
   }
@@ -84,7 +99,12 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
     db: &'db TypedownDatabase,
     arg_typs: Vec<TdTypEnum<'db>>,
   ) -> CallTypResult<'db> {
-    let Some(resolved) = self.body(db).and_then(|body| body.resolve(db)) else {
+    let Some(resolved) = self
+      .value(db)
+      .body
+      .clone()
+      .and_then(|body| body.resolve(db))
+    else {
       return CallTypResult {
         signature: None,
         diagnostics: vec![],
@@ -110,7 +130,7 @@ impl<'db> TdRuntimeObj<'db> for TdExistentialTyp<'db> {
 }
 
 // Witness variable created when opening an existential during subtype checking
-#[query_interned]
+#[query_interned(TypedownDatabase)]
 pub struct TdExistentialVariableTyp<'db> {
   pub existential: TdExistentialTyp<'db>,
   pub index: usize,
@@ -119,13 +139,13 @@ pub struct TdExistentialVariableTyp<'db> {
 
 impl<'db> TdExistentialVariableTyp<'db> {
   fn resolve_bound(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    Self::upper_bound(*self, db).resolve(db)
+    self.value(db).upper_bound.resolve(db)
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    let name = format!("T{}", Self::index(*self, db));
+    let name = format!("T{}", self.value(db).index);
     match self.resolve_bound(db) {
       Some(bound) if bound.as_td_obj_typ().is_none() => {
         format!("{} <: {}", name, bound.display_name(db))
@@ -211,7 +231,7 @@ mod tests {
   #[test]
   fn existential_typ_should_delegate_field_lookup_to_body() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
 
     let mut fields = BTreeMap::new();
     fields.insert("title".to_string(), LazyTyp::eager(string_typ.clone()));
@@ -235,27 +255,33 @@ mod tests {
   #[test]
   fn existential_typ_should_delegate_index_typ_to_body() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let list_string = get_list_typ(&db)
+      .get()
       .instantiate(&db, vec![LazyTyp::eager(string_typ.clone())])
-      .typ(&db);
+      .value(&db)
+      .typ
+      .clone();
 
     let existential_params = TypParams::new(&db, vec![], vec![]);
     let existential_typ =
       TdExistentialTyp::new(&db, existential_params, Some(LazyTyp::eager(list_string)));
 
     let index_signature = existential_typ.index_typ(&db, &number_typ).unwrap();
-    assert_eq!(index_signature.ret(&db).resolve(&db).unwrap(), string_typ);
+    assert_eq!(
+      index_signature.value(&db).ret.clone().resolve(&db).unwrap(),
+      string_typ
+    );
   }
 
   // existential typ forwards call_typ to its body and returns the body's return type
   #[test]
   fn existential_typ_should_delegate_call_typ_to_body() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let signature = FuncSignature::new(
       &db,
@@ -263,7 +289,7 @@ mod tests {
       vec![LazyTyp::eager(string_typ.clone())],
       LazyTyp::eager(number_typ.clone()),
     );
-    let func_typ: TdTypEnum = get_func_typ(&db, signature).into();
+    let func_typ: TdTypEnum = get_func_typ(&db, signature).get().into();
 
     let existential_params = TypParams::new(&db, vec![], vec![]);
     let existential_typ =
@@ -275,7 +301,9 @@ mod tests {
       call_result
         .signature
         .unwrap()
-        .ret(&db)
+        .value(&db)
+        .ret
+        .clone()
         .resolve(&db)
         .unwrap(),
       number_typ

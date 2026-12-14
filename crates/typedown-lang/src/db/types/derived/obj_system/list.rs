@@ -1,7 +1,4 @@
-use std::hash::Hasher;
-
 use typedown_incremental::query_derived;
-use typedown_incremental::{QueryDatabase, StableHash, StableHasher};
 use typedown_types::either::Either;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
@@ -18,14 +15,14 @@ use crate::db::types::{
 use crate::db::types::{Project, ProjectRedNode};
 use crate::syntax::diagnostic::*;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdListTyp<'db> {
   pub element_typ: Option<LazyTyp<'db>>,
 }
 
 impl<'db> TdListTyp<'db> {
   pub fn element(self, db: &'db TypedownDatabase) -> Option<LazyTyp<'db>> {
-    self.element_typ(db)
+    self.value(db).element_typ.clone()
   }
 }
 
@@ -48,7 +45,11 @@ impl<'db> TdRuntimeObj<'db> for TdListTyp<'db> {
   // Type instantiation: list[string] at runtime
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let arg_typ = key.as_td_typ_obj()?.clone();
-    let result = self.instantiate(db, vec![LazyTyp::eager(arg_typ)]).typ(db);
+    let result = self
+      .instantiate(db, vec![LazyTyp::eager(arg_typ)])
+      .value(db)
+      .typ
+      .clone();
     Some(TdObjEnum::from(result))
   }
 }
@@ -125,7 +126,7 @@ impl<'db> TdStaticTyp<'db> for TdListTyp<'db> {
       db,
       Binder::BuiltinSchema(BuiltinSchemaKind::List),
       0,
-      LazyTyp::eager(get_obj_typ(db).into()),
+      LazyTyp::eager(get_obj_typ(db).get().into()),
       Variance::Covariant,
     );
     let bindings = self.element(db).into_iter().collect();
@@ -138,7 +139,7 @@ impl<'db> TdStaticTyp<'db> for TdListTyp<'db> {
     _key_typ: &TdTypEnum<'db>,
   ) -> Option<FuncSignature<'db>> {
     let element = self.element(db).and_then(|element| element.resolve(db))?;
-    let key_typ: TdTypEnum = get_number_typ(db).into();
+    let key_typ: TdTypEnum = get_number_typ(db).get().into();
     Some(FuncSignature::new(
       db,
       None,
@@ -150,33 +151,16 @@ impl<'db> TdStaticTyp<'db> for TdListTyp<'db> {
 
 impl<'db> TdListTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdListTyp<'db> {
-    get_list_typ(db)
+    get_list_typ(db).get()
   }
 }
 
-#[query_derived(custom_hash)]
+#[query_derived(TypedownDatabase)]
 pub struct TdListObj<'db> {
   pub items: Vec<Either<ProjectRedNode, TdObjEnum<'db>>>,
 }
 
 // Hash item count only to avoid walking the full list
-impl<'db> StableHash for TdListObj<'db> {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, db: &DB, hasher: &mut StableHasher) {
-    let storage = unsafe { db.storage() };
-    let cache_key = (Self::ingredient_start_index(), self.0);
-    if let Some(cached) = storage.derived_fingerprints.get(&cache_key) {
-      Hasher::write(hasher, &cached.0);
-      return;
-    }
-    let mut inner_hasher = StableHasher::new();
-    if let Some(items) = Self::try_items(*self, db) {
-      items.len().stable_hash(db, &mut inner_hasher);
-    }
-    let fingerprint = typedown_incremental::Fingerprint::from_hasher(inner_hasher);
-    storage.derived_fingerprints.insert(cache_key, fingerprint);
-    Hasher::write(hasher, &fingerprint.0);
-  }
-}
 
 impl<'db> TdRuntimeObj<'db> for TdListObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
@@ -194,24 +178,28 @@ impl<'db> TdRuntimeObj<'db> for TdListObj<'db> {
   }
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let number = key.as_td_number_obj()?;
-    let index = number.value(db) as usize;
+    let index = number.value(db).value as usize;
     self.get(db, index)
   }
   fn len(&self, db: &'db TypedownDatabase) -> Option<usize> {
-    Some(self.items(db).len())
+    Some(self.value(db).items.len())
   }
 }
 
 impl<'db> TdListObj<'db> {
   pub fn len(self, db: &'db TypedownDatabase) -> usize {
-    self.items(db).len()
+    self.value(db).items.len()
   }
 
   pub fn get(self, db: &'db TypedownDatabase, index: usize) -> Option<TdObjEnum<'db>> {
-    match self.items(db).into_iter().nth(index)? {
+    match self.value(db).items.clone().into_iter().nth(index)? {
       Either::Left(project_node) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
-        evaluate_node(db, project_node, file_scope).value(db)
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
+        evaluate_node(db, project_node, file_scope)
+          .get()
+          .value(db)
+          .value
+          .clone()
       }
       Either::Right(obj) => Some(obj),
     }

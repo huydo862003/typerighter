@@ -5,9 +5,8 @@ use super::{TdObjEnum, TdTypEnum};
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_bool_typ, get_false, get_true};
 use crate::db::types::Project;
-use typedown_incremental::Id;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdBoolTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdBoolTyp<'db> {
@@ -46,11 +45,11 @@ impl<'db> TdStaticTyp<'db> for TdBoolTyp<'db> {
 
 impl<'db> TdBoolTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdBoolTyp<'db> {
-    get_bool_typ(db)
+    get_bool_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdBoolObj<'db> {
   pub value: bool,
 }
@@ -69,51 +68,16 @@ impl<'db> TdRuntimeObj<'db> for TdBoolObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).to_string()
-  }
-  fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
-    if let TdObjEnum::TdBoolObj(other) = other {
-      self.value(db) == other.value(db)
-    } else {
-      self.as_id() == other.as_id()
-    }
-  }
-  fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
-    if let TdObjEnum::TdBoolObj(other) = other {
-      !self.value(db) && other.value(db)
-    } else {
-      self.as_id() < other.as_id()
-    }
-  }
-  fn gt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
-    if let TdObjEnum::TdBoolObj(other) = other {
-      self.value(db) && !other.value(db)
-    } else {
-      self.as_id() > other.as_id()
-    }
-  }
-  fn le(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
-    if let TdObjEnum::TdBoolObj(other) = other {
-      !self.value(db) || other.value(db)
-    } else {
-      self.as_id() <= other.as_id()
-    }
-  }
-  fn ge(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
-    if let TdObjEnum::TdBoolObj(other) = other {
-      self.value(db) || !other.value(db)
-    } else {
-      self.as_id() >= other.as_id()
-    }
+    self.value(db).value.to_string()
   }
 }
 
 impl<'db> TdBoolObj<'db> {
   pub fn get_true(db: &'db TypedownDatabase) -> TdBoolObj<'db> {
-    get_true(db)
+    get_true(db).get()
   }
 
   pub fn get_false(db: &'db TypedownDatabase) -> TdBoolObj<'db> {
-    get_false(db)
+    get_false(db).get()
   }
 }

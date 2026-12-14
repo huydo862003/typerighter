@@ -1,16 +1,15 @@
 use std::collections::BTreeMap;
 
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_bool_typ, get_true};
 use crate::db::types::{LazyTyp, PropertyDescriptor, TdObjEnum, TdSchemaTyp};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
-  let bool_typ = LazyTyp::eager(get_bool_typ(db).into());
-  let default_true: TdObjEnum = get_true(db).into();
+  let bool_typ = LazyTyp::eager(get_bool_typ(db).get().into());
+  let default_true: TdObjEnum = get_true(db).get().into();
 
   let fields = BTreeMap::from([
     (

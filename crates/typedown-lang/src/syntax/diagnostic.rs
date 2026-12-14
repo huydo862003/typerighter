@@ -1,4 +1,3 @@
-use typedown_incremental::{Decodable, Encodable, StableCompare, StableHash};
 use typedown_macros::typedown_diagnostic_kind;
 
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -244,13 +243,13 @@ pub enum TdDiagnosticKind {
   UnusedFootnoteDefinition { label: String },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Encodable, Decodable, StableHash, StableCompare)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
   Error,
   Warning,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Encodable, Decodable, StableHash, StableCompare)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TdDiagnostic {
   pub kind: TdDiagnosticKind,
   pub severity: Severity,

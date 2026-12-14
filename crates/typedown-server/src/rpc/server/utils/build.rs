@@ -44,9 +44,9 @@ pub fn get_schema_label(
   schema: Option<&str>,
 ) -> Option<String> {
   let name = schema?;
-  let members = schema_members(db, project);
-  let symbol = members.members(db).get(name).copied()?;
-  if let SymbolKind::UserDefinedSchema(_, file) = symbol.kind(db) {
+  let members = schema_members(db, project).get();
+  let symbol = members.value(db).members.get(name).copied()?;
+  if let SymbolKind::UserDefinedSchema(_, file) = symbol.value(db).kind.clone() {
     Some(resolve_schema_label(db, project, file))
   } else {
     None
@@ -54,30 +54,36 @@ pub fn get_schema_label(
 }
 
 pub fn build_site_config(db: &TypedownDatabase, project: Project) -> TdSiteConfig {
-  let config = get_vault_config(db, project);
-  let root = project.root_dir(db);
-  let root_dir = config.root_dir(db);
-  let base_path = config.base_path(db);
+  let config = get_vault_config(db, project).get();
+  let root = &project.value(db).root_dir;
+  let root_dir = &config.value(db).root_dir;
+  let base_path = &config.value(db).base_path;
 
-  let root_dir_rel = normalize_path(root_dir.strip_prefix(&*root).unwrap_or(&root_dir));
+  let root_dir_rel = normalize_path(root_dir.strip_prefix(root).unwrap_or(root_dir));
 
   TdSiteConfig {
-    version: config.version(db).to_string(),
+    version: config.value(db).version.to_string(),
     base_path: base_path.to_string(),
-    origin: config.origin(db).clone(),
-    lang: config.lang(db).to_string(),
+    origin: config.value(db).origin.clone(),
+    lang: config.value(db).lang.to_string(),
     root_dir: root_dir_rel,
-    site_title: config.site_title(db).to_string(),
-    site_description: config.site_description(db).to_string(),
-    repo: config.repo_url(db).as_ref().map(|url| TdRepoConfig {
-      url: url.clone(),
-      root: config.repo_root(db).clone().unwrap_or_default(),
-    }),
-    author: config.author(db).clone(),
-    license: config.license(db).clone(),
-    public_dir: config.public_dir(db).to_string(),
+    site_title: config.value(db).site_title.to_string(),
+    site_description: config.value(db).site_description.to_string(),
+    repo: config
+      .value(db)
+      .repo_url
+      .clone()
+      .as_ref()
+      .map(|url| TdRepoConfig {
+        url: url.clone(),
+        root: config.value(db).repo_root.clone().unwrap_or_default(),
+      }),
+    author: config.value(db).author.clone(),
+    license: config.value(db).license.clone(),
+    public_dir: config.value(db).public_dir.to_string(),
     nav: config
-      .nav_items(db)
+      .value(db)
+      .nav_items
       .iter()
       .map(|(title, link, icon)| TdNavItem {
         title: title.clone(),
@@ -86,7 +92,8 @@ pub fn build_site_config(db: &TypedownDatabase, project: Project) -> TdSiteConfi
       })
       .collect(),
     components: config
-      .component_entries(db)
+      .value(db)
+      .component_entries
       .iter()
       .map(|declaration| match declaration {
         CustomComponentEntry::Dir { path } => TdComponentEntry::Dir { path: path.clone() },
@@ -96,11 +103,15 @@ pub fn build_site_config(db: &TypedownDatabase, project: Project) -> TdSiteConfi
         },
       })
       .collect(),
-    layout: config.layout(db).map(|layout| TdCustomLayout {
-      component: layout.component,
-      slots: layout.slots.into_iter().collect(),
-      not_found: layout.not_found,
-    }),
+    layout: config
+      .value(db)
+      .layout
+      .as_ref()
+      .map(|layout| TdCustomLayout {
+        component: layout.component.clone(),
+        slots: layout.slots.clone().into_iter().collect(),
+        not_found: layout.not_found.clone(),
+      }),
   }
 }
 
@@ -130,14 +141,14 @@ pub fn collect_affected_files(
   changed_path: &std::path::Path,
   root_dir: &std::path::Path,
 ) -> Vec<String> {
-  let changed_file = match project.files(db).get(changed_path) {
+  let changed_file = match project.value(db).files.get(changed_path) {
     Some(file) => *file,
     None => return vec![],
   };
   find_transitive_referrers(db, project, changed_file)
     .into_iter()
     .filter_map(|file| {
-      let path = file.handle(db).path()?.clone();
+      let path = file.value(db).handle.path()?.clone();
       path.strip_prefix(root_dir).ok().map(normalize_path)
     })
     .collect()

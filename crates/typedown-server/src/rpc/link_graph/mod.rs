@@ -4,8 +4,8 @@ mod references;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use serde::Serialize;
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::types::{File, Project};
@@ -24,10 +24,10 @@ pub struct Edge {
 }
 
 pub fn get_link_graph(analysis: &Analysis) -> RpcResult<serde_json::Value> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = config.value(db).root_dir.clone();
 
   let visible = collect_visible_files(db, project, &root_dir);
   let mut nodes = build_nodes(db, project, &visible);
@@ -68,7 +68,7 @@ fn collect_visible_files(
   project: Project,
   root_dir: &Path,
 ) -> HashMap<String, File> {
-  let files = project.files(db);
+  let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files

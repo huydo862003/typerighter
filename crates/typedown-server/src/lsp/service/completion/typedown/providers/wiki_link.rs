@@ -12,7 +12,7 @@ pub(super) fn complete_target(ctx: &CursorContext) -> Option<Vec<CompletionItem>
   let mut items = vec![];
 
   // Note name completions from all vault files
-  for path in ctx.project.files(ctx.db).keys() {
+  for path in ctx.project.value(ctx.db).files.clone().keys() {
     if !is_content_file(path) {
       continue;
     }
@@ -28,9 +28,9 @@ pub(super) fn complete_target(ctx: &CursorContext) -> Option<Vec<CompletionItem>
   }
 
   // Container component name completions (user might want [[component{}]])
-  if let Some(contract_file) = ctx.project.custom_component_contract(ctx.db) {
-    let contract = get_component_contract(ctx.db, contract_file);
-    for entry in contract.entries(ctx.db) {
+  if let Some(contract_file) = ctx.project.value(ctx.db).custom_component_contract {
+    let contract = get_component_contract(ctx.db, contract_file).get();
+    for entry in contract.value(ctx.db).entries.clone() {
       items.push(CompletionItem {
         label: pascal_to_kebab(&entry.name),
         kind: Some(CompletionItemKind::MODULE),

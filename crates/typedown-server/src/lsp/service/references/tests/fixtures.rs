@@ -79,14 +79,14 @@ pub(super) fn setup_with_files(
 ) -> (Analysis, Uri) {
   let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
   let uri = path_to_uri(&test_path, "file");
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let mut files = HashMap::from([
     (
       root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("typedown.yaml"),
           VAULT_CONFIG.to_string(),
@@ -97,7 +97,7 @@ pub(super) fn setup_with_files(
     (
       root.join("_types/Person.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("_types/Person.td"),
           SCHEMA_PERSON.to_string(),
@@ -108,7 +108,7 @@ pub(super) fn setup_with_files(
     (
       root.join("alice.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("alice.td"),
           CONTENT_ALICE.to_string(),
@@ -119,7 +119,7 @@ pub(super) fn setup_with_files(
     (
       root.join("bob.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("bob.td"),
           CONTENT_BOB.to_string(),
@@ -132,14 +132,14 @@ pub(super) fn setup_with_files(
     files.insert(
       path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(path, content, FileMetadata::default()),
       ),
     );
   }
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

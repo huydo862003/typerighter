@@ -6,4 +6,3 @@ mod extends;
 mod generics;
 mod schemas;
 mod unions;
-mod utils;

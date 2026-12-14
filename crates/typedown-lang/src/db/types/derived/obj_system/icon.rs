@@ -1,12 +1,12 @@
+use typedown_incremental::QueryDependencyId;
 use typedown_incremental::query_derived;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_icon_typ;
-use typedown_incremental::Id;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdIconTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdIconTyp<'db> {
@@ -35,11 +35,11 @@ impl<'db> TdStaticTyp<'db> for TdIconTyp<'db> {
 
 impl<'db> TdIconTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdIconTyp<'db> {
-    get_icon_typ(db)
+    get_icon_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdIconObj<'db> {
   pub name: String,
   pub lucide_name: String,
@@ -59,11 +59,11 @@ impl<'db> TdRuntimeObj<'db> for TdIconObj<'db> {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.name(db)
+    self.value(db).name.clone()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdIconObj(other) = other {
-      self.name(db) == other.name(db)
+      self.value(db).name == other.value(db).name
     } else {
       self.as_id() == other.as_id()
     }

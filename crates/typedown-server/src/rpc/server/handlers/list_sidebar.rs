@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::utils::{is_content_file, is_internal_file};
@@ -13,21 +13,21 @@ use crate::rpc::server::utils::build::build_sidebar_item;
 use crate::rpc::contract::{RpcResult, TdSidebarItem};
 
 pub(in crate::rpc::server) fn list_sidebar(analysis: &Analysis) -> RpcResult<Vec<TdSidebarItem>> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let files = project.files(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = &config.value(db).root_dir;
+  let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
   let entries: Vec<_> = files
     .iter()
     .filter(|(path, _)| {
-      path.starts_with(&root_dir) && is_content_file(path) && !is_internal_file(path)
+      path.starts_with(root_dir) && is_content_file(path) && !is_internal_file(path)
     })
     .map(|(path, file)| {
-      let relative = normalize_path(path.strip_prefix(&root_dir).unwrap_or(path));
+      let relative = normalize_path(path.strip_prefix(root_dir).unwrap_or(path));
       (relative, *file)
     })
     .collect();

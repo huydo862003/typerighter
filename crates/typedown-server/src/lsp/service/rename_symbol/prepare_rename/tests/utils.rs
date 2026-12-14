@@ -8,8 +8,9 @@ use ropey::Rope;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
+use typedown_incremental::QueryStorage;
+use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
-use typedown_lang::db::{QueryStorage, TypedownDatabase};
 
 /* Fixtures */
 
@@ -65,12 +66,11 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
   let test_path = root.join("file.td");
   let uri = path_to_uri(&test_path, "file");
 
-  let db = TypedownDatabase {
-    storage: QueryStorage::default(),
+  let mut db = TypedownDatabase {
+    storage: QueryStorage::new(),
   };
-
   let config_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("typedown.yaml"),
       VAULT_CONFIG.to_string(),
@@ -78,7 +78,7 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
     ),
   );
   let person_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       types_root.join("Person.td"),
       SCHEMA_PERSON.to_string(),
@@ -86,7 +86,7 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
     ),
   );
   let alice_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       root.join("alice.td"),
       CONTENT_ALICE.to_string(),
@@ -94,7 +94,7 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
     ),
   );
   let editing_file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(
       test_path.clone(),
       content.to_string(),
@@ -109,9 +109,9 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
     (test_path, editing_file),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

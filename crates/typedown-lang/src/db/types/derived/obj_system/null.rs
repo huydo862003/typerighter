@@ -6,7 +6,7 @@ use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_null_obj, get_null_typ};
 use crate::db::types::Project;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdNullTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNullTyp<'db> {
@@ -43,11 +43,11 @@ impl<'db> TdStaticTyp<'db> for TdNullTyp<'db> {
 
 impl<'db> TdNullTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdNullTyp<'db> {
-    get_null_typ(db)
+    get_null_typ(db).get()
   }
 }
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdNullObj<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNullObj<'db> {
@@ -70,6 +70,6 @@ impl<'db> TdRuntimeObj<'db> for TdNullObj<'db> {
 
 impl<'db> TdNullObj<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdNullObj<'db> {
-    get_null_obj(db)
+    get_null_obj(db).get()
   }
 }

@@ -1,7 +1,6 @@
 use strum::{EnumIter, FromRepr};
-use typedown_incremental::StableCompare;
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, EnumIter, FromRepr, StableCompare)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, EnumIter, FromRepr)]
 #[repr(u16)]
 pub enum SyntaxKind {
   // Top-level

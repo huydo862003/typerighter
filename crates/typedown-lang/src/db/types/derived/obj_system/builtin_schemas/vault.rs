@@ -5,14 +5,14 @@ use crate::db::derived::builtin_schemas::vault::get_vault_typ;
 use crate::db::types::Project;
 use crate::db::types::{TdObjEnum, TdRuntimeObj, TdTypEnum};
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdVaultObj<'db> {
   pub project: Project,
 }
 
 impl<'db> TdRuntimeObj<'db> for TdVaultObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    get_vault_typ(db).into()
+    get_vault_typ(db).get().into()
   }
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None

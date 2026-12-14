@@ -38,7 +38,7 @@ fn get_vault_root() -> PathBuf {
 
 pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
   let root = get_vault_root();
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -47,7 +47,7 @@ pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
   files.insert(
     config_path.clone(),
     File::new(
-      &db,
+      &mut db,
       FileHandle::Content(
         config_path,
         VAULT_CONFIG.to_string(),
@@ -59,7 +59,7 @@ pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
   files.insert(
     note_schema_path.clone(),
     File::new(
-      &db,
+      &mut db,
       FileHandle::Content(
         note_schema_path,
         SCHEMA_NOTE.to_string(),
@@ -71,7 +71,7 @@ pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
   files.insert(
     card_schema_path.clone(),
     File::new(
-      &db,
+      &mut db,
       FileHandle::Content(
         card_schema_path,
         SCHEMA_CARD.to_string(),
@@ -85,15 +85,15 @@ pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
     files.insert(
       path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(path, content.to_string(), FileMetadata::default()),
       ),
     );
   }
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

@@ -1,6 +1,6 @@
 use crate::db::derived::parse_file::parse_file;
 use crate::db::derived::typechecker::typecheck::typecheck;
-use crate::tests::utils::diagnostic::render_diagnostics_section;
+use crate::tests::utils::diagnostic::format_diagnostics;
 use crate::tests::utils::fixture::load_local_vault;
 
 /* required fields */
@@ -8,27 +8,25 @@ use crate::tests::utils::fixture::load_local_vault;
 // missing a required field produces a MissingRequiredField diagnostic
 #[test]
 fn required_field_should_produce_diagnostic_when_missing() {
-  let (db, project, file) = load_local_vault(file!(), "null_type", "missing_required.td");
-  let root_node = parse_file(&db, project, file).ast(&db);
-  let result = typecheck(&db, root_node);
-  let output = render_diagnostics_section(&result.diagnostics(&db));
+  let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "missing_required.td");
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = typecheck(&db, root_node).get();
+  let output = format_diagnostics(&result.value(&db).diagnostics, None);
   assert_eq!(
     output,
-    r#"diagnostics:
-  missing-required-field [4..23]: Missing required field 'name'"#
+    r#"[missing-required-field] Missing required field 'name'"#
   );
 }
 
 // missing a nullable field does not produce a MissingRequiredField diagnostic
 #[test]
 fn nullable_field_should_not_produce_diagnostic_when_missing() {
-  let (db, project, file) = load_local_vault(file!(), "null_type", "missing_required.td");
-  let root_node = parse_file(&db, project, file).ast(&db);
-  let result = typecheck(&db, root_node);
-  let output = render_diagnostics_section(&result.diagnostics(&db));
+  let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "missing_required.td");
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = typecheck(&db, root_node).get();
+  let output = format_diagnostics(&result.value(&db).diagnostics, None);
   assert_eq!(
     output,
-    r#"diagnostics:
-  missing-required-field [4..23]: Missing required field 'name'"#
+    r#"[missing-required-field] Missing required field 'name'"#
   );
 }

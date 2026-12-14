@@ -33,7 +33,7 @@ pub(super) fn make_item(label: Option<&str>, show_in_search: bool) -> TdSidebarI
 pub(super) fn setup_link_graph_analysis() -> Analysis {
   let root = PathBuf::from(if cfg!(windows) { "C:\\vault" } else { "/vault" });
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -62,7 +62,7 @@ ref: fref("/note.td")
     (
       root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("typedown.yaml"),
           config_content.to_string(),
@@ -73,7 +73,7 @@ ref: fref("/note.td")
     (
       root.join("_types/Note.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("_types/Note.td"),
           schema_content.to_string(),
@@ -84,7 +84,7 @@ ref: fref("/note.td")
     (
       root.join("_types/Card.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("_types/Card.td"),
           schema_content.to_string(),
@@ -95,7 +95,7 @@ ref: fref("/note.td")
     (
       root.join("note.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("note.td"),
           note_content.to_string(),
@@ -106,7 +106,7 @@ ref: fref("/note.td")
     (
       root.join("card.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("card.td"),
           card_content.to_string(),
@@ -116,9 +116,9 @@ ref: fref("/note.td")
     ),
   ]);
 
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

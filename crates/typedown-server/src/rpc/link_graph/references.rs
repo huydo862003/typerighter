@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::name_resolver::resolution_index::resolution_index;
@@ -19,7 +19,7 @@ pub fn collect_edges(
   let definition_id_to_path: HashMap<String, String> = visible
     .iter()
     .filter_map(|(relative, file)| {
-      let sym = file_symbol(db, project, *file).value(db)?;
+      let sym = file_symbol(db, project, *file).get().value(db).value?;
       Some((sym.definition_id(db).to_string(), relative.clone()))
     })
     .collect();
@@ -33,7 +33,7 @@ pub fn collect_edges(
   entries
     .into_par_iter()
     .flat_map(|(relative, file)| {
-      let index = resolution_index(db, project, file);
+      let index = resolution_index(db, project, file).spawn_task();
       index
         .definition_ids(db)
         .into_iter()

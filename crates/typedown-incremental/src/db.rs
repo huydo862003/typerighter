@@ -1,11 +1,6 @@
-use std::any::Any;
+use crate::storage::QueryStorage;
 
-use super::storage::QueryStorage;
-
-pub trait QueryDatabase: Any {
-  #[doc(hidden)]
-  unsafe fn storage(&self) -> &QueryStorage;
-
-  #[doc(hidden)]
-  unsafe fn storage_mut(&mut self) -> &mut QueryStorage;
+pub trait QueryDatabase: Sized + 'static {
+  fn storage(&self) -> &QueryStorage<Self>;
+  fn storage_mut(&mut self) -> &mut QueryStorage<Self>;
 }

@@ -11,7 +11,12 @@ use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
 
 pub fn file_document_symbols(db: &TypedownDatabase, project: Project, file: File) -> Vec<Symbol> {
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let Some(source) = SourceFile::cast(root) else {
     return vec![];
   };

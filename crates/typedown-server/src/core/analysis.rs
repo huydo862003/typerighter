@@ -7,7 +7,7 @@ use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::types::Project;
 
 pub struct Analysis {
-  pub(crate) db: TypedownDatabase,
+  pub(crate) db: Arc<TypedownDatabase>,
   pub(crate) project: Project,
   pub(crate) scheme_map: Arc<HashMap<PathBuf, String>>,
   pub(crate) open_files: Arc<HashMap<PathBuf, Rope>>,
@@ -16,7 +16,7 @@ pub struct Analysis {
 
 impl Analysis {
   pub(crate) fn new(
-    db: TypedownDatabase,
+    db: Arc<TypedownDatabase>,
     project: Project,
     scheme_map: Arc<HashMap<PathBuf, String>>,
     open_files: Arc<HashMap<PathBuf, Rope>>,
@@ -36,9 +36,9 @@ impl Analysis {
     if let Some(rope) = self.open_files.get(path) {
       return Some(rope.clone());
     }
-    let files = self.project.files(&self.db);
+    let files = self.project.value(&self.db).files.clone();
     let file = files.get(path)?;
-    let content = file.handle(&self.db).read_to_string().ok()?;
+    let content = file.value(&self.db).handle.clone().read_to_string().ok()?;
     Some(Rope::from(content))
   }
 }

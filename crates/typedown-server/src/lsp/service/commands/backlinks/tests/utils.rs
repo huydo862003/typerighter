@@ -38,14 +38,14 @@ fn get_vault_root() -> PathBuf {
 
 pub(super) fn setup(extra_files: Vec<(&str, &str)>) -> Analysis {
   let root = get_vault_root();
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let mut files = HashMap::from([
     (
       root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("typedown.yaml"),
           VAULT_CONFIG.to_string(),
@@ -56,7 +56,7 @@ pub(super) fn setup(extra_files: Vec<(&str, &str)>) -> Analysis {
     (
       root.join("_types/Note.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("_types/Note.td"),
           SCHEMA_NOTE.to_string(),
@@ -67,7 +67,7 @@ pub(super) fn setup(extra_files: Vec<(&str, &str)>) -> Analysis {
     (
       root.join("_types/Flashcard.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           root.join("_types/Flashcard.td"),
           SCHEMA_FLASHCARD.to_string(),
@@ -81,14 +81,14 @@ pub(super) fn setup(extra_files: Vec<(&str, &str)>) -> Analysis {
     files.insert(
       path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(path, content.to_string(), FileMetadata::default()),
       ),
     );
   }
-  let project = Project::new(&db, root, files, None);
+  let project = Project::new(&mut db, root, files, None);
   Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

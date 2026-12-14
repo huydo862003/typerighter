@@ -76,10 +76,10 @@ pub fn execute(
   let source_path =
     uri_to_path(&source_uri).ok_or_else(|| anyhow::anyhow!("invalid source path"))?;
 
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let config = get_vault_config(db, project).get();
+  let root_dir = config.value(db).root_dir.clone();
 
   let target_dir =
     find_nearest_schema_directory(db, project, &args.schema, &root_dir, &source_path);
@@ -242,18 +242,21 @@ fn find_nearest_schema_directory(
   let mut best: Option<PathBuf> = None;
   let mut best_prefix_length = 0;
 
-  for (path, file) in project.files(db).iter() {
+  for (path, file) in project.value(db).files.clone().iter() {
     if !path.starts_with(root_dir) {
       continue;
     }
-    let Some(symbol) = file_symbol(db, project, *file).value(db) else {
+    let Some(symbol) = file_symbol(db, project, *file).get().value(db).value else {
       continue;
     };
-    if !matches!(symbol.kind(db), SymbolKind::UserDefinedResource(_, _)) {
+    if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedResource(_, _)) {
       continue;
     }
     if get_symbol_typ(db, symbol)
-      .typ(db)
+      .get()
+      .value(db)
+      .typ
+      .clone()
       .is_none_or(|typ| typ.display_name(db) != schema_name)
     {
       continue;
@@ -284,11 +287,16 @@ fn resolve_backward_link_field(
   source_schema: &str,
 ) -> Option<String> {
   let scope = Scope::new(db, ScopeKind::Project(project));
-  let symbol = *members(db, scope).members(db).get(target_schema)?;
-  let typ = evaluate_typ(db, symbol).typ(db)?;
+  let symbol = *members(db, scope)
+    .get()
+    .value(db)
+    .members
+    .clone()
+    .get(target_schema)?;
+  let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
 
-  for (field_name, descriptor) in schema.fields(db) {
+  for (field_name, descriptor) in schema.value(db).fields.clone() {
     let matches = descriptor
       .field_typ
       .resolve(db)

@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::path::PathBuf;
 use typedown_lang::db::types::ScopeKind;
 
@@ -40,8 +43,12 @@ fn resolve_reference_link_definition(
   node: &RedNode,
 ) -> Option<GotoDefinitionResponse> {
   let reference_link = find_ancestor(node, SyntaxKind::MdReferenceLink)?;
-  let symbol = referee(db, ProjectRedNode::new(project, file, reference_link)).value(db)?;
-  let SymbolKind::DocumentReferenceLink(_, _, definition_node, _) = symbol.kind(db) else {
+  let symbol = referee(db, ProjectRedNode::new(project, file, reference_link))
+    .get()
+    .value(db)
+    .value?;
+  let SymbolKind::DocumentReferenceLink(_, _, ref definition_node, _) = symbol.value(db).kind
+  else {
     return None;
   };
   let (start, end) = definition_node.node.trimmed_range();
@@ -67,16 +74,16 @@ fn resolve_reference_link_target(
   if is_external_url(&url) {
     return None;
   }
-  let config = get_vault_config(db, project);
-  let root_directory = config.root_dir(db);
-  let source_directory = path.parent().unwrap_or(&root_directory);
+  let config = get_vault_config(db, project).get();
+  let root_directory = &config.value(db).root_dir;
+  let source_directory = path.parent().unwrap_or(root_directory);
   let target_path = resolve_md_link_path(
     &url,
-    &root_directory,
+    root_directory,
     source_directory,
-    &config.base_path(db),
+    &config.value(db).base_path,
   );
-  if !project.files(db).contains_key(&target_path) {
+  if !project.value(db).files.contains_key(&target_path) {
     return None;
   }
   let scheme = uri.scheme().map(|scheme| scheme.as_str()).unwrap_or("file");
@@ -90,7 +97,7 @@ pub fn resolve_definition(
   analysis: &Analysis,
   params: GotoDefinitionParams,
 ) -> Option<GotoDefinitionResponse> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let uri = &params.text_document_position_params.text_document.uri;
@@ -98,8 +105,13 @@ pub fn resolve_definition(
   let rope = analysis.file_rope(&path)?;
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position_params.position)?;
 
-  let file = *project.files(db).get(&path)?;
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let file = *project.value(db).files.clone().get(&path)?;
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let lookup = offset.saturating_sub(1);
   let node = node_at_offset(root, lookup)?;
 
@@ -153,18 +165,19 @@ pub fn resolve_definition(
   // Identifier or type reference: resolve via referee
   let expr = get_nearest_expr_ancestor(&node)?;
   let project_node = ProjectRedNode::new(project, file, expr.syntax().clone());
-  let symbol = referee(db, project_node).value(db)?;
+  let symbol = referee(db, project_node).get().value(db).value?;
 
-  let target_file = match symbol.kind(db) {
+  let target_file = match symbol.value(db).kind {
     SymbolKind::UserDefinedSchema(_, target_file)
     | SymbolKind::UserDefinedResource(_, target_file) => target_file,
     _ => return None,
   };
 
-  let target_path = match &*target_file.handle(db) {
+  let target_path = match target_file.value(db).handle.clone() {
     FileHandle::Path(path, _) => path.clone(),
     FileHandle::Content(_, _, _) => project
-      .files(db)
+      .value(db)
+      .files
       .iter()
       .find(|(_, file)| **file == target_file)
       .map(|(project, _)| project.clone())?,
@@ -206,11 +219,15 @@ fn resolve_field_key_definition(
 
   // Resolve the schema and walk the _extends chain to find the file that defines the field
   let scope = Scope::new(db, ScopeKind::Project(project));
-  let symbol = *members(db, scope).members(db).get(&schema_name)?;
+  let symbol = *members(db, scope)
+    .get()
+    .value(db)
+    .members
+    .get(&schema_name)?;
   let (schema_file, field_offset) =
     find_field_in_schema_chain(db, project, symbol, &key_text, &scope)?;
 
-  let schema_path = schema_file.handle(db).path().cloned()?;
+  let schema_path = schema_file.value(db).handle.path().cloned()?;
 
   let scheme = analysis
     .scheme_map
@@ -239,12 +256,17 @@ fn find_field_in_schema_chain(
   field_name: &str,
   scope: &Scope,
 ) -> Option<(File, usize)> {
-  let SymbolKind::UserDefinedSchema(_, schema_file) = symbol.kind(db) else {
+  let SymbolKind::UserDefinedSchema(_, schema_file) = symbol.value(db).kind else {
     return None;
   };
 
   // Check if this schema file directly defines the field
-  let root = parse_file(db, project, schema_file).ast(db).node.clone();
+  let root = parse_file(db, project, schema_file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   if let Some(offset) = find_property_key_offset(&root, field_name) {
     return Some((schema_file, offset));
   }
@@ -253,7 +275,11 @@ fn find_field_in_schema_chain(
   let extends_entry = find_entry_by_key(&root, "_extends")?;
   let extends_name = get_entry_value_text(&extends_entry)?;
 
-  let parent_symbol = *members(db, *scope).members(db).get(&extends_name)?;
+  let parent_symbol = *members(db, *scope)
+    .get()
+    .value(db)
+    .members
+    .get(&extends_name)?;
   find_field_in_schema_chain(db, project, parent_symbol, field_name, scope)
 }
 
@@ -315,16 +341,16 @@ fn resolve_component_definition(
     .or_else(|| MdContainerShorthand::cast(parent).and_then(|container| container.label()))?;
   let pascal = kebab_to_pascal(&component_name);
 
-  let contract_file = project.custom_component_contract(db)?;
-  let contract = get_component_contract(db, contract_file);
-  let entries = contract.entries(db).clone();
+  let contract_file = project.value(db).custom_component_contract?;
+  let contract = get_component_contract(db, contract_file).get();
+  let entries = &contract.value(db).entries;
   let entry = entries
     .iter()
     .find(|entry| entry.name == component_name || entry.name == pascal)?;
 
   // Resolve source path relative to project root
   let source = entry.source.trim_start_matches("./");
-  let target_path = project.root_dir(db).join(source);
+  let target_path = project.value(db).root_dir.join(source);
   if !target_path.exists() {
     return None;
   }
@@ -351,9 +377,12 @@ fn resolve_wiki_link_definition(
   node: &RedNode,
 ) -> Option<GotoDefinitionResponse> {
   let wiki_link_node = find_ancestor(node, SyntaxKind::MdWikiLink)?;
-  let symbol = referee(db, ProjectRedNode::new(project, file, wiki_link_node)).value(db)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, wiki_link_node))
+    .get()
+    .value(db)
+    .value?;
 
-  let (target_file, definition_node) = match symbol.kind(db) {
+  let (target_file, definition_node) = match symbol.value(db).kind {
     SymbolKind::UserDefinedResource(_, file)
     | SymbolKind::UserDefinedSchema(_, file)
     | SymbolKind::Asset(_, _, file) => (file, None),
@@ -362,16 +391,16 @@ fn resolve_wiki_link_definition(
     _ => return None,
   };
 
-  let target_path = target_file.handle(db).path()?.clone();
+  let target_path = target_file.value(db).handle.path()?;
   let scheme = analysis
     .scheme_map
-    .get(&target_path)
+    .get(target_path)
     .map(String::as_str)
     .unwrap_or("file");
-  let target_uri = path_to_uri(&target_path, scheme);
+  let target_uri = path_to_uri(target_path, scheme);
 
   if let Some(definition_node) = definition_node {
-    let rope = analysis.file_rope(&target_path)?;
+    let rope = analysis.file_rope(target_path)?;
     let (start_offset, end_offset) = definition_node.trimmed_range();
     let start = byte_offset_to_lsp_position(&rope, start_offset);
     let end = byte_offset_to_lsp_position(&rope, end_offset);
@@ -407,20 +436,20 @@ fn resolve_markdown_link_definition(
     return None;
   }
 
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let base_path = config.base_path(db);
-  let file_dir = file.handle(db).path()?.parent()?.to_path_buf();
+  let config = get_vault_config(db, project).get();
+  let root_dir = config.value(db).root_dir.clone();
+  let base_path = config.value(db).base_path.clone();
+  let file_dir = file.value(db).handle.path()?.parent()?.to_path_buf();
 
   let resolved = resolve_md_link_path(&url, &file_dir, &root_dir, &base_path);
 
   // Try the resolved path first, then with .td appended for extensionless links
   // (e.g. [text](./index) resolves to ./index.td)
-  let target_path = if project.files(db).contains_key(&resolved) {
+  let target_path = if project.value(db).files.contains_key(&resolved) {
     resolved
   } else if resolved.extension().is_none() {
     let with_ext = resolved.with_extension("td");
-    if project.files(db).contains_key(&with_ext) {
+    if project.value(db).files.clone().contains_key(&with_ext) {
       with_ext
     } else {
       return None;
@@ -454,12 +483,12 @@ fn get_fref_target(
     && let Some(path_string) =
       StringLit::cast(first_arg.syntax().clone()).and_then(|string| string.plain_value())
   {
-    let config = get_vault_config(db, project);
-    let root_dir = config.root_dir(db);
-    let file_dir = file.handle(db).path()?.parent()?.to_path_buf();
-    // resolve_fref_path handles ./ ../ and / prefixed paths
+    let config = get_vault_config(db, project).get();
+    let root_dir = &config.value(db).root_dir;
+    let file_dir = file.value(db).handle.path()?.parent()?.to_path_buf();
+    // Resolve_fref_path handles ./ ../ and / prefixed paths
     // Bare paths (no prefix) fall back to vault root
-    return resolve_fref_path(&path_string, &file_dir, &root_dir)
+    return resolve_fref_path(&path_string, &file_dir, root_dir)
       .or_else(|| Some(root_dir.join(&path_string)));
   }
   None
@@ -473,15 +502,18 @@ fn resolve_footnote_definition(
   node: &RedNode,
 ) -> Option<GotoDefinitionResponse> {
   let reference_node = find_ancestor(node, SyntaxKind::MdFootnoteRef)?;
-  let symbol = referee(db, ProjectRedNode::new(project, file, reference_node)).value(db)?;
+  let symbol = referee(db, ProjectRedNode::new(project, file, reference_node))
+    .get()
+    .value(db)
+    .value?;
 
   let SymbolKind::DocumentFootnoteDefinition(_, target_file, ref definition_node, _) =
-    symbol.kind(db)
+    symbol.value(db).kind
   else {
     return None;
   };
 
-  let path = target_file.handle(db).path()?.clone();
+  let path = target_file.value(db).handle.path()?.clone();
   let scheme = analysis
     .scheme_map
     .get(&path)
@@ -497,6 +529,3 @@ fn resolve_footnote_definition(
     range: Range { start, end },
   }))
 }
-
-#[cfg(test)]
-mod tests;

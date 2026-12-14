@@ -11,7 +11,7 @@ use crate::db::types::{FuncSignature, LazyTyp, LitValue};
 /// Type-level function: given a metatype T, represents the type of its instances
 /// Inner must be a metatype (schema_meta, type, lit<schema>, etc.), not a concrete type
 /// e.g. metatype_instance<lit<Person>> is equivalent to Person
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub struct TdMetatypeInstanceTyp<'db> {
   pub inner: TdTypEnum<'db>,
 }
@@ -34,9 +34,9 @@ impl<'db> TdRuntimeObj<'db> for TdMetatypeInstanceTyp<'db> {
 impl<'db> TdMetatypeInstanceTyp<'db> {
   // Resolve inner to get the concrete type this represents
   pub fn resolve_to_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    match &self.inner(db) {
-      TdTypEnum::TdLitTyp(lit) => match lit.value(db) {
-        LitValue::Typ(typ) => Some(typ),
+    match &self.value(db).inner {
+      TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
+        LitValue::Typ(typ) => Some(typ.clone()),
         _ => None,
       },
       _ => None,
@@ -48,7 +48,10 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     match self.resolve_to_typ(db) {
       Some(resolved) => resolved.display_name(db),
-      None => format!("metatype_instance<{}>", self.inner(db).display_name(db)),
+      None => format!(
+        "metatype_instance<{}>",
+        self.value(db).inner.display_name(db)
+      ),
     }
   }
 

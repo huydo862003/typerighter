@@ -1,13 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex};
 use std::{fs, io};
 
 use lsp_types::Uri;
 use ropey::Rope;
 use std::time::SystemTime;
-use typedown_incremental::InputId;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
 use typedown_lang::db::utils::is_content_file;
@@ -19,7 +17,7 @@ use crate::core::utils::fs::{
 use crate::core::utils::uri::{get_uri_scheme, uri_to_path};
 
 pub struct AnalysisHost {
-  db: TypedownDatabase,
+  db: Arc<TypedownDatabase>,
   project: Project,
   project_dir: PathBuf,
   snapshot_counter: Arc<(Mutex<usize>, Condvar)>,
@@ -34,27 +32,13 @@ impl AnalysisHost {
     // Scan project directory for .td files
     let project_files = scan_project_files(&project_dir)?;
 
-    // Derived queries are keyed by File/Project entry ID, so we must reuse the same IDs from the previous session for cache hits
-    let cached_files: HashMap<PathBuf, File> = File::iter(&db)
-      .into_iter()
-      .filter_map(|file| {
-        let handle = file.handle(&db);
-        handle.path().cloned().map(|path| (path, file))
-      })
-      .collect();
-
     let mut file_map = HashMap::new();
     let mut files = HashMap::new();
     for path in &project_files {
       let Some(handle) = disk_handle(path) else {
         continue;
       };
-      let file = if let Some(&cached) = cached_files.get(path) {
-        cached.set_handle(&mut db, handle);
-        cached
-      } else {
-        File::new(&db, handle)
-      };
+      let file = File::new(&mut db, handle);
       file_map.insert(path.clone(), file);
       files.insert(path.clone(), file);
     }
@@ -63,19 +47,10 @@ impl AnalysisHost {
       .get(&get_component_contract_path(&project_dir))
       .copied();
 
-    let cached_project = Project::iter(&db)
-      .into_iter()
-      .find(|proj| *proj.root_dir(&db) == project_dir);
-    let project = if let Some(proj) = cached_project {
-      proj.set_files(&mut db, files);
-      proj.set_custom_component_contract(&mut db, contract);
-      proj
-    } else {
-      Project::new(&db, project_dir.clone(), files, contract)
-    };
+    let project = Project::new(&mut db, project_dir.clone(), files, contract);
 
     Ok(Self {
-      db,
+      db: Arc::new(db),
       project,
       project_dir,
       snapshot_counter: Arc::new((Mutex::new(1), Condvar::new())),
@@ -90,7 +65,7 @@ impl AnalysisHost {
   pub fn snapshot(&self) -> Analysis {
     *self.snapshot_counter.0.lock().unwrap() += 1;
     Analysis::new(
-      self.db.clone(),
+      Arc::clone(&self.db),
       self.project,
       self.scheme_map.clone(),
       self.open_files.clone(),
@@ -100,7 +75,7 @@ impl AnalysisHost {
 
   /// Cancel all in-flight snapshots, wait for them to finish, then apply a write
   pub fn write<R>(&mut self, func: impl FnOnce(&mut TypedownDatabase) -> R) -> R {
-    self.db.storage.cancelled.store(true, Ordering::Relaxed);
+    self.db.storage.cancel();
 
     let mut clones = self.snapshot_counter.0.lock().unwrap();
     while *clones != 1 {
@@ -108,8 +83,10 @@ impl AnalysisHost {
     }
     drop(clones);
 
-    self.db.storage.cancelled.store(false, Ordering::Relaxed);
-    func(&mut self.db)
+    self.db.storage.reset_cancelled();
+    let db = Arc::get_mut(&mut self.db)
+      .expect("write called with active snapshots despite snapshot_counter == 1");
+    func(db)
   }
 
   fn sync_files(&mut self) {
@@ -158,7 +135,7 @@ impl AnalysisHost {
       for (path, handle) in desired_handles {
         let file = if let Some(existing) = old_file_map.get(&path) {
           // Reuse stable ID, update handle for invalidation
-          existing.set_handle(db, handle);
+          existing.value_mut(db).handle = handle;
           *existing
         } else {
           File::new(db, handle)
@@ -168,10 +145,12 @@ impl AnalysisHost {
       }
 
       let contract = file_map
-        .get(&get_component_contract_path(&project.root_dir(db)))
+        .get(&get_component_contract_path(
+          &project.value(db).root_dir.clone(),
+        ))
         .copied();
-      project.set_files(db, files);
-      project.set_custom_component_contract(db, contract);
+      project.value_mut(db).files = files;
+      project.value_mut(db).custom_component_contract = contract;
       file_map
     });
 
@@ -194,7 +173,7 @@ impl AnalysisHost {
     let ctime = self
       .file_map
       .get(&path)
-      .map(|file| file.handle(&self.db).metadata().ctime)
+      .map(|file| file.value(&self.db).handle.clone().metadata().ctime)
       .unwrap_or_else(SystemTime::now);
     let handle = FileHandle::Content(
       path.clone(),
@@ -209,7 +188,7 @@ impl AnalysisHost {
 
     if let Some(&file) = file_map.get(&path) {
       self.write(|db| {
-        file.set_handle(db, handle);
+        file.value_mut(db).handle = handle;
       });
     } else {
       // File not tracked yet, fall back to full sync
@@ -276,14 +255,16 @@ impl AnalysisHost {
 
     let file = self.write(|db| {
       let file = File::new(db, handle);
-      let mut files = project.files(db).clone();
+      let mut files = project.value(db).files.clone();
       files.remove(&old_path);
       files.insert(new_path.clone(), file);
       let contract = files
-        .get(&get_component_contract_path(&project.root_dir(db)))
+        .get(&get_component_contract_path(
+          &project.value(db).root_dir.clone(),
+        ))
         .copied();
-      project.set_files(db, files);
-      project.set_custom_component_contract(db, contract);
+      project.value_mut(db).files = files;
+      project.value_mut(db).custom_component_contract = contract;
       file
     });
 
@@ -301,7 +282,7 @@ impl AnalysisHost {
   }
 
   pub fn into_db(self) -> TypedownDatabase {
-    self.db
+    Arc::try_unwrap(self.db).unwrap_or_else(|_| panic!("into_db called with active snapshots"))
   }
 
   pub fn open_file_content(&self, path: &PathBuf) -> Option<&Rope> {

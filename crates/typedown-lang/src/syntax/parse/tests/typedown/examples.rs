@@ -6,7 +6,7 @@ use crate::db::derived::parse_file::parse_file;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
 use crate::db::{QueryStorage, TypedownDatabase};
 
-use super::super::utils::*;
+use crate::tests::utils::parse::*;
 
 // Parse all files from the project_tracker example through the query engine
 #[test]
@@ -21,7 +21,7 @@ fn parse_project_tracker_example_files_should_produce_no_panic() {
     return;
   }
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -40,10 +40,10 @@ fn parse_project_tracker_example_files_should_produce_no_panic() {
       .and_then(|metadata| metadata.created().ok())
       .unwrap_or(mtime);
     let handle = FileHandle::Path(path.clone(), FileMetadata { mtime, ctime });
-    let file = File::new(&db, handle);
+    let file = File::new(&mut db, handle);
     file_map.insert(path.clone(), file);
   }
-  let project = Project::new(&db, project_dir, file_map.clone(), None);
+  let project = Project::new(&mut db, project_dir, file_map.clone(), None);
 
   let mut sorted_files: Vec<_> = file_map.iter().collect();
   sorted_files.sort_by_key(|(path, _)| *path);
@@ -51,8 +51,8 @@ fn parse_project_tracker_example_files_should_produce_no_panic() {
     if path.extension().and_then(|extension| extension.to_str()) != Some("td") {
       continue;
     }
-    let result = parse_file(&db, project, *file);
-    let _ = result.diagnostics(&db);
+    let result = parse_file(&db, project, *file).get();
+    let _ = result.value(&db).diagnostics.clone();
   }
 }
 

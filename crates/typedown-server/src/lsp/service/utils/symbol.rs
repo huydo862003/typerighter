@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use lsp_types::Range;
 use ropey::Rope;
-use typedown_incremental::QueryDatabase;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
@@ -63,7 +62,13 @@ pub fn find_symbol_at_cursor(
   file: File,
   offset: usize,
 ) -> Option<CursorSymbol> {
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset)?;
 
   if let Some(call_expr) = containing_fref_expr(&node) {
@@ -123,13 +128,19 @@ fn find_md_link_url_symbol(
   }
 
   // Resolve to vault file path
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
-  let base_path = config.base_path(db);
-  let file_dir = file.handle(db).path()?.parent()?.to_path_buf();
+  let config = get_vault_config(db, project).get();
+  let root_dir = config.value(db).root_dir.clone();
+  let base_path = config.value(db).base_path.clone();
+  let file_dir = file
+    .value(db)
+    .handle
+    .clone()
+    .path()?
+    .parent()?
+    .to_path_buf();
   let target_path = resolve_md_link_path(&url_text, &file_dir, &root_dir, &base_path);
 
-  let target_file = project.files(db).get(&target_path).copied()?;
+  let target_file = project.value(db).files.clone().get(&target_path).copied()?;
   Some(CursorSymbol::MdLinkUrl {
     url_node,
     target_file,
@@ -143,7 +154,13 @@ pub fn find_heading_symbol_at_offset(
   file: File,
   offset: usize,
 ) -> Option<Symbol> {
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let heading_node = find_ancestor(&node, SyntaxKind::MdHeading)?;
   MdHeading::cast(heading_node.clone())?;
@@ -151,7 +168,7 @@ pub fn find_heading_symbol_at_offset(
   file_document_symbols(db, project, file)
     .iter()
     .find(|symbol| {
-      matches!(symbol.kind(db), SymbolKind::DocumentHeading(_, _, ref node, _, _) if node.node.start_offset() == heading_start)
+      matches!(symbol.value(db).kind.clone(), SymbolKind::DocumentHeading(_, _, ref node, _, _) if node.node.start_offset() == heading_start)
     })
     .copied()
 }
@@ -163,7 +180,13 @@ pub fn find_block_id_symbol_at_offset(
   file: File,
   offset: usize,
 ) -> Option<Symbol> {
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .clone()
+    .node
+    .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let block_id_node = if node.kind() == SyntaxKind::MdBlockId {
     node
@@ -175,17 +198,17 @@ pub fn find_block_id_symbol_at_offset(
   file_document_symbols(db, project, file)
     .iter()
     .find(|symbol| {
-      matches!(symbol.kind(db), SymbolKind::DocumentBlockId(_, _, ref node, _) if node.node.start_offset() == block_id_start)
+      matches!(symbol.value(db).kind.clone(), SymbolKind::DocumentBlockId(_, _, ref node, _) if node.node.start_offset() == block_id_start)
     })
     .copied()
 }
 
 /// Get the file path backing a user-defined symbol
-pub fn symbol_file_path(db: &dyn QueryDatabase, symbol: Symbol) -> Option<PathBuf> {
-  match symbol.kind(db) {
+pub fn symbol_file_path(db: &TypedownDatabase, symbol: Symbol) -> Option<PathBuf> {
+  match symbol.value(db).kind.clone() {
     SymbolKind::UserDefinedSchema(_, file)
     | SymbolKind::UserDefinedResource(_, file)
-    | SymbolKind::Asset(_, _, file) => file.handle(db).path().cloned(),
+    | SymbolKind::Asset(_, _, file) => file.value(db).handle.clone().path().cloned(),
     _ => None,
   }
 }
@@ -202,12 +225,16 @@ pub fn get_string_content_node(string_lit: &RedNode) -> Option<RedNode> {
 
 // Get the _label string from a resource symbol
 pub fn get_resource_label(db: &TypedownDatabase, symbol: Symbol) -> Option<String> {
-  let obj = evaluate_resource(db, symbol).value(db)?;
+  let obj = evaluate_resource(db, symbol)
+    .get()
+    .value(db)
+    .value
+    .clone()?;
   let field = obj.get_builtin_field(db, "_label")?;
   // _label is typed string | null, but the value may be coerced to a date/time obj
   // (e.g. "2026-11-19"), so fall back to to_display_string to avoid losing the label
   if let Some(string_obj) = field.as_td_string_obj() {
-    Some(string_obj.value(db))
+    Some(string_obj.value(db).value.clone())
   } else {
     Some(field.to_display_string(db))
   }

@@ -31,12 +31,17 @@ pub fn resolve_code_action(
   analysis: &Analysis,
   params: CodeActionParams,
 ) -> Option<CodeActionResponse> {
-  let db = &analysis.db;
+  let db = analysis.db.as_ref();
   let project = analysis.project;
 
   let path = uri_to_path(&params.text_document.uri)?;
-  let file = *project.files(db).get(&path)?;
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let file = *project.value(db).files.clone().get(&path)?;
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let source = SourceFile::cast(root.clone())?;
 
   let mut actions: Vec<lsp_types::CodeActionOrCommand> = Vec::new();
@@ -85,9 +90,17 @@ pub fn resolve_code_action(
 
     for (name, template) in collect_schemas(db, project) {
       let new_text = if has_delimiters {
-        format!("_type: {name}\n{template}")
+        format!(
+          "_type: {name}
+{template}"
+        )
       } else {
-        format!("---\n_type: {name}\n{template}---\n")
+        format!(
+          "---
+_type: {name}
+{template}---
+"
+        )
       };
       let edit = TextEdit {
         range: insert_range,
@@ -352,8 +365,13 @@ fn resolve_entry_type<'db>(
     let entry_value = find_ancestor(node, SyntaxKind::YamlMappingEntryValue)?;
     if let Some(value_expr) = entry_value.children().find_map(Expr::cast) {
       let project_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
-      if let Some(typ) = expected_node_typ(db, project_node).typ(db) {
-        return Some(typ);
+      if let Some(typ) = expected_node_typ(db, project_node)
+        .get()
+        .value(db)
+        .typ
+        .as_ref()
+      {
+        return Some(typ.clone());
       }
     }
   }
@@ -368,10 +386,14 @@ fn resolve_entry_type<'db>(
   let mapping = find_ancestor(entry, SyntaxKind::YamlMapping)?;
   let schema_name = get_mapping_schema_name(&mapping)?;
   let scope = Scope::new(db, ScopeKind::Project(project));
-  let symbol = *members(db, scope).members(db).get(&schema_name)?;
-  let typ = evaluate_typ(db, symbol).typ(db)?;
+  let symbol = *members(db, scope)
+    .get()
+    .value(db)
+    .members
+    .get(&schema_name)?;
+  let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
-  let prop = schema.fields(db).get(&key_text)?.clone();
+  let prop = schema.value(db).fields.get(&key_text)?.clone();
   prop.field_typ.resolve(db)
 }
 
@@ -381,7 +403,7 @@ fn extract_schema_name(db: &TypedownDatabase, typ: &TdTypEnum) -> Option<String>
     return Some(typ.display_name(db));
   }
   if let Some(sum) = typ.as_td_sum_typ() {
-    for member in sum.members(db) {
+    for member in &sum.value(db).members {
       if let Some(resolved) = member.resolve(db)
         && resolved.is_td_schema_typ()
       {
@@ -390,7 +412,7 @@ fn extract_schema_name(db: &TypedownDatabase, typ: &TdTypEnum) -> Option<String>
     }
   }
   if let Some(list) = typ.as_td_list_typ() {
-    let resolved = list.element_typ(db)?.resolve(db)?;
+    let resolved = list.value(db).element_typ.clone()?.resolve(db)?;
     if resolved.is_td_schema_typ() {
       return Some(resolved.display_name(db));
     }
@@ -402,7 +424,8 @@ fn is_list_typed(db: &TypedownDatabase, typ: &TdTypEnum) -> bool {
   typ.is_td_list_typ()
     || typ.as_td_sum_typ().is_some_and(|sum| {
       sum
-        .members(db)
+        .value(db)
+        .members
         .iter()
         .any(|member| member.resolve(db).is_some_and(|typ| typ.is_td_list_typ()))
     })
@@ -410,11 +433,16 @@ fn is_list_typed(db: &TypedownDatabase, typ: &TdTypEnum) -> bool {
 
 // Get the _type schema name of the current file
 fn get_file_schema_name(db: &TypedownDatabase, project: Project, file: File) -> Option<String> {
-  let symbol = file_symbol(db, project, file).value(db)?;
-  if !matches!(symbol.kind(db), SymbolKind::UserDefinedResource(_, _)) {
+  let symbol = file_symbol(db, project, file).get().value(db).value?;
+  if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedResource(_, _)) {
     return None;
   }
-  let root = parse_file(db, project, file).ast(db).node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let mapping = SourceFile::cast(root)?.frontmatter()?.mapping()?;
   let type_value = mapping
     .entries()
@@ -433,18 +461,18 @@ fn find_schemas_with_field_typed_as(
   let scope = Scope::new(db, ScopeKind::Project(project));
   let mut results = vec![];
 
-  for (name, symbol) in members(db, scope).members(db).iter() {
-    if !matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(..)) {
+  for (name, symbol) in members(db, scope).get().value(db).members.iter() {
+    if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedSchema(..)) {
       continue;
     }
-    let Some(typ) = evaluate_typ(db, *symbol).typ(db) else {
+    let Some(typ) = evaluate_typ(db, *symbol).get().value(db).typ.clone() else {
       continue;
     };
     let Some(schema) = typ.as_td_schema_typ() else {
       continue;
     };
 
-    for (field_name, descriptor) in schema.fields(db) {
+    for (field_name, descriptor) in &schema.value(db).fields {
       let field_references_source = descriptor
         .field_typ
         .resolve(db)
@@ -464,7 +492,7 @@ fn references_schema(db: &TypedownDatabase, typ: &TdTypEnum, schema_name: &str) 
     return true;
   }
   if let Some(sum) = typ.as_td_sum_typ() {
-    return sum.members(db).iter().any(|member| {
+    return sum.value(db).members.iter().any(|member| {
       member
         .resolve(db)
         .is_some_and(|typ| references_schema(db, &typ, schema_name))
@@ -472,7 +500,9 @@ fn references_schema(db: &TypedownDatabase, typ: &TdTypEnum, schema_name: &str) 
   }
   if let Some(list) = typ.as_td_list_typ() {
     return list
-      .element_typ(db)
+      .value(db)
+      .element_typ
+      .as_ref()
       .and_then(|lazy| lazy.resolve(db))
       .is_some_and(|typ| references_schema(db, &typ, schema_name));
   }

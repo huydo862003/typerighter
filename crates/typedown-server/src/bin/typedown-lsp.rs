@@ -236,8 +236,7 @@ pub fn main() -> anyhow::Result<()> {
       }
     }
 
-    log::info!("Saving cache");
-    multiproject.save();
+    drop(multiproject);
   }
 
   Ok(())

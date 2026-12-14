@@ -17,12 +17,14 @@ pub fn parse_json_schema<'db>(
   // { const: "auto" }
   if let Some(constant) = value.get("const") {
     let typ: TdTypEnum = match constant {
-      serde_json::Value::String(string) => get_lit_typ(db, LitValue::String(string.clone())).into(),
-      serde_json::Value::Number(number) => {
-        get_lit_typ(db, LitValue::Number(number.to_string())).into()
-      }
-      serde_json::Value::Bool(bool) => get_lit_typ(db, LitValue::Bool(*bool)).into(),
-      serde_json::Value::Null => get_null_typ(db).into(),
+      serde_json::Value::String(string) => get_lit_typ(db, LitValue::String(string.clone()))
+        .get()
+        .into(),
+      serde_json::Value::Number(number) => get_lit_typ(db, LitValue::Number(number.to_string()))
+        .get()
+        .into(),
+      serde_json::Value::Bool(bool) => get_lit_typ(db, LitValue::Bool(*bool)).get().into(),
+      serde_json::Value::Null => get_null_typ(db).get().into(),
       _ => return None,
     };
     return Some(typ);
@@ -58,14 +60,14 @@ fn parse_enum<'db>(
     .iter()
     .filter_map(|member| {
       let typ: TdTypEnum = match member {
-        serde_json::Value::String(string) => {
-          get_lit_typ(db, LitValue::String(string.clone())).into()
-        }
-        serde_json::Value::Number(number) => {
-          get_lit_typ(db, LitValue::Number(number.to_string())).into()
-        }
-        serde_json::Value::Bool(bool) => get_lit_typ(db, LitValue::Bool(*bool)).into(),
-        serde_json::Value::Null => get_null_typ(db).into(),
+        serde_json::Value::String(string) => get_lit_typ(db, LitValue::String(string.clone()))
+          .get()
+          .into(),
+        serde_json::Value::Number(number) => get_lit_typ(db, LitValue::Number(number.to_string()))
+          .get()
+          .into(),
+        serde_json::Value::Bool(bool) => get_lit_typ(db, LitValue::Bool(*bool)).get().into(),
+        serde_json::Value::Null => get_null_typ(db).get().into(),
         _ => return None,
       };
       Some(LazyTyp::eager(typ))
@@ -74,7 +76,7 @@ fn parse_enum<'db>(
   if lazy_members.is_empty() {
     return None;
   }
-  Some(get_sum_typ(db, lazy_members).into())
+  Some(get_sum_typ(db, lazy_members).get().into())
 }
 
 fn parse_schema_union<'db>(
@@ -92,7 +94,7 @@ fn parse_schema_union<'db>(
   if members.len() == 1 {
     return members.into_iter().next()?.resolve(db);
   }
-  Some(get_sum_typ(db, members).into())
+  Some(get_sum_typ(db, members).get().into())
 }
 
 fn parse_typ_array<'db>(
@@ -119,12 +121,13 @@ fn parse_typ_array<'db>(
   if non_null.len() == 1 {
     let inner_typ = parse_typ_string(db, non_null[0], schema)?;
     if has_null {
-      let null_typ: TdTypEnum = get_null_typ(db).into();
+      let null_typ: TdTypEnum = get_null_typ(db).get().into();
       return Some(
         get_sum_typ(
           db,
           vec![LazyTyp::eager(inner_typ), LazyTyp::eager(null_typ)],
         )
+        .get()
         .into(),
       );
     }
@@ -141,19 +144,20 @@ fn parse_typ_array<'db>(
     return None;
   }
   if has_null {
-    members.push(LazyTyp::eager(get_null_typ(db).into()));
+    members.push(LazyTyp::eager(get_null_typ(db).get().into()));
   }
   if members.len() == 1 {
     return members.into_iter().next()?.resolve(db);
   }
-  Some(get_sum_typ(db, members).into())
+  Some(get_sum_typ(db, members).get().into())
 }
 
 // Check if any sum member resolves to null
 pub fn is_optional(db: &TypedownDatabase, typ: &TdTypEnum) -> bool {
   typ.as_td_sum_typ().is_some_and(|sum| {
     sum
-      .members(db)
+      .value(db)
+      .members
       .iter()
       .any(|member| member.resolve(db).is_some_and(|typ| typ.is_td_null_typ()))
   })
@@ -166,7 +170,9 @@ pub fn unwrap_optional<'db>(db: &'db TypedownDatabase, typ: TdTypEnum<'db>) -> T
   };
   // Filter out null members and return the single remaining type
   let non_null: Vec<_> = sum
-    .members(db)
+    .value(db)
+    .members
+    .clone()
     .into_iter()
     .filter(|member| !member.resolve(db).is_some_and(|typ| typ.is_td_null_typ()))
     .collect();
@@ -185,21 +191,23 @@ fn parse_typ_string<'db>(
   schema: &serde_json::Value,
 ) -> Option<TdTypEnum<'db>> {
   match typ_str {
-    "string" => Some(get_string_typ(db).into()),
-    "number" => Some(get_number_typ(db).into()),
-    "boolean" => Some(get_bool_typ(db).into()),
-    "math" => Some(get_math_typ(db).into()),
-    "date" => Some(get_date_typ(db).into()),
-    "datetime" => Some(get_datetime_typ(db).into()),
-    "time" => Some(get_time_typ(db).into()),
+    "string" => Some(get_string_typ(db).get().into()),
+    "number" => Some(get_number_typ(db).get().into()),
+    "boolean" => Some(get_bool_typ(db).get().into()),
+    "math" => Some(get_math_typ(db).get().into()),
+    "date" => Some(get_date_typ(db).get().into()),
+    "datetime" => Some(get_datetime_typ(db).get().into()),
+    "time" => Some(get_time_typ(db).get().into()),
     "array" => {
       // Parse element schema, instantiate list[T]
       let element = parse_json_schema(db, schema.get("items")?)?;
-      let list_typ: TdTypEnum = get_list_typ(db).into();
+      let list_typ: TdTypEnum = get_list_typ(db).get().into();
       Some(
         list_typ
           .instantiate(db, vec![LazyTyp::eager(element)])
-          .typ(db),
+          .value(db)
+          .typ
+          .clone(),
       )
     }
     "object" => {
@@ -209,15 +217,17 @@ fn parse_typ_string<'db>(
       {
         // additionalProperties is a schema -> dict[string, V]
         let value_typ = parse_json_schema(db, additional)?;
-        let string_typ: TdTypEnum = get_string_typ(db).into();
-        let dict_typ: TdTypEnum = get_dict_typ(db).into();
+        let string_typ: TdTypEnum = get_string_typ(db).get().into();
+        let dict_typ: TdTypEnum = get_dict_typ(db).get().into();
         Some(
           dict_typ
             .instantiate(
               db,
               vec![LazyTyp::eager(string_typ), LazyTyp::eager(value_typ)],
             )
-            .typ(db),
+            .value(db)
+            .typ
+            .clone(),
         )
       } else if let Some(props) = schema.get("properties").and_then(|prop| prop.as_object()) {
         // Named properties -> anonymous product type

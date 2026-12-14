@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use typedown_incremental::QueryDatabase;
 use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
@@ -754,9 +753,9 @@ pub static ICON_ENTRIES: &[IconEntry] = &[
   },
 ];
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_icon_module_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
-  let icon_type = get_icon_typ(db);
+  let icon_type = get_icon_typ(db).get();
   let mut fields = BTreeMap::new();
   for entry in ICON_ENTRIES {
     fields.insert(entry.name.to_string(), LazyTyp::eager(icon_type.into()));

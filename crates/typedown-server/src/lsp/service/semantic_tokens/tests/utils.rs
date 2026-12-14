@@ -20,16 +20,16 @@ pub(super) fn get_semantic_tokens_snapshot(content: &str) -> String {
   let path = root.join("file.td");
   let uri = path_to_uri(&path, "file");
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
   let file = File::new(
-    &db,
+    &mut db,
     FileHandle::Content(path.clone(), content.to_string(), FileMetadata::default()),
   );
-  let project = Project::new(&db, root, HashMap::from([(path, file)]), None);
+  let project = Project::new(&mut db, root, HashMap::from([(path, file)]), None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

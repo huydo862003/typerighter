@@ -43,8 +43,8 @@ pub fn deserialize_value<'db>(
             .and_then(|reference| reference.get("url"))
             .and_then(|url| url.as_str())?;
           let file = file_from_url(db, project, url)?;
-          let symbol = file_symbol(db, project, file).value(db)?;
-          return evaluate_resource(db, symbol).value(db);
+          let symbol = file_symbol(db, project, file).get().value(db).value?;
+          return evaluate_resource(db, symbol).get().value(db).value.clone();
         }
         Some("type") => {
           return deserialize_typ(db, project, &map).map(TdObjEnum::TdTypObj);
@@ -77,22 +77,25 @@ pub fn deserialize_value<'db>(
 
 /// Resolve a URL back to a project file by matching against each file's computed URL
 fn file_from_url(db: &TypedownDatabase, project: Project, url: &str) -> Option<File> {
-  let config = get_vault_config(db, project);
-  let base_path = config.base_path(db);
-  let root_dir = config.root_dir(db);
+  let config = get_vault_config(db, project).get();
+  let config_value = config.value(db);
+  let base_path = &config_value.base_path;
+  let root_dir = &config_value.root_dir;
+  let project_value = project.value(db);
 
-  for (path, file) in &*project.files(db) {
-    let handle = file.handle(db);
+  for (path, file) in &project_value.files {
+    let file_value = file.value(db);
+    let handle = &file_value.handle;
     let file_path = handle.path()?;
-    let relative = file_path.strip_prefix(&root_dir).unwrap_or(file_path);
+    let relative = file_path.strip_prefix(root_dir).unwrap_or(file_path);
     let relative_str = relative.to_string_lossy();
     let without_ext = strip_content_extension(&relative_str);
-    let file_url = prepend_base_path(&base_path, without_ext);
+    let file_url = prepend_base_path(base_path, without_ext);
     if file_url == url {
       return Some(*file);
     }
     // Also match asset URLs (with extension)
-    let asset_url = prepend_base_path(&base_path, &relative_str);
+    let asset_url = prepend_base_path(base_path, &relative_str);
     if asset_url == url {
       return Some(*file);
     }
@@ -123,11 +126,13 @@ fn schema_typ_by_name<'db>(
   project: Project,
   name: &str,
 ) -> Option<TdTypEnum<'db>> {
-  let config = get_vault_config(db, project);
-  let root_dir = config.root_dir(db);
+  let config = get_vault_config(db, project).get();
+  let config_value = config.value(db);
+  let root_dir = &config_value.root_dir;
+  let project_value = project.value(db);
 
-  for (path, file) in &*project.files(db) {
-    if !path.starts_with(&root_dir) || !is_typ_file(path) {
+  for (path, file) in &project_value.files {
+    if !path.starts_with(root_dir) || !is_typ_file(path) {
       continue;
     }
     let stem = path
@@ -137,8 +142,8 @@ fn schema_typ_by_name<'db>(
     if stem != name {
       continue;
     }
-    let symbol = file_symbol(db, project, *file).value(db)?;
-    return evaluate_typ(db, symbol).typ(db);
+    let symbol = file_symbol(db, project, *file).get().value(db).value?;
+    return evaluate_typ(db, symbol).get().value(db).typ.clone();
   }
   None
 }

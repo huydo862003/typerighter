@@ -1,11 +1,7 @@
 use std::collections::BTreeMap;
 use std::hash::Hash;
 
-use strum::FromRepr;
-use typedown_incremental::{
-  Decodable, Decoder, Encodable, Encoder, QueryDatabase, StableHash, StableHasher,
-};
-use typedown_incremental::{StableCompare, query_interned};
+use typedown_incremental::query_interned;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -16,7 +12,7 @@ use crate::db::types::{
 };
 
 /// Identifies the scope that created a bound variable
-#[derive(Debug, Clone, PartialEq, Eq, Hash, StableCompare)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Binder {
   BuiltinSchema(BuiltinSchemaKind),
   BuiltinFunc(NativeFuncKind),
@@ -24,75 +20,7 @@ pub enum Binder {
   Existential(ProjectRedNode),
 }
 
-#[derive(FromRepr)]
-#[repr(u8)]
-enum BinderTag {
-  BuiltinSchema = 0,
-  BuiltinFunc = 1,
-  Closure = 2,
-  Existential = 3,
-}
-
-impl StableHash for Binder {
-  fn stable_hash<DB: QueryDatabase + ?Sized>(&self, _db: &DB, hasher: &mut StableHasher) {
-    match self {
-      Binder::BuiltinSchema(kind) => {
-        0u8.hash(hasher);
-        (*kind as u8).hash(hasher);
-      }
-      Binder::BuiltinFunc(kind) => {
-        1u8.hash(hasher);
-        (*kind as u8).hash(hasher);
-      }
-      Binder::Closure(node) => {
-        2u8.hash(hasher);
-        node.hash(hasher);
-      }
-      Binder::Existential(node) => {
-        3u8.hash(hasher);
-        node.hash(hasher);
-      }
-    }
-  }
-}
-
-impl Encodable for Binder {
-  fn encode(&self, buffer: &mut Vec<u8>, encoder: &mut Encoder) {
-    match self {
-      Binder::BuiltinSchema(kind) => {
-        encoder.emit_u8(buffer, BinderTag::BuiltinSchema as u8);
-        (*kind as u8).encode(buffer, encoder);
-      }
-      Binder::BuiltinFunc(kind) => {
-        encoder.emit_u8(buffer, BinderTag::BuiltinFunc as u8);
-        kind.encode(buffer, encoder);
-      }
-      Binder::Closure(node) => {
-        encoder.emit_u8(buffer, BinderTag::Closure as u8);
-        node.encode(buffer, encoder);
-      }
-      Binder::Existential(node) => {
-        encoder.emit_u8(buffer, BinderTag::Existential as u8);
-        node.encode(buffer, encoder);
-      }
-    }
-  }
-}
-
-impl Decodable for Binder {
-  fn decode(data: &mut &[u8], decoder: &Decoder) -> Self {
-    match BinderTag::from_repr(decoder.read_u8(data)).expect("unknown Binder tag") {
-      BinderTag::BuiltinSchema => Binder::BuiltinSchema(
-        BuiltinSchemaKind::from_repr(u8::decode(data, decoder)).expect("unknown BuiltinSchemaKind"),
-      ),
-      BinderTag::BuiltinFunc => Binder::BuiltinFunc(NativeFuncKind::decode(data, decoder)),
-      BinderTag::Closure => Binder::Closure(ProjectRedNode::decode(data, decoder)),
-      BinderTag::Existential => Binder::Existential(ProjectRedNode::decode(data, decoder)),
-    }
-  }
-}
-
-#[query_interned]
+#[query_interned(TypedownDatabase)]
 pub struct TdBoundVariableTyp<'db> {
   pub binder: Binder,
   pub offset: usize,
@@ -102,13 +30,13 @@ pub struct TdBoundVariableTyp<'db> {
 
 impl<'db> TdBoundVariableTyp<'db> {
   fn resolve_bound(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    Self::upper_bound(*self, db).resolve(db)
+    self.value(db).upper_bound.resolve(db)
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdBoundVariableTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    let name = format!("T{}", Self::offset(*self, db));
+    let name = format!("T{}", self.value(db).offset);
     match self.resolve_bound(db) {
       Some(bound) if bound.as_td_obj_typ().is_none() => {
         format!("{} <: {}", name, bound.display_name(db))

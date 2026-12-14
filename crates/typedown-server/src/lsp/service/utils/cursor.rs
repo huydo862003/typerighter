@@ -25,15 +25,21 @@ pub struct CursorContext<'a> {
 
 impl<'a> CursorContext<'a> {
   pub fn new(analysis: &'a Analysis, uri: &Uri, position: Position) -> Option<Self> {
-    let db = &analysis.db;
+    let db = analysis.db.as_ref();
     let project = analysis.project;
 
     let path = uri_to_path(uri)?;
     let rope = analysis.file_rope(&path)?;
     let offset = lsp_position_to_byte_offset(&rope, position)?;
 
-    let file = *project.files(db).get(&path)?;
-    let root = parse_file(db, project, file).ast(db).node.clone();
+    let file = *project.value(db).files.clone().get(&path)?;
+    let root = parse_file(db, project, file)
+      .get()
+      .value(db)
+      .ast
+      .clone()
+      .node
+      .clone();
     let node = node_at_offset(root, offset.saturating_sub(1))?;
 
     Some(Self {

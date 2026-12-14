@@ -25,7 +25,7 @@ vault:
   root_dir: "vault"
 "#;
 
-  let db = TypedownDatabase {
+  let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
 
@@ -33,7 +33,7 @@ vault:
     (
       project_root.join("typedown.yaml"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           project_root.join("typedown.yaml"),
           nested_config.to_string(),
@@ -44,7 +44,7 @@ vault:
     (
       types_root.join("Person.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           types_root.join("Person.td"),
           SCHEMA_PERSON.to_string(),
@@ -55,7 +55,7 @@ vault:
     (
       types_root.join("Directory.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           types_root.join("Directory.td"),
           SCHEMA_DIRECTORY.to_string(),
@@ -66,7 +66,7 @@ vault:
     (
       vault_root.join("alice.td"),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(
           vault_root.join("alice.td"),
           CONTENT_ALICE.to_string(),
@@ -77,15 +77,15 @@ vault:
     (
       test_path.clone(),
       File::new(
-        &db,
+        &mut db,
         FileHandle::Content(test_path, content.to_string(), FileMetadata::default()),
       ),
     ),
   ]);
 
-  let project = Project::new(&db, project_root, files, None);
+  let project = Project::new(&mut db, project_root, files, None);
   let analysis = Analysis::new(
-    db,
+    Arc::new(db),
     project,
     Arc::new(HashMap::new()),
     Arc::new(HashMap::new()),

@@ -1,13 +1,12 @@
 // Shared schema template utilities for code actions and commands
 
-use typedown_incremental::StableCompare;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use typedown_lang::db::derived::name_resolver::members::members;
 use typedown_lang::db::types::typecheck::is_nullable;
 use typedown_lang::db::types::{
   LazyTyp, LitValue, Project, PropertyDescriptor, Scope, ScopeKind, SymbolKind, TdObjEnum,
-  TdTypEnum,
+  TdStaticTyp, TdTypEnum,
 };
 pub use typedown_lang::db::utils::slugify;
 
@@ -16,9 +15,17 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
   let scope = Scope::new(db, ScopeKind::Project(project));
 
   members(db, scope)
-    .members(db)
+    .get()
+    .value(db)
+    .members
+    .clone()
     .iter()
-    .filter(|(_, symbol)| matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(..)))
+    .filter(|(_, symbol)| {
+      matches!(
+        symbol.value(db).kind.clone(),
+        SymbolKind::UserDefinedSchema(..)
+      )
+    })
     .map(|(name, _)| {
       let template = build_template(db, project, name, None);
       // Strip the _type line and delimiters since init action adds those separately
@@ -37,9 +44,17 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
 pub fn collect_schema_names(db: &TypedownDatabase, project: Project) -> Vec<String> {
   let scope = Scope::new(db, ScopeKind::Project(project));
   let mut names: Vec<String> = members(db, scope)
-    .members(db)
+    .get()
+    .value(db)
+    .members
+    .clone()
     .iter()
-    .filter(|(_, symbol)| matches!(symbol.kind(db), SymbolKind::UserDefinedSchema(..)))
+    .filter(|(_, symbol)| {
+      matches!(
+        symbol.value(db).kind.clone(),
+        SymbolKind::UserDefinedSchema(..)
+      )
+    })
     .map(|(name, _)| name.clone())
     .collect();
   names.sort();
@@ -60,17 +75,20 @@ _type: {schema_name}
   );
 
   let typ = members(db, Scope::new(db, ScopeKind::Project(project)))
-    .members(db)
+    .get()
+    .value(db)
+    .members
+    .clone()
     .get(schema_name)
     .copied()
-    .and_then(|symbol| evaluate_typ(db, symbol).typ(db));
+    .and_then(|symbol| evaluate_typ(db, symbol).get().value(db).typ.clone());
 
   if let Some(schema) = typ.as_ref().and_then(|typ| typ.as_td_schema_typ()) {
     // Builtin metadata fields
     template.push_str(&format!("# _label: \"{schema_name}\"\n"));
     template.push_str("# _icon: icon.file\n");
 
-    for (field_name, descriptor) in schema.fields(db) {
+    for (field_name, descriptor) in schema.value(db).fields.clone() {
       // Pre-fill backward link field
       if let Some((link_field, link_path)) = backward_link
         && field_name == link_field
@@ -120,18 +138,18 @@ fn format_field_default(db: &TypedownDatabase, descriptor: &PropertyDescriptor) 
 // Format a runtime object as a frontmatter value string
 fn format_obj_value(db: &TypedownDatabase, obj: &TdObjEnum) -> String {
   if let Some(string_obj) = obj.as_td_string_obj() {
-    return format!(r#""{}""#, string_obj.value(db));
+    return format!(r#""{}""#, string_obj.value(db).value);
   }
   if let Some(number_obj) = obj.as_td_number_obj() {
-    let value = number_obj.value(db);
-    return if value.fract() == 0.0 {
-      format!("{}", value as i64)
+    let num = number_obj.value(db).value;
+    return if num.fract() == 0.0 {
+      format!("{}", num as i64)
     } else {
-      format!("{value}")
+      format!("{num}")
     };
   }
   if let Some(bool_obj) = obj.as_td_bool_obj() {
-    return if bool_obj.value(db) {
+    return if bool_obj.value(db).value {
       "true".to_string()
     } else {
       "false".to_string()
@@ -146,7 +164,7 @@ pub fn format_default_value(db: &TypedownDatabase, lazy: &LazyTyp) -> String {
     return r#""""#.to_string();
   };
   match typ {
-    TdTypEnum::TdLitTyp(lit) => match lit.value(db) {
+    TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
       LitValue::String(string) => format!(r#""{string}""#),
       _ => r#""""#.to_string(),
     },
@@ -159,8 +177,13 @@ pub fn format_default_value(db: &TypedownDatabase, lazy: &LazyTyp) -> String {
     TdTypEnum::TdSchemaTyp(_) => r#""""#.to_string(),
     TdTypEnum::TdListTyp(_) => "[]".to_string(),
     TdTypEnum::TdSumTyp(sum) => {
-      let mut members: Vec<_> = sum.members(db).into_iter().collect();
-      members.sort_by(|left_member, right_member| left_member.stable_cmp(db, right_member));
+      let mut members: Vec<_> = sum.value(db).members.clone().into_iter().collect();
+      members.sort_by(|left_member, right_member| {
+        left_member
+          .resolve(db)
+          .map(|typ| typ.display_name(db))
+          .cmp(&right_member.resolve(db).map(|typ| typ.display_name(db)))
+      });
       // Optional type: use non-null member's default
       let non_null: Vec<_> = members
         .iter()
@@ -178,7 +201,7 @@ pub fn format_default_value(db: &TypedownDatabase, lazy: &LazyTyp) -> String {
         .iter()
         .find_map(|member| {
           if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
-            && let LitValue::String(string) = lit.value(db)
+            && let LitValue::String(string) = &lit.value(db).value
           {
             return Some(format!("\"{string}\""));
           }

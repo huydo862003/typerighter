@@ -13,18 +13,17 @@ use crate::db::types::{
   CustomComponentEntry, CustomLayoutConfig, Project, TdObjEnum, VaultConfigResult,
 };
 use crate::syntax::diagnostic::TdDiagnostic;
-use typedown_incremental::QueryDatabase;
 
-#[query_derived]
+#[query_derived(TypedownDatabase)]
 pub fn get_vault_config<'db>(
   db: &'db TypedownDatabase,
   project: Project,
 ) -> VaultConfigResult<'db> {
-  let root = project.root_dir(db).clone();
-  let result = evaluate_config(db, project);
-  let diagnostics = result.diagnostics(db).to_vec();
+  let root = project.value(db).root_dir.clone();
+  let result = evaluate_config(db, project).get();
+  let diagnostics = result.value(db).diagnostics.to_vec();
 
-  let Some(obj) = result.value(db) else {
+  let Some(obj) = result.value(db).value.clone() else {
     return empty_config(db, &root, diagnostics);
   };
 
@@ -147,7 +146,11 @@ fn get_string_field<'db>(
   obj: &TdObjEnum<'db>,
   key: &str,
 ) -> Option<String> {
-  get_field(db, obj, key).and_then(|obj| obj.as_td_string_obj().map(|string| string.value(db)))
+  get_field(db, obj, key).and_then(|obj| {
+    obj
+      .as_td_string_obj()
+      .map(|string| string.value(db).value.clone())
+  })
 }
 
 fn get_nested_string_field<'db>(
@@ -194,8 +197,11 @@ fn extract_nav<'db>(
     };
     let title = get_string_field(db, &item, "title").unwrap_or_default();
     let link = get_string_field(db, &item, "link").unwrap_or_default();
-    let icon = get_field(db, &item, "icon")
-      .and_then(|object| object.as_td_icon_obj().map(|icon| icon.lucide_name(db)));
+    let icon = get_field(db, &item, "icon").and_then(|object| {
+      object
+        .as_td_icon_obj()
+        .map(|icon| icon.value(db).lucide_name.clone())
+    });
     if !title.is_empty() && !link.is_empty() {
       items.push((title, link, icon));
     }
@@ -228,14 +234,17 @@ fn extract_theme_components<'db>(
     };
 
     // String item: folder path to scan for .vue files
-    if let Some(path) = item.as_td_string_obj().map(|string| string.value(db)) {
+    if let Some(path) = item
+      .as_td_string_obj()
+      .map(|string| string.value(db).value.clone())
+    {
       entries.push(CustomComponentEntry::Dir { path });
       continue;
     }
 
     // Mapping item: single {name: source} entry
     if let Some(product) = item.as_td_product_obj() {
-      for key in product.fields(db).keys() {
+      for key in product.value(db).fields.keys() {
         if let Some(source) = get_string_field(db, &item, key) {
           entries.push(CustomComponentEntry::Explicit {
             name: key.clone(),
@@ -261,7 +270,10 @@ fn extract_theme_layout<'db>(
   };
 
   // String form: theme.layout = "./path/to/Layout.vue"
-  if let Some(path) = layout.as_td_string_obj().map(|string| string.value(db)) {
+  if let Some(path) = layout
+    .as_td_string_obj()
+    .map(|string| string.value(db).value.clone())
+  {
     return CustomLayoutConfig {
       component: Some(path),
       ..CustomLayoutConfig::default()
@@ -276,9 +288,9 @@ fn extract_theme_layout<'db>(
   if let Some(slots_obj) = get_field(db, &layout, "slots") {
     // Try as dict first (dynamic keys), then as product (typed fields)
     let keys: Vec<String> = if let Some(dict) = slots_obj.as_td_dict_obj() {
-      dict.entries(db).keys().cloned().collect()
+      dict.value(db).entries.keys().cloned().collect()
     } else if let Some(product) = slots_obj.as_td_product_obj() {
-      product.fields(db).keys().cloned().collect()
+      product.value(db).fields.keys().cloned().collect()
     } else {
       Vec::new()
     };

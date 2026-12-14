@@ -1,7 +1,7 @@
-use super::super::utils::*;
 use super::parse_expr;
 use crate::syntax::ast::{AstNode, ClosureExpr, SourceFile};
 use crate::syntax::red::RedNode;
+use crate::tests::utils::parse::*;
 use typedown_types::either::Either;
 
 /* nullary closures */
