@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn string_to_string_should_produce_same_value() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "str_method_call.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

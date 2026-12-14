@@ -50,7 +50,7 @@ pub fn render_obj(
       format!("blob(format={format_str:?})")
     }
     TdObjEnum::TdFuncObj(value) => {
-      let func_typ: TdTypEnum = get_func_typ(db, value.value(db).signature).into();
+      let func_typ: TdTypEnum = get_func_typ(db, value.value(db).signature).get().into();
       format!("func({})", func_typ.display_name(db))
     }
     TdObjEnum::TdTypObj(typ) => format!("type({})", format_typ(db, typ)),
@@ -153,8 +153,13 @@ fn render_either_obj<'db>(
   match entry {
     Either::Right(obj) => render_obj(db, &obj, visiting, sort_lists),
     Either::Left(node) => {
-      let scope = get_file_runtime_scope(db, node.project, node.file);
-      match evaluate_node(db, node, scope).value(db).value.as_ref() {
+      let scope = get_file_runtime_scope(db, node.project, node.file).get();
+      match evaluate_node(db, node, scope)
+        .get()
+        .value(db)
+        .value
+        .as_ref()
+      {
         Some(evaluated) => render_obj(db, evaluated, visiting, sort_lists),
         None => "<unevaluated>".to_string(),
       }

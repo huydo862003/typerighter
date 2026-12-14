@@ -30,7 +30,7 @@ fn parse_file_with_content_handle() {
       FileMetadata::default(),
     ),
   );
-  let result = parse_file(&db, project, file);
+  let result = parse_file(&db, project, file).get();
 
   assert!(
     SourceFile::cast(result.value(&db).ast.node.clone()).is_some(),
@@ -59,7 +59,7 @@ fn parse_file_with_path_handle() {
     &mut db,
     FileHandle::Path(fixture.path.clone(), FileMetadata::default()),
   );
-  let result = parse_file(&db, project, file);
+  let result = parse_file(&db, project, file).get();
 
   assert!(
     SourceFile::cast(result.value(&db).ast.node.clone()).is_some(),
@@ -94,7 +94,7 @@ fn parse_file_without_frontmatter_content_handle() {
       FileMetadata::default(),
     ),
   );
-  let result = parse_file(&db, project, file);
+  let result = parse_file(&db, project, file).get();
 
   assert!(
     SourceFile::cast(result.value(&db).ast.clone().node.clone()).is_some(),
@@ -125,7 +125,7 @@ fn parse_file_without_frontmatter_path_handle() {
     &mut db,
     FileHandle::Path(fixture.path.clone(), FileMetadata::default()),
   );
-  let result = parse_file(&db, project, file);
+  let result = parse_file(&db, project, file).get();
 
   assert!(
     SourceFile::cast(result.value(&db).ast.node.clone()).is_some(),

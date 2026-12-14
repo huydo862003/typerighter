@@ -66,15 +66,16 @@ pub fn typecheck<'db>(
         project_node.file,
         mapping.syntax().clone(),
       );
-      return typecheck(db, mapping_node);
+      return typecheck(db, mapping_node).get();
     }
     return TypecheckResult::new(db, vec![]);
   }
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let mut diagnostics = typ_result.value(db).diagnostics.clone();
 
   // Use expected type from schema if available, otherwise fall back to inferred type
   let declared_typ = match expected_node_typ(db, project_node.clone())
+    .get()
     .value(db)
     .typ
     .clone()
@@ -96,7 +97,7 @@ pub fn typecheck_with_expected<'db>(
   project_node: ProjectRedNode,
   expected_typ: &TdTypEnum<'db>,
 ) -> TypecheckResult<'db> {
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let mut diagnostics = typ_result.value(db).diagnostics.clone();
 
   diagnostics.extend(typecheck_body(db, project_node, expected_typ));
@@ -198,7 +199,7 @@ pub(crate) fn typecheck_body<'db>(
     Expr::ClosureExpr(closure) => {
       if let Some(body_expr) = closure.body() {
         let body_node = ProjectRedNode::new(project, file, body_expr.syntax().clone());
-        let typecheck_result = typecheck(db, body_node);
+        let typecheck_result = typecheck(db, body_node).get();
         diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
       }
     }
@@ -216,7 +217,7 @@ pub(crate) fn typecheck_body<'db>(
           && let Some(expr) = interp.expr()
         {
           let expr_node = ProjectRedNode::new(project, file, expr.syntax().clone());
-          let typecheck_result = typecheck(db, expr_node);
+          let typecheck_result = typecheck(db, expr_node).get();
           diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
         }
       }
@@ -234,6 +235,7 @@ pub(crate) fn typecheck_frontmatter(
   frontmatter: Option<YamlFrontmatter>,
 ) -> Vec<TdDiagnostic> {
   let mut diagnostics = check_custom_components(db, project_node.project, project_node.file)
+    .get()
     .value(db)
     .diagnostics
     .clone();
@@ -247,6 +249,7 @@ pub(crate) fn typecheck_frontmatter(
     );
     diagnostics.extend(
       typecheck(db, mapping_node)
+        .get()
         .value(db)
         .diagnostics
         .iter()
@@ -269,6 +272,7 @@ fn typecheck_md_body(
       let expr_node = ProjectRedNode::new(project, file, expr.syntax().clone());
       diagnostics.extend(
         typecheck(db, expr_node)
+          .get()
           .value(db)
           .diagnostics
           .iter()
@@ -327,7 +331,7 @@ fn check_mapping_fields<'db>(
   for (key, value_node) in entries {
     // _type and _extends require the value to resolve to a schema symbol
     if key == "_type" || key == "_extends" {
-      let resolved = referee(db, value_node.clone());
+      let resolved = referee(db, value_node.clone()).get();
       if let Some(symbol) = resolved.value(db).value
         && !symbol.value(db).kind.is_schema()
       {
@@ -346,11 +350,11 @@ fn check_mapping_fields<'db>(
     if let Some(field_lazy) = declared_fields.get(key) {
       if let Some(field_typ) = field_lazy.resolve(db) {
         // Recursively typecheck the field value
-        let typecheck_result = typecheck(db, value_node.clone());
+        let typecheck_result = typecheck(db, value_node.clone()).get();
         diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
 
         // Check synthesized type against expected field type
-        let value_result = actual_node_typ(db, value_node.clone());
+        let value_result = actual_node_typ(db, value_node.clone()).get();
         let is_optional = is_nullable(db, &field_typ);
 
         match value_result.value(db).typ.clone() {
@@ -453,7 +457,7 @@ fn check_tag<'db>(
   inner: ProjectRedNode,
 ) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
-  let inner_result = actual_node_typ(db, inner.clone());
+  let inner_result = actual_node_typ(db, inner.clone()).get();
   diagnostics.extend(inner_result.value(db).diagnostics.iter().cloned());
   if let Some(actual_typ) = inner_result.value(db).typ.clone()
     && !is_subtyp_of(db, &actual_typ, expected_typ)
@@ -476,7 +480,7 @@ fn check_call(
 ) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
 
-  let callee_result = actual_node_typ(db, callee.clone());
+  let callee_result = actual_node_typ(db, callee.clone()).get();
   diagnostics.extend(callee_result.value(db).diagnostics.iter().cloned());
 
   let callee_typ = match callee_result.value(db).typ.clone() {
@@ -486,7 +490,7 @@ fn check_call(
 
   let arg_typs: Vec<TdTypEnum> = args
     .iter()
-    .filter_map(|arg| actual_node_typ(db, arg.clone()).value(db).typ.clone())
+    .filter_map(|arg| actual_node_typ(db, arg.clone()).get().value(db).typ.clone())
     .collect();
 
   let (trimmed_offset, trimmed_len) = callee.node.trimmed_range();
@@ -518,7 +522,7 @@ fn check_call(
 
   // Typecheck provided args
   for (param, arg_node) in params.iter().zip(args.iter()) {
-    let arg_result = actual_node_typ(db, arg_node.clone());
+    let arg_result = actual_node_typ(db, arg_node.clone()).get();
     diagnostics.extend(arg_result.value(db).diagnostics.iter().cloned());
     if let Some(arg_typ) = arg_result.value(db).typ.clone()
       && !is_subtyp_of(db, &arg_typ, param)
@@ -534,7 +538,7 @@ fn check_call(
   }
 
   // Omitted trailing params are treated as null - check they all accept null
-  let null_typ: TdTypEnum = get_null_typ(db).into();
+  let null_typ: TdTypEnum = get_null_typ(db).get().into();
   let has_non_nullable_omitted = params
     .iter()
     .skip(args.len())
@@ -560,7 +564,7 @@ fn check_index(
 ) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
 
-  let expr_result = actual_node_typ(db, expr.clone());
+  let expr_result = actual_node_typ(db, expr.clone()).get();
   diagnostics.extend(expr_result.value(db).diagnostics.iter().cloned());
 
   let expr_typ = match expr_result.value(db).typ.clone() {
@@ -577,8 +581,8 @@ fn check_index(
   // If the base expr resolves to a type constructor (e.g. `list` in `list[string]`), use the generic type's arity instead of the metatype (TdTypTyp has arity 0)
   let expr_typ = if expr_type.arity(db) == 0
     && IdentLit::cast(expr.node.clone()).is_some()
-    && let Some(symbol) = referee(db, expr.clone()).value(db).value
-    && let Some(generic_typ) = evaluate_typ(db, symbol).value(db).typ.clone()
+    && let Some(symbol) = referee(db, expr.clone()).get().value(db).value
+    && let Some(generic_typ) = evaluate_typ(db, symbol).get().value(db).typ.clone()
     && generic_typ.arity(db) > 0
   {
     generic_typ
@@ -594,10 +598,10 @@ fn check_index(
   // List element access: index must be a number
   if expr_typ.is_td_list_typ() {
     for index_node in &indices {
-      let index_result = actual_node_typ(db, index_node.clone());
+      let index_result = actual_node_typ(db, index_node.clone()).get();
       diagnostics.extend(index_result.value(db).diagnostics.iter().cloned());
       if let Some(index_typ) = index_result.value(db).typ.clone() {
-        let number_typ = get_number_typ(db);
+        let number_typ = get_number_typ(db).get();
         if !is_subtyp_of(db, &index_typ, &number_typ.into()) {
           let (trimmed_offset, trimmed_len) = index_node.node.trimmed_range();
           diagnostics.push(
@@ -621,7 +625,7 @@ fn check_index(
       .and_then(|lazy_typ| lazy_typ.resolve(db))
     {
       for index_node in &indices {
-        let index_result = actual_node_typ(db, index_node.clone());
+        let index_result = actual_node_typ(db, index_node.clone()).get();
         diagnostics.extend(index_result.value(db).diagnostics.iter().cloned());
         if let Some(index_typ) = index_result.value(db).typ.clone()
           && !is_subtyp_of(db, &index_typ, &key_typ)
@@ -642,10 +646,10 @@ fn check_index(
   // String indexing is valid: index must be a number
   if expr_typ.is_td_string_typ() {
     for index_node in &indices {
-      let index_result = actual_node_typ(db, index_node.clone());
+      let index_result = actual_node_typ(db, index_node.clone()).get();
       diagnostics.extend(index_result.value(db).diagnostics.iter().cloned());
       if let Some(index_typ) = index_result.value(db).typ.clone() {
-        let number_typ = get_number_typ(db);
+        let number_typ = get_number_typ(db).get();
         if !is_subtyp_of(db, &index_typ, &number_typ.into()) {
           let (trimmed_offset, trimmed_len) = index_node.node.trimmed_range();
           diagnostics.push(
@@ -671,17 +675,17 @@ fn check_index(
 fn check_prefix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
 
-  let typecheck_result = typecheck(db, operand.clone());
+  let typecheck_result = typecheck(db, operand.clone()).get();
   diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
 
-  let operand_result = actual_node_typ(db, operand.clone());
+  let operand_result = actual_node_typ(db, operand.clone()).get();
   let operand_typ = match operand_result.value(db).typ.clone() {
     Some(typ) => typ,
     None => return diagnostics,
   };
 
   let expected_typ: TdTypEnum = match op {
-    "-" | "+" => get_number_typ(db).into(),
+    "-" | "+" => get_number_typ(db).get().into(),
     // ~ is logical not: accepts any type (only null and false are falsy)
     "~" => return diagnostics,
     _ => return diagnostics,
@@ -703,11 +707,11 @@ fn check_prefix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Vec
 
 fn check_postfix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
-  let typecheck_result = typecheck(db, operand.clone());
+  let typecheck_result = typecheck(db, operand.clone()).get();
   diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
 
   if op == "?" {
-    let operand_result = actual_node_typ(db, operand.clone());
+    let operand_result = actual_node_typ(db, operand.clone()).get();
     if let Some(operand_typ) = operand_result.value(db).typ.clone()
       && !operand_typ.is_typ(db)
     {
@@ -733,18 +737,26 @@ fn check_binary(
 ) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
 
-  let typecheck_left = typecheck(db, left.clone());
+  let typecheck_left = typecheck(db, left.clone()).get();
   diagnostics.extend(typecheck_left.value(db).diagnostics.iter().cloned());
-  let typecheck_right = typecheck(db, right.clone());
+  let typecheck_right = typecheck(db, right.clone()).get();
   diagnostics.extend(typecheck_right.value(db).diagnostics.iter().cloned());
 
-  let left_typ_result = actual_node_typ(db, left.clone()).value(db).typ.clone();
-  let right_typ_result = actual_node_typ(db, right.clone()).value(db).typ.clone();
+  let left_typ_result = actual_node_typ(db, left.clone())
+    .get()
+    .value(db)
+    .typ
+    .clone();
+  let right_typ_result = actual_node_typ(db, right.clone())
+    .get()
+    .value(db)
+    .typ
+    .clone();
 
   match op {
     // Arithmetic: both operands must be number
     "+" | "-" | "*" | "/" | "%" | "**" => {
-      let number_typ: TdTypEnum = get_number_typ(db).into();
+      let number_typ: TdTypEnum = get_number_typ(db).get().into();
       if let Some(left_typ) = &left_typ_result
         && !is_subtyp_of(db, left_typ, &number_typ)
       {
@@ -772,7 +784,7 @@ fn check_binary(
     }
     // Logical: both operands must be boolean
     "&&" | "||" => {
-      let bool_typ: TdTypEnum = get_bool_typ(db).into();
+      let bool_typ: TdTypEnum = get_bool_typ(db).get().into();
       if let Some(left_typ) = &left_typ_result
         && !is_subtyp_of(db, left_typ, &bool_typ)
       {
@@ -826,11 +838,11 @@ fn check_sequence<'db>(
 
   for item in items {
     // Recursively typecheck each item
-    let typcheck_result = typecheck(db, item.clone());
+    let typcheck_result = typecheck(db, item.clone()).get();
     diagnostics.extend(typcheck_result.value(db).diagnostics.iter().cloned());
 
     // Check item type against element type
-    let item_result = actual_node_typ(db, item.clone());
+    let item_result = actual_node_typ(db, item.clone()).get();
     if let Some(item_typ) = item_result.value(db).typ.clone()
       && !is_subtyp_of(db, &item_typ, &element_typ)
     {

@@ -44,7 +44,7 @@ pub fn get_schema_label(
   schema: Option<&str>,
 ) -> Option<String> {
   let name = schema?;
-  let members = schema_members(db, project);
+  let members = schema_members(db, project).get();
   let symbol = members.value(db).members.get(name).copied()?;
   if let SymbolKind::UserDefinedSchema(_, file) = symbol.value(db).kind.clone() {
     Some(resolve_schema_label(db, project, file))
@@ -54,7 +54,7 @@ pub fn get_schema_label(
 }
 
 pub fn build_site_config(db: &TypedownDatabase, project: Project) -> TdSiteConfig {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root = &project.value(db).root_dir;
   let root_dir = &config.value(db).root_dir;
   let base_path = &config.value(db).base_path;

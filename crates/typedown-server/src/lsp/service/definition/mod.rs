@@ -44,6 +44,7 @@ fn resolve_reference_link_definition(
 ) -> Option<GotoDefinitionResponse> {
   let reference_link = find_ancestor(node, SyntaxKind::MdReferenceLink)?;
   let symbol = referee(db, ProjectRedNode::new(project, file, reference_link))
+    .get()
     .value(db)
     .value?;
   let SymbolKind::DocumentReferenceLink(_, _, ref definition_node, _) = symbol.value(db).kind
@@ -73,7 +74,7 @@ fn resolve_reference_link_target(
   if is_external_url(&url) {
     return None;
   }
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_directory = &config.value(db).root_dir;
   let source_directory = path.parent().unwrap_or(root_directory);
   let target_path = resolve_md_link_path(
@@ -105,7 +106,12 @@ pub fn resolve_definition(
   let offset = lsp_position_to_byte_offset(&rope, params.text_document_position_params.position)?;
 
   let file = *project.value(db).files.clone().get(&path)?;
-  let root = parse_file(db, project, file).value(db).ast.node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let lookup = offset.saturating_sub(1);
   let node = node_at_offset(root, lookup)?;
 
@@ -159,7 +165,7 @@ pub fn resolve_definition(
   // Identifier or type reference: resolve via referee
   let expr = get_nearest_expr_ancestor(&node)?;
   let project_node = ProjectRedNode::new(project, file, expr.syntax().clone());
-  let symbol = referee(db, project_node).value(db).value?;
+  let symbol = referee(db, project_node).get().value(db).value?;
 
   let target_file = match symbol.value(db).kind {
     SymbolKind::UserDefinedSchema(_, target_file)
@@ -213,7 +219,11 @@ fn resolve_field_key_definition(
 
   // Resolve the schema and walk the _extends chain to find the file that defines the field
   let scope = Scope::new(db, ScopeKind::Project(project));
-  let symbol = *members(db, scope).value(db).members.get(&schema_name)?;
+  let symbol = *members(db, scope)
+    .get()
+    .value(db)
+    .members
+    .get(&schema_name)?;
   let (schema_file, field_offset) =
     find_field_in_schema_chain(db, project, symbol, &key_text, &scope)?;
 
@@ -252,6 +262,7 @@ fn find_field_in_schema_chain(
 
   // Check if this schema file directly defines the field
   let root = parse_file(db, project, schema_file)
+    .get()
     .value(db)
     .ast
     .node
@@ -264,7 +275,11 @@ fn find_field_in_schema_chain(
   let extends_entry = find_entry_by_key(&root, "_extends")?;
   let extends_name = get_entry_value_text(&extends_entry)?;
 
-  let parent_symbol = *members(db, *scope).value(db).members.get(&extends_name)?;
+  let parent_symbol = *members(db, *scope)
+    .get()
+    .value(db)
+    .members
+    .get(&extends_name)?;
   find_field_in_schema_chain(db, project, parent_symbol, field_name, scope)
 }
 
@@ -327,7 +342,7 @@ fn resolve_component_definition(
   let pascal = kebab_to_pascal(&component_name);
 
   let contract_file = project.value(db).custom_component_contract?;
-  let contract = get_component_contract(db, contract_file);
+  let contract = get_component_contract(db, contract_file).get();
   let entries = &contract.value(db).entries;
   let entry = entries
     .iter()
@@ -363,6 +378,7 @@ fn resolve_wiki_link_definition(
 ) -> Option<GotoDefinitionResponse> {
   let wiki_link_node = find_ancestor(node, SyntaxKind::MdWikiLink)?;
   let symbol = referee(db, ProjectRedNode::new(project, file, wiki_link_node))
+    .get()
     .value(db)
     .value?;
 
@@ -420,7 +436,7 @@ fn resolve_markdown_link_definition(
     return None;
   }
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
   let base_path = config.value(db).base_path.clone();
   let file_dir = file.value(db).handle.path()?.parent()?.to_path_buf();
@@ -467,7 +483,7 @@ fn get_fref_target(
     && let Some(path_string) =
       StringLit::cast(first_arg.syntax().clone()).and_then(|string| string.plain_value())
   {
-    let config = get_vault_config(db, project);
+    let config = get_vault_config(db, project).get();
     let root_dir = &config.value(db).root_dir;
     let file_dir = file.value(db).handle.path()?.parent()?.to_path_buf();
     // Resolve_fref_path handles ./ ../ and / prefixed paths
@@ -487,6 +503,7 @@ fn resolve_footnote_definition(
 ) -> Option<GotoDefinitionResponse> {
   let reference_node = find_ancestor(node, SyntaxKind::MdFootnoteRef)?;
   let symbol = referee(db, ProjectRedNode::new(project, file, reference_node))
+    .get()
     .value(db)
     .value?;
 

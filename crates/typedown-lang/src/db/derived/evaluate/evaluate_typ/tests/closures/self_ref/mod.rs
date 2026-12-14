@@ -13,10 +13,11 @@ use crate::tests::utils::obj::render_obj;
 fn closure_self_ref_should_evaluate_using_defining_file_scope() {
   let (db, project, target_file) = load_local_vault(file!(), "fixture", "closure_self_ref.td");
   let symbol = file_symbol(&db, project, target_file)
+    .get()
     .value(&db)
     .value
     .expect("file_symbol should return a symbol");
-  let result = evaluate_resource(&db, symbol);
+  let result = evaluate_resource(&db, symbol).get();
   let value_str = match result.value(&db).value.as_ref() {
     Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),
     None => "none".to_string(),

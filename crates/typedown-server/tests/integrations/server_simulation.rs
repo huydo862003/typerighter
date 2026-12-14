@@ -18,9 +18,9 @@ pub fn run_rpc_queries(db: &TypedownDatabase, project: Project) {
     if path.extension().and_then(|extension| extension.to_str()) != Some("td") {
       continue;
     }
-    let _ = parse_file(db, project, *file);
-    if let Some(symbol) = file_symbol(db, project, *file).value(db).value {
-      let _ = evaluate_resource(db, symbol);
+    let _ = parse_file(db, project, *file).get();
+    if let Some(symbol) = file_symbol(db, project, *file).get().value(db).value {
+      let _ = evaluate_resource(db, symbol).get();
       if let Some(exported) = export_page_resource_html(db, project, *file) {
         assert!(
           !exported.header.is_null(),
@@ -46,16 +46,16 @@ pub fn run_lsp_queries(db: &TypedownDatabase, project: Project) {
     if path.extension().and_then(|extension| extension.to_str()) != Some("td") {
       continue;
     }
-    let parse_result = parse_file(db, project, *file);
+    let parse_result = parse_file(db, project, *file).get();
     assert!(
       !parse_result.value(db).ast.text().is_empty(),
       "parse result should have content for {}",
       path.display()
     );
     let root = parse_result.value(db).ast.node.clone();
-    let _ = typecheck(db, ProjectRedNode::new(project, *file, root));
-    if let Some(symbol) = file_symbol(db, project, *file).value(db).value {
-      let _ = evaluate_resource(db, symbol);
+    let _ = typecheck(db, ProjectRedNode::new(project, *file, root)).get();
+    if let Some(symbol) = file_symbol(db, project, *file).get().value(db).value {
+      let _ = evaluate_resource(db, symbol).get();
     }
     file_count += 1;
   }

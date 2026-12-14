@@ -57,12 +57,16 @@ fn find_closure_bodies(
 #[test]
 fn scope_for_file_hir_returns_file_scope() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "valid_person.td");
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
 
-  let file_scope = scope(&db, root_node);
+  let file_scope = scope(&db, root_node).get();
   assert!(matches!(file_scope.value(&db).kind, ScopeKind::File(..)));
 
-  let parent = parent_scope(&db, file_scope).value(&db).value.unwrap();
+  let parent = parent_scope(&db, file_scope)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   assert!(matches!(parent.value(&db).kind, ScopeKind::Project(..)));
 }
 
@@ -88,10 +92,14 @@ fn: (a, b) -> a + b
   let body_expr = closure.body().expect("expected closure body");
   let body_node = ProjectRedNode::new(project, file, body_expr.syntax().clone());
 
-  let inner_scope = scope(&db, body_node);
+  let inner_scope = scope(&db, body_node).get();
   assert!(matches!(inner_scope.value(&db).kind, ScopeKind::Func(..)));
 
-  let parent = parent_scope(&db, inner_scope).value(&db).value.unwrap();
+  let parent = parent_scope(&db, inner_scope)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   assert!(matches!(parent.value(&db).kind, ScopeKind::File(..)));
 }
 
@@ -118,7 +126,7 @@ fn: (x) -> (y) -> x + y
     .last()
     .expect("expected inner closure body");
 
-  let inner_scope = scope(&db, inner_body);
+  let inner_scope = scope(&db, inner_body).get();
   let _ = inner_scope.runtime_scope(&db);
 }
 
@@ -142,7 +150,7 @@ age: 30
     .map(|(_, value)| value.clone())
     .expect("expected title field");
 
-  let yaml_scope = scope(&db, title_node);
+  let yaml_scope = scope(&db, title_node).get();
   assert!(matches!(
     yaml_scope.value(&db).kind,
     ScopeKind::File(yaml_project, yaml_file) if yaml_project == project && yaml_file == file
@@ -169,7 +177,7 @@ Hello world ${(a, b) -> a + b}
   let md_node = ProjectRedNode::new(project, file, md_body.syntax().clone());
 
   // The MdBody node itself has File scope
-  let md_scope = scope(&db, md_node);
+  let md_scope = scope(&db, md_node).get();
   assert!(matches!(
     md_scope.value(&db).kind,
     ScopeKind::File(md_project, md_file) if md_project == project && md_file == file
@@ -178,7 +186,7 @@ Hello world ${(a, b) -> a + b}
   // Find closure body inside markdown body
   let body_node = find_first_closure_body(project, file, &md_body.syntax().clone())
     .expect("expected closure in markdown body");
-  let interp_fn_scope = scope(&db, body_node);
+  let interp_fn_scope = scope(&db, body_node).get();
   assert!(matches!(
     interp_fn_scope.value(&db).kind,
     ScopeKind::Func(..)
@@ -219,7 +227,7 @@ outer: (a) -> (b) -> a + b
   let innermost_body = ProjectRedNode::new(project, file, inner_body_expr.syntax().clone());
 
   // Innermost scope is Fn scope for inner_closure
-  let inner_scope = scope(&db, innermost_body);
+  let inner_scope = scope(&db, innermost_body).get();
   let inner_scope_value = match inner_scope.value(&db).kind.clone() {
     ScopeKind::Func(_, _, value) => value,
     _ => panic!("expected Fn scope for inner closure"),
@@ -227,7 +235,11 @@ outer: (a) -> (b) -> a + b
   assert_eq!(inner_scope_value, inner_closure_node);
 
   // Parent of inner scope is Func scope for outer_closure
-  let outer_scope = parent_scope(&db, inner_scope).value(&db).value.unwrap();
+  let outer_scope = parent_scope(&db, inner_scope)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   let outer_scope_value = match outer_scope.value(&db).kind.clone() {
     ScopeKind::Func(_, _, value) => value,
     _ => panic!("expected Fn scope for outer closure"),
@@ -235,7 +247,11 @@ outer: (a) -> (b) -> a + b
   assert_eq!(outer_scope_value, outer_closure_node);
 
   // Parent of outer scope is File scope
-  let file_scope = parent_scope(&db, outer_scope).value(&db).value.unwrap();
+  let file_scope = parent_scope(&db, outer_scope)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   assert!(matches!(
     file_scope.value(&db).kind,
     ScopeKind::File(parent_project, parent_file) if parent_project == project && parent_file == file
@@ -277,7 +293,7 @@ ${(a) -> (b) -> a + b}
   let innermost_body = bodies[1].clone();
 
   // Innermost scope is Fn scope for inner_closure
-  let inner_scope = scope(&db, innermost_body);
+  let inner_scope = scope(&db, innermost_body).get();
   let inner_scope_value = match inner_scope.value(&db).kind.clone() {
     ScopeKind::Func(_, _, value) => value,
     _ => panic!("expected Fn scope for inner closure"),
@@ -285,7 +301,11 @@ ${(a) -> (b) -> a + b}
   assert_eq!(inner_scope_value, inner_closure_node);
 
   // Parent of inner scope is Fn scope for outer_closure
-  let outer_scope = parent_scope(&db, inner_scope).value(&db).value.unwrap();
+  let outer_scope = parent_scope(&db, inner_scope)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   let outer_scope_value = match outer_scope.value(&db).kind.clone() {
     ScopeKind::Func(_, _, value) => value,
     _ => panic!("expected Fn scope for outer closure"),
@@ -293,7 +313,11 @@ ${(a) -> (b) -> a + b}
   assert_eq!(outer_scope_value, outer_closure_node);
 
   // Parent of outer scope is File scope
-  let file_scope = parent_scope(&db, outer_scope).value(&db).value.unwrap();
+  let file_scope = parent_scope(&db, outer_scope)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   assert!(matches!(
     file_scope.value(&db).kind,
     ScopeKind::File(parent_project, parent_file) if parent_project == project && parent_file == file

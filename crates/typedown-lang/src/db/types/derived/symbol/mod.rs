@@ -201,11 +201,11 @@ impl<'db> Scope {
 
   pub fn runtime_scope(&self, db: &'db TypedownDatabase) -> RuntimeScope<'db> {
     match self.value(db).kind {
-      ScopeKind::Builtin(project) => get_builtin_runtime_scope(db, project),
-      ScopeKind::Project(project) => get_project_runtime_scope(db, project),
-      ScopeKind::File(project, file) => get_file_runtime_scope(db, project, file),
+      ScopeKind::Builtin(project) => get_builtin_runtime_scope(db, project).get(),
+      ScopeKind::Project(project) => get_project_runtime_scope(db, project).get(),
+      ScopeKind::File(project, file) => get_file_runtime_scope(db, project, file).get(),
       ScopeKind::Func(project, file, _) => {
-        let scope = parent_scope(db, *self);
+        let scope = parent_scope(db, *self).get();
         let parent_static = scope.value(db).value;
         if let Some(parent) = parent_static
           && matches!(parent.value(db).kind, ScopeKind::Func(..))
@@ -214,7 +214,7 @@ impl<'db> Scope {
             "Cannot construct static RuntimeScope<'db> for a nested closure scope. Nested closures require the dynamic defining RuntimeScope<'db> captured when the closure instance was created"
           );
         }
-        let parent = get_file_runtime_scope(db, project, file);
+        let parent = get_file_runtime_scope(db, project, file).get();
         RuntimeScope::new(db, *self, vec![], Some(Box::new(parent)))
       }
     }

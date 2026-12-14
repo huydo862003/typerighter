@@ -7,8 +7,8 @@ use dashmap::DashMap;
 
 use crate::DependencyId;
 use crate::storage::DEPENDENCY_ARENA;
-pub use rayon::spawn;
 pub use rayon::in_place_scope;
+pub use rayon::spawn;
 
 /// Per-storage latches for waking threads waiting on in-flight queries
 #[derive(Default)]

@@ -33,7 +33,7 @@ pub fn typecheck_schema<'db>(
         project_node.file,
         mapping.syntax().clone(),
       );
-      return typecheck(db, mapping_node);
+      return typecheck(db, mapping_node).get();
     }
     return TypecheckResult::new(db, vec![]);
   }
@@ -47,10 +47,11 @@ pub fn typecheck_schema<'db>(
   }
 
   // 4. Other nodes (expressions, nested mappings): standard typecheck flow
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let mut diagnostics = typ_result.value(db).diagnostics.clone();
 
   let declared_typ = match expected_node_typ(db, project_node.clone())
+    .get()
     .value(db)
     .typ
     .clone()
@@ -79,7 +80,7 @@ fn typecheck_schema_top_level<'db>(
 
     // 1. Validate _type/_extends resolve to schema symbols
     if key == "_type" || key == "_extends" {
-      let resolved = referee(db, value_node.clone());
+      let resolved = referee(db, value_node.clone()).get();
       if let Some(symbol) = resolved.value(db).value
         && !symbol.value(db).kind.is_schema()
       {
@@ -131,7 +132,7 @@ fn typecheck_schema_top_level<'db>(
     }
 
     // 3. Other entries: recurse normally
-    let result = typecheck(db, value_node.clone());
+    let result = typecheck(db, value_node.clone()).get();
     diagnostics.extend(result.value(db).diagnostics.iter().cloned());
   }
 
@@ -150,14 +151,15 @@ fn typecheck_descriptor_fields(
 
   for (field_key, field_value_node) in &fields {
     // 1. Recurse into value to catch body errors (e.g., 1 + true)
-    let typecheck_result = typecheck(db, field_value_node.clone());
+    let typecheck_result = typecheck(db, field_value_node.clone()).get();
     diagnostics.extend(typecheck_result.value(db).diagnostics.iter().cloned());
 
     // 2. Check actual type against expected type
-    let actual_result = actual_node_typ(db, field_value_node.clone());
+    let actual_result = actual_node_typ(db, field_value_node.clone()).get();
     diagnostics.extend(actual_result.value(db).diagnostics.iter().cloned());
 
     let expected_typ = expected_node_typ(db, field_value_node.clone())
+      .get()
       .value(db)
       .typ
       .clone();

@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn vault_query_count_should_return_matching_resource_count() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "vault_query_count.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

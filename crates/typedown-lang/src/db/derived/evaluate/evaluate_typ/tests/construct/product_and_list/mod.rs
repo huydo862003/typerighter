@@ -16,8 +16,12 @@ use crate::tests::utils::obj::render_obj;
 #[test]
 fn product_typ_should_construct_from_mapping_node() {
   let (db, project, target_file) = load_local_vault(file!(), "fixture", "valid_person.td");
-  let root = parse_file(&db, project, target_file).value(&db).ast.clone();
-  let scope = get_file_runtime_scope(&db, project, target_file);
+  let root = parse_file(&db, project, target_file)
+    .get()
+    .value(&db)
+    .ast
+    .clone();
+  let scope = get_file_runtime_scope(&db, project, target_file).get();
   let mut diagnostics = vec![];
   let value_str = match construct_from_node(&db, root, scope, &mut diagnostics) {
     Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
@@ -45,8 +49,8 @@ fn product_typ_should_construct_from_mapping_node() {
 fn list_typ_should_construct_from_matching_items() {
   let mut db = make_db();
   let project = make_project(&mut db);
-  let list_num = TdTypEnum::from(get_list_typ(&db))
-    .instantiate(&db, vec![LazyTyp::eager(get_number_typ(&db).into())]);
+  let list_num = TdTypEnum::from(get_list_typ(&db).get())
+    .instantiate(&db, vec![LazyTyp::eager(get_number_typ(&db).get().into())]);
   let items: Vec<TdObjEnum> = [1.0, 2.0]
     .iter()
     .map(|value| TdNumberObj::new(&db, *value).into())

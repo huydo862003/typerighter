@@ -11,10 +11,11 @@ use crate::tests::utils::typecheck::render_subtype_relation;
 fn extends_should_inherit_parent_fields() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Student.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: Student
@@ -27,10 +28,11 @@ diagnostics: (none)"#
 fn extends_should_set_parent_typ_to_declared_schema() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Student.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: Student

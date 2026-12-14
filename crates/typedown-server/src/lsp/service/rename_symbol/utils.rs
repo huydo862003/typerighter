@@ -222,6 +222,7 @@ fn find_reference_link_label_at_offset(
   offset: usize,
 ) -> Option<(RedNode, String)> {
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()
@@ -264,6 +265,7 @@ pub fn rename_reference_link_label(
   }
   let (_, target_label) = find_reference_link_label_at_offset(db, project, file, offset)?;
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()
@@ -325,6 +327,7 @@ pub fn heading_at_offset(
   let symbol = find_heading_symbol_at_offset(db, project, file, offset)?;
 
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()
@@ -367,6 +370,7 @@ pub fn block_id_at_offset(
   let symbol = find_block_id_symbol_at_offset(db, project, file, offset)?;
 
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()

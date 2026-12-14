@@ -13,18 +13,18 @@ use crate::tests::utils::typ::format_typ;
 fn builtin_typs_should_display_canonical_names() {
   let db = make_db();
   let typs: Vec<TdTypEnum<'_>> = vec![
-    get_string_typ(&db).into(),
-    get_number_typ(&db).into(),
-    get_bool_typ(&db).into(),
-    get_date_typ(&db).into(),
-    get_datetime_typ(&db).into(),
-    get_time_typ(&db).into(),
-    get_list_typ(&db).into(),
-    get_dict_typ(&db).into(),
-    get_typ_typ(&db).into(),
-    get_schema_meta_typ(&db).into(),
-    get_never_typ(&db).into(),
-    get_null_typ(&db).into(),
+    get_string_typ(&db).get().into(),
+    get_number_typ(&db).get().into(),
+    get_bool_typ(&db).get().into(),
+    get_date_typ(&db).get().into(),
+    get_datetime_typ(&db).get().into(),
+    get_time_typ(&db).get().into(),
+    get_list_typ(&db).get().into(),
+    get_dict_typ(&db).get().into(),
+    get_typ_typ(&db).get().into(),
+    get_schema_meta_typ(&db).get().into(),
+    get_never_typ(&db).get().into(),
+    get_null_typ(&db).get().into(),
   ];
   let output = typs
     .into_iter()

@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn default_field_should_evaluate_to_default_value() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "default_resource.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

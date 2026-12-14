@@ -125,6 +125,7 @@ impl<'db> LazyTyp<'db> {
       LazyTyp::Eager(typ) => Some(typ.clone()),
       LazyTyp::Lazy(symbol, bindings) => {
         let base = evaluate_typ_unvalidated(db, *symbol)
+          .get()
           .value(db)
           .typ
           .clone()?;

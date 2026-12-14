@@ -10,10 +10,12 @@ use std::collections::HashSet;
 fn circular_fref_should_allow_lazy_field_access() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "circular_a.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
   let root = evaluate_resource(&db, symbol)
+    .get()
     .value(&db)
     .value
     .as_ref()

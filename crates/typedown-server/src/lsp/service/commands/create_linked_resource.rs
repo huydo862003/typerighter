@@ -78,7 +78,7 @@ pub fn execute(
 
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
 
   let target_dir =
@@ -246,13 +246,14 @@ fn find_nearest_schema_directory(
     if !path.starts_with(root_dir) {
       continue;
     }
-    let Some(symbol) = file_symbol(db, project, *file).value(db).value else {
+    let Some(symbol) = file_symbol(db, project, *file).get().value(db).value else {
       continue;
     };
     if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedResource(_, _)) {
       continue;
     }
     if get_symbol_typ(db, symbol)
+      .get()
       .value(db)
       .typ
       .clone()
@@ -287,11 +288,12 @@ fn resolve_backward_link_field(
 ) -> Option<String> {
   let scope = Scope::new(db, ScopeKind::Project(project));
   let symbol = *members(db, scope)
+    .get()
     .value(db)
     .members
     .clone()
     .get(target_schema)?;
-  let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
+  let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
 
   for (field_name, descriptor) in schema.value(db).fields.clone() {

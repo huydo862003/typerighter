@@ -9,10 +9,11 @@ use crate::tests::utils::typ::format_typ_result;
 fn pipe_enum_schema_should_resolve_all_field_variants() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/WithPipeEnum.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: WithPipeEnum

@@ -40,10 +40,15 @@ fn find_ident_node(node: &RedNode, target_name: &str) -> Option<RedNode> {
 #[test]
 fn fref_resolves_to_target_resource_symbol() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "with_fref.td");
-  let root = parse_file(&db, project, file).value(&db).ast.node.clone();
+  let root = parse_file(&db, project, file)
+    .get()
+    .value(&db)
+    .ast
+    .node
+    .clone();
   let call_node = find_call_node(&root).expect("should find fref call in AST");
   let project_node = ProjectRedNode::new(project, file, call_node);
-  let resolved = referee(&db, project_node);
+  let resolved = referee(&db, project_node).get();
   let symbol = resolved
     .value(&db)
     .value
@@ -60,13 +65,14 @@ fn fref_resolves_to_target_resource_symbol() {
 fn fref_relative_path_resolves_from_source_file_directory() {
   let (db, project, source_file) = load_local_vault(file!(), "fixture", "subdir/relative_fref.td");
   let root = parse_file(&db, project, source_file)
+    .get()
     .value(&db)
     .ast
     .node
     .clone();
   let call_node = find_call_node(&root).expect("should find fref call in AST");
   let project_node = ProjectRedNode::new(project, source_file, call_node);
-  let resolved = referee(&db, project_node);
+  let resolved = referee(&db, project_node).get();
   let symbol = resolved
     .value(&db)
     .value
@@ -90,7 +96,7 @@ value: fref("./nonexistent.td")
   let red_root = RedNode::new_root(root.as_node().unwrap().clone());
   let call_node = find_call_node(&red_root).expect("should find fref call");
   let project_node = ProjectRedNode::new(project, file, call_node);
-  let resolved = referee(&db, project_node);
+  let resolved = referee(&db, project_node).get();
   assert!(
     resolved.value(&db).value.is_none(),
     "nonexistent path should not resolve"
@@ -112,6 +118,7 @@ fn: (a, b) -> a + b
   let a_node = find_ident_node(&red_root, "a").expect("should find ident 'a'");
   let project_node_a = ProjectRedNode::new(project, file, a_node);
   let resolved_a = referee(&db, project_node_a)
+    .get()
     .value(&db)
     .value
     .expect("a should resolve");
@@ -124,6 +131,7 @@ fn: (a, b) -> a + b
   let b_node = find_ident_node(&red_root, "b").expect("should find ident 'b'");
   let project_node_b = ProjectRedNode::new(project, file, b_node);
   let resolved_b = referee(&db, project_node_b)
+    .get()
     .value(&db)
     .value
     .expect("b should resolve");
@@ -147,6 +155,7 @@ fn: (a) -> (b) -> a + b
   let a_node = find_ident_node(&red_root, "a").expect("should find ident 'a'");
   let project_node_a = ProjectRedNode::new(project, file, a_node);
   let resolved_a = referee(&db, project_node_a)
+    .get()
     .value(&db)
     .value
     .expect("a should resolve");
@@ -168,7 +177,7 @@ fn: (a) -> a + unknown_var
   let red_root = RedNode::new_root(root.as_node().unwrap().clone());
   let unknown_node = find_ident_node(&red_root, "unknown_var").expect("should find 'unknown_var'");
   let project_node = ProjectRedNode::new(project, file, unknown_node);
-  let resolved = referee(&db, project_node);
+  let resolved = referee(&db, project_node).get();
   assert!(
     resolved.value(&db).value.is_none(),
     "unknown_var in closure should resolve to None"
@@ -178,7 +187,7 @@ fn: (a) -> a + unknown_var
 #[test]
 fn referee_on_file_root_node_returns_none() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "valid_person.td");
-  let project_node = parse_file(&db, project, file).value(&db).ast.clone();
-  let resolved = referee(&db, project_node);
+  let project_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let resolved = referee(&db, project_node).get();
   assert!(resolved.value(&db).value.is_none());
 }

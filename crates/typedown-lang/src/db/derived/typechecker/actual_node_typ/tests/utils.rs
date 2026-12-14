@@ -31,7 +31,7 @@ pub(super) fn create_test_mapping<'db>(
       db,
       Binder::Closure(site.clone()),
       index,
-      LazyTyp::eager(get_obj_typ(db).into()),
+      LazyTyp::eager(get_obj_typ(db).get().into()),
       Variance::Covariant,
     );
     let free = TdFreeVariableTyp::new(db, bound, site.clone());

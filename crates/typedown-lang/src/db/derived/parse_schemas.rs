@@ -14,7 +14,7 @@ use super::parse_file::parse_file;
 
 #[query_derived(TypedownDatabase)]
 pub fn parse_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> SchemaAstResults<'db> {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let config_value = config.value(db);
   let root_dir = &config_value.root_dir;
   let project_value = project.value(db);
@@ -29,7 +29,7 @@ pub fn parse_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> Schema
   let schema_asts: BTreeMap<_, _> = typ_files
     .into_par_iter()
     .map(|(path, file)| {
-      let ast = parse_file(db, project, file);
+      let ast = parse_file(db, project, file).spawn_task();
       (path, ast)
     })
     .collect();

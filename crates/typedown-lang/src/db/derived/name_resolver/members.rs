@@ -17,7 +17,7 @@ use typedown_types::either::Either;
 // Schema-only members for server-side schema lookup
 #[query_derived(TypedownDatabase)]
 pub fn schema_members<'db>(db: &'db TypedownDatabase, project: Project) -> MembersResult<'db> {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let config_value = config.value(db);
   let root_dir = &config_value.root_dir;
   let project_value = project.value(db);
@@ -28,7 +28,7 @@ pub fn schema_members<'db>(db: &'db TypedownDatabase, project: Project) -> Membe
     if !path.starts_with(root_dir) || !is_typ_file(path) {
       continue;
     }
-    if let Some(symbol) = file_symbol(db, project, *file).value(db).value {
+    if let Some(symbol) = file_symbol(db, project, *file).get().value(db).value {
       let name = path
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -44,11 +44,13 @@ pub fn schema_members<'db>(db: &'db TypedownDatabase, project: Project) -> Membe
 #[query_derived(TypedownDatabase)]
 pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'db> {
   match scope.value(db).kind.clone() {
-    ScopeKind::Builtin(_) => MembersResult::new(db, builtin_scope(db).value(db).members.clone()),
+    ScopeKind::Builtin(_) => {
+      MembersResult::new(db, builtin_scope(db).get().value(db).members.clone())
+    }
     ScopeKind::File(project, file) => {
       let mut members = BTreeMap::new();
 
-      if let Some(symbol) = file_symbol(db, project, file).value(db).value {
+      if let Some(symbol) = file_symbol(db, project, file).get().value(db).value {
         let name = file
           .value(db)
           .handle
@@ -83,7 +85,7 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
         if !is_content_file(path) {
           continue;
         }
-        if let Some(symbol) = file_symbol(db, project, *file).value(db).value {
+        if let Some(symbol) = file_symbol(db, project, *file).get().value(db).value {
           let name = path
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -134,11 +136,11 @@ pub fn all_visible_members(db: &TypedownDatabase, start: Scope) -> BTreeMap<Stri
   let mut chain = Vec::new();
   while let Some(scope) = current {
     chain.push(scope);
-    current = parent_scope(db, scope).value(db).value;
+    current = parent_scope(db, scope).get().value(db).value;
   }
 
   for scope in chain.into_iter().rev() {
-    for (name, symbol) in members(db, scope).value(db).members.iter() {
+    for (name, symbol) in members(db, scope).get().value(db).members.iter() {
       result.insert(name.clone(), *symbol);
     }
   }
@@ -179,7 +181,7 @@ fn resolve_import_members(
   file: File,
   members: &mut BTreeMap<String, Symbol>,
 ) {
-  let root_node = parse_file(db, project, file).value(db).ast.clone();
+  let root_node = parse_file(db, project, file).get().value(db).ast.clone();
   let entries = root_node.mapping_entries();
   let Some(entries) = entries else { return };
   let Some((_, imports_node)) = entries.iter().find(|(key, _)| key == "_imports") else {
@@ -189,7 +191,7 @@ fn resolve_import_members(
     return;
   };
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
 
   for (alias, path_node) in import_entries {
@@ -202,7 +204,7 @@ fn resolve_import_members(
     let Some(&target_file) = project.value(db).files.get(&target_path) else {
       continue;
     };
-    let symbol = file_symbol(db, project, target_file);
+    let symbol = file_symbol(db, project, target_file).get();
     if let Some(symbol) = symbol.value(db).value {
       members.insert(alias, symbol);
     }

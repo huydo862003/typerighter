@@ -29,7 +29,7 @@ fn make_product_obj<'db>(
 #[test]
 fn serialize_nan_should_produce_nan_kind() {
   let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
-  let obj = TdObjEnum::from(make_number_obj(&db, f64::NAN.to_bits()));
+  let obj = TdObjEnum::from(make_number_obj(&db, f64::NAN.to_bits()).get());
   let value = serialize_value(&db, project, &obj);
   assert_eq!(value["_type"], "nan");
 }
@@ -38,7 +38,7 @@ fn serialize_nan_should_produce_nan_kind() {
 #[test]
 fn serialize_infinity_should_produce_inf_kind() {
   let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
-  let obj = TdObjEnum::from(make_number_obj(&db, f64::INFINITY.to_bits()));
+  let obj = TdObjEnum::from(make_number_obj(&db, f64::INFINITY.to_bits()).get());
   let value = serialize_value(&db, project, &obj);
   assert_eq!(value["_type"], "inf");
 }
@@ -47,7 +47,7 @@ fn serialize_infinity_should_produce_inf_kind() {
 #[test]
 fn serialize_neg_infinity_should_produce_neg_inf_kind() {
   let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
-  let obj = TdObjEnum::from(make_number_obj(&db, f64::NEG_INFINITY.to_bits()));
+  let obj = TdObjEnum::from(make_number_obj(&db, f64::NEG_INFINITY.to_bits()).get());
   let value = serialize_value(&db, project, &obj);
   assert_eq!(value["_type"], "-inf");
 }
@@ -72,9 +72,9 @@ fn serialize_product_should_produce_product_kind_with_fields() {
   let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
   let string_typ: TdTypEnum = TdStringTyp::get(&db).into();
   let number_typ: TdTypEnum = TdNumberTyp::get(&db).into();
-  let inner = make_product_obj(&db, string_typ, None, vec![]);
+  let inner = make_product_obj(&db, string_typ, None, vec![]).get();
   let fields = vec![("inner".to_string(), Either::Right(TdObjEnum::from(inner)))];
-  let outer = make_product_obj(&db, number_typ, None, fields);
+  let outer = make_product_obj(&db, number_typ, None, fields).get();
   let value = serialize_value(&db, project, &TdObjEnum::from(outer));
   assert_eq!(value["_type"], "product");
   assert!(value["fields"].is_object());
@@ -88,7 +88,7 @@ fn serialize_blob_should_produce_blob_kind_with_format_and_handle() {
   let (mut db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
   let path = PathBuf::from("/vault/_assets/photo.png");
   let file = File::new(&mut db, FileHandle::Path(path, FileMetadata::default()));
-  let blob = make_blob_obj(&db, AssetKind::Png, file);
+  let blob = make_blob_obj(&db, AssetKind::Png, file).get();
   let obj = TdObjEnum::from(blob);
   let value = serialize_value(&db, project, &obj);
   assert_eq!(value["_type"], "blob");
@@ -104,8 +104,13 @@ fn serialize_computed_field_should_appear_in_fields() {
   let (db, project, file) = load_local_vault(file!(), "my_vault", "computed_resource.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -125,8 +130,13 @@ fn serialize_computed_field_accessing_instance_fields_should_resolve() {
     load_local_vault(file!(), "my_vault", "computed_field_access_resource.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -146,8 +156,13 @@ fn serialize_computed_vault_query_should_produce_number() {
     load_local_vault(file!(), "my_vault", "computed_vault_query_resource.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -168,8 +183,13 @@ fn serialize_computed_backref_should_terminate_and_produce_list() {
   let (db, project, file) = load_local_vault(file!(), "my_vault", "backref_parent.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -189,10 +209,15 @@ fn serialize_all_vault_resources_should_terminate() {
   // Catches infinite loops from computed backref chains
   let (db, project, _) = load_local_vault(file!(), "my_vault", "backref_parent.td");
   for file in project.value(&db).files.values() {
-    let Some(symbol) = file_symbol(&db, project, *file).value(&db).value else {
+    let Some(symbol) = file_symbol(&db, project, *file).get().value(&db).value else {
       continue;
     };
-    let Some(obj) = evaluate_resource(&db, symbol).value(&db).value.clone() else {
+    let Some(obj) = evaluate_resource(&db, symbol)
+      .get()
+      .value(&db)
+      .value
+      .clone()
+    else {
       continue;
     };
     // Must terminate for every resource
@@ -215,8 +240,13 @@ fn serialize_follow_back_should_return_all_matching_instances() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "alice.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -239,8 +269,13 @@ fn serialize_follow_back_single_match_should_return_one_item() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "bob.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -262,8 +297,13 @@ fn serialize_computed_count_should_reflect_referencing_instances() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "fiction.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -282,8 +322,13 @@ fn serialize_computed_count_should_include_subtypes() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "nonfiction.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -305,8 +350,13 @@ fn serialize_from_nodes_should_include_subtypes() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "alice.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -331,8 +381,13 @@ fn serialize_follow_back_should_find_instances_via_inherited_field() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "nonfiction.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -357,8 +412,13 @@ fn serialize_subtype_should_include_inherited_fields() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "textbook_one.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -385,10 +445,15 @@ fn serialize_all_cvq_resources_should_terminate_and_cover_all_files() {
   let (db, project, _) = load_local_vault(file!(), COMPUTED_VAULT_QUERY, "alice.td");
   let mut serialized_count = 0;
   for file in project.value(&db).files.clone().values() {
-    let Some(symbol) = file_symbol(&db, project, *file).value(&db).value else {
+    let Some(symbol) = file_symbol(&db, project, *file).get().value(&db).value else {
       continue;
     };
-    let Some(obj) = evaluate_resource(&db, symbol).value(&db).value.as_ref() else {
+    let Some(obj) = evaluate_resource(&db, symbol)
+      .get()
+      .value(&db)
+      .value
+      .as_ref()
+    else {
       continue;
     };
     let _ = serialize_value(&db, project, obj);
@@ -408,8 +473,13 @@ fn serialize_fref_field_should_produce_ref_kind_with_url() {
   let (db, project, file) = load_local_vault(file!(), "my_vault", "with_fref.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value
@@ -440,8 +510,13 @@ fn serialize_schema_level_follow_back_should_find_referencing_instances() {
   let (db, project, file) = load_local_vault(file!(), COMPUTED_SCHEMA_FOLLOW_BACK, "math.td");
   let result = evaluate_resource(
     &db,
-    file_symbol(&db, project, file).value(&db).value.unwrap(),
-  );
+    file_symbol(&db, project, file)
+      .get()
+      .value(&db)
+      .value
+      .unwrap(),
+  )
+  .get();
   let obj = result
     .value(&db)
     .value

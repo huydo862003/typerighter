@@ -77,7 +77,7 @@ This page is hidden.
   .collect();
 
   let project = Project::new(&mut db, vault, files, None);
-  let config = get_vault_config(&db, project);
+  let config = get_vault_config(&db, project).get();
   let root_dir = &config.value(&db).root_dir;
   let project_files = &project.value(&db).files;
 

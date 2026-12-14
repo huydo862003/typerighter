@@ -6,8 +6,12 @@ use crate::tests::utils::typecheck::expect_field_typ;
 
 fn expect_root_typ(caller_file: &str, subdir: &str, file: &str) -> String {
   let (db, project, td_file) = load_local_vault(caller_file, subdir, file);
-  let root = parse_file(&db, project, td_file).value(&db).ast.clone();
-  let result = expected_node_typ(&db, root);
+  let root = parse_file(&db, project, td_file)
+    .get()
+    .value(&db)
+    .ast
+    .clone();
+  let result = expected_node_typ(&db, root).get();
   format_typ_result(&db, &result)
 }
 

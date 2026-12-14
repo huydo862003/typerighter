@@ -22,8 +22,8 @@ fn make_db() -> TypedownDatabase {
 #[test]
 fn instantiate_list_with_correct_arity() {
   let db = make_db();
-  let list_typ = TdTypEnum::from(get_list_typ(&db));
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
+  let list_typ = TdTypEnum::from(get_list_typ(&db).get());
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
 
   let result_typ = list_typ.instantiate(&db, vec![LazyTyp::eager(string_typ.clone())]);
 
@@ -41,9 +41,9 @@ fn instantiate_list_with_correct_arity() {
 #[test]
 fn instantiate_record_with_correct_arity() {
   let db = make_db();
-  let record_typ = TdTypEnum::from(get_dict_typ(&db));
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
-  let number_typ = TdTypEnum::from(get_number_typ(&db));
+  let record_typ = TdTypEnum::from(get_dict_typ(&db).get());
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
+  let number_typ = TdTypEnum::from(get_number_typ(&db).get());
 
   let result_typ = record_typ.instantiate(
     &db,
@@ -63,7 +63,7 @@ fn instantiate_record_with_correct_arity() {
 #[test]
 fn instantiate_list_wrong_arity_produces_diagnostic() {
   let db = make_db();
-  let list_typ = TdTypEnum::from(get_list_typ(&db));
+  let list_typ = TdTypEnum::from(get_list_typ(&db).get());
 
   let result_typ = list_typ.instantiate(&db, vec![]);
 
@@ -87,8 +87,8 @@ fn instantiate_list_wrong_arity_produces_diagnostic() {
 #[test]
 fn instantiate_record_wrong_arity_produces_diagnostic() {
   let db = make_db();
-  let record_typ = TdTypEnum::from(get_dict_typ(&db));
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
+  let record_typ = TdTypEnum::from(get_dict_typ(&db).get());
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
 
   // Only 1 arg, record needs 2
   let result_typ = record_typ.instantiate(&db, vec![LazyTyp::eager(string_typ)]);
@@ -113,7 +113,7 @@ fn instantiate_record_wrong_arity_produces_diagnostic() {
 #[test]
 fn instantiate_arity0_typ_with_no_args() {
   let db = make_db();
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
   let expected_typ = string_typ.clone();
 
   let result = string_typ.instantiate(&db, vec![]);
@@ -131,8 +131,8 @@ fn instantiate_arity0_typ_with_no_args() {
 #[test]
 fn instantiate_arity0_typ_with_extra_args_produces_diagnostic() {
   let db = make_db();
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
-  let number_typ = TdTypEnum::from(get_number_typ(&db));
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
+  let number_typ = TdTypEnum::from(get_number_typ(&db).get());
 
   let result = string_typ.instantiate(&db, vec![LazyTyp::eager(number_typ)]);
 
@@ -156,8 +156,8 @@ fn instantiate_arity0_typ_with_extra_args_produces_diagnostic() {
 #[test]
 fn instantiate_bounded_typ_violating_bound_produces_diagnostic() {
   let db = make_db();
-  let number_typ = TdTypEnum::from(get_number_typ(&db));
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
+  let number_typ = TdTypEnum::from(get_number_typ(&db).get());
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
 
   let params = TypParams::new(
     &db,
@@ -189,15 +189,16 @@ fn instantiate_bounded_typ_violating_bound_produces_diagnostic() {
 #[test]
 fn sum_typ_flattening() {
   let db = make_db();
-  let string_typ = LazyTyp::eager(get_string_typ(&db).into());
-  let number_typ = LazyTyp::eager(get_number_typ(&db).into());
-  let bool_typ = LazyTyp::eager(get_bool_typ(&db).into());
+  let string_typ = LazyTyp::eager(get_string_typ(&db).get().into());
+  let number_typ = LazyTyp::eager(get_number_typ(&db).get().into());
+  let bool_typ = LazyTyp::eager(get_bool_typ(&db).get().into());
 
-  let inner_sum_typ = get_sum_typ(&db, vec![number_typ.clone(), bool_typ.clone()]);
+  let inner_sum_typ = get_sum_typ(&db, vec![number_typ.clone(), bool_typ.clone()]).get();
   let outer_sum_typ = get_sum_typ(
     &db,
     vec![string_typ.clone(), LazyTyp::eager(inner_sum_typ.into())],
-  );
+  )
+  .get();
 
   let members = &outer_sum_typ.value(&db).members;
   assert_eq!(members.len(), 3);
@@ -211,7 +212,7 @@ fn sum_typ_flattening() {
 #[test]
 fn config_typ_has_expected_fields() {
   let db = make_db();
-  let config = get_config_typ(&db);
+  let config = get_config_typ(&db).get();
   let fields = &config.value(&db).fields;
 
   assert!(fields.contains_key("version"), "missing version");
@@ -225,7 +226,7 @@ fn config_typ_has_expected_fields() {
 #[test]
 fn config_version_is_required() {
   let db = make_db();
-  let config_typ = get_config_typ(&db);
+  let config_typ = get_config_typ(&db).get();
   let fields = &config_typ.value(&db).fields;
 
   let version_typ = fields["version"].resolve(&db).unwrap();
@@ -238,7 +239,7 @@ fn config_version_is_required() {
 #[test]
 fn config_site_has_expected_fields() {
   let db = make_db();
-  let config = get_config_typ(&db);
+  let config = get_config_typ(&db).get();
   let fields = &config.value(&db).fields;
 
   let site_typ = fields["site"].resolve(&db).unwrap();

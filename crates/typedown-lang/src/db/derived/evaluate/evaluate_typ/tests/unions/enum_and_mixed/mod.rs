@@ -9,10 +9,11 @@ use crate::tests::utils::typ::format_typ_result;
 fn enum_schema_should_produce_sum_typ_with_correct_member_count() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Status.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: Status
@@ -25,10 +26,11 @@ diagnostics: (none)"#
 fn mixed_union_schema_should_include_string_literal_member() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Mixed.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: Mixed

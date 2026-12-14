@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn string_with_inline_math_should_concatenate_parts() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "str_with_inline_math.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

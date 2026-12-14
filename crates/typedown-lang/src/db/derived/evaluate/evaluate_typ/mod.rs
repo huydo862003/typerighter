@@ -31,8 +31,8 @@ use typedown_types::either::Either;
 
 #[query_derived(TypedownDatabase)]
 pub fn evaluate_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResult<'db> {
-  let base = evaluate_typ_unvalidated(db, symbol);
-  let refinement = validate_subtype(db, symbol);
+  let base = evaluate_typ_unvalidated(db, symbol).get();
+  let refinement = validate_subtype(db, symbol).get();
   let mut diagnostics = base.value(db).diagnostics.to_vec();
   diagnostics.extend(refinement.value(db).diagnostics.iter().cloned());
   TypResult::new(db, base.value(db).typ.clone(), diagnostics)
@@ -46,20 +46,20 @@ pub(crate) fn evaluate_typ_unvalidated<'db>(
   match symbol.value(db).kind {
     SymbolKind::BuiltinSchema(kind) => {
       let typ: TdTypEnum = match kind {
-        BuiltinSchemaKind::String => get_string_typ(db).into(),
-        BuiltinSchemaKind::Number => get_number_typ(db).into(),
-        BuiltinSchemaKind::Bool => get_bool_typ(db).into(),
-        BuiltinSchemaKind::Date => get_date_typ(db).into(),
-        BuiltinSchemaKind::DateTime => get_datetime_typ(db).into(),
-        BuiltinSchemaKind::Time => get_time_typ(db).into(),
-        BuiltinSchemaKind::List => get_list_typ(db).into(),
-        BuiltinSchemaKind::Dict => get_dict_typ(db).into(),
-        BuiltinSchemaKind::Math => get_math_typ(db).into(),
-        BuiltinSchemaKind::Schema => get_schema_meta_typ(db).into(),
-        BuiltinSchemaKind::TypTyp => get_typ_typ(db).into(),
-        BuiltinSchemaKind::SchemaProp => get_schema_prop_typ(db).into(),
-        BuiltinSchemaKind::Obj => get_obj_typ(db).into(),
-        BuiltinSchemaKind::NodeSet => get_node_set_typ(db).into(),
+        BuiltinSchemaKind::String => get_string_typ(db).get().into(),
+        BuiltinSchemaKind::Number => get_number_typ(db).get().into(),
+        BuiltinSchemaKind::Bool => get_bool_typ(db).get().into(),
+        BuiltinSchemaKind::Date => get_date_typ(db).get().into(),
+        BuiltinSchemaKind::DateTime => get_datetime_typ(db).get().into(),
+        BuiltinSchemaKind::Time => get_time_typ(db).get().into(),
+        BuiltinSchemaKind::List => get_list_typ(db).get().into(),
+        BuiltinSchemaKind::Dict => get_dict_typ(db).get().into(),
+        BuiltinSchemaKind::Math => get_math_typ(db).get().into(),
+        BuiltinSchemaKind::Schema => get_schema_meta_typ(db).get().into(),
+        BuiltinSchemaKind::TypTyp => get_typ_typ(db).get().into(),
+        BuiltinSchemaKind::SchemaProp => get_schema_prop_typ(db).get().into(),
+        BuiltinSchemaKind::Obj => get_obj_typ(db).get().into(),
+        BuiltinSchemaKind::NodeSet => get_node_set_typ(db).get().into(),
       };
       TypResult::new(db, Some(typ), vec![])
     }
@@ -86,7 +86,7 @@ fn evaluate_user_defined_schema<'db>(
 ) -> TypResult<'db> {
   let mut diagnostics = vec![];
 
-  let root_node = parse_file(db, project, file).value(db).ast.clone();
+  let root_node = parse_file(db, project, file).get().value(db).ast.clone();
 
   let child_entries = match root_node.mapping_entries() {
     Some(entries) => entries,
@@ -187,7 +187,12 @@ fn evaluate_user_defined_schema<'db>(
 pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResult<'db> {
   let mut diagnostics = vec![];
 
-  let child_typ = match evaluate_typ_unvalidated(db, symbol).value(db).typ.clone() {
+  let child_typ = match evaluate_typ_unvalidated(db, symbol)
+    .get()
+    .value(db)
+    .typ
+    .clone()
+  {
     Some(typ) => typ,
     None => return TypResult::new(db, None, diagnostics),
   };
@@ -207,7 +212,7 @@ pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -
   let SymbolKind::UserDefinedSchema(project, file) = symbol.value(db).kind else {
     return TypResult::new(db, None, diagnostics);
   };
-  let root_node = parse_file(db, project, file).value(db).ast.clone();
+  let root_node = parse_file(db, project, file).get().value(db).ast.clone();
   let Some(entries) = root_node.mapping_entries() else {
     return TypResult::new(db, None, diagnostics);
   };
@@ -265,7 +270,7 @@ fn resolve_parent_schema<'db>(
     return (BTreeMap::new(), None);
   };
 
-  let resolved_parent_symbol_result = referee(db, extends_node.clone());
+  let resolved_parent_symbol_result = referee(db, extends_node.clone()).get();
   let Some(parent_symbol) = resolved_parent_symbol_result.value(db).value else {
     let red_node = &extends_node.node;
     let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
@@ -307,7 +312,7 @@ fn resolve_parent_schema<'db>(
     return (BTreeMap::new(), None);
   }
 
-  let parent_result = evaluate_typ(db, parent_symbol);
+  let parent_result = evaluate_typ(db, parent_symbol).get();
   diagnostics.extend(parent_result.value(db).diagnostics.iter().cloned());
 
   let Some(parent_typ) = parent_result.value(db).typ.clone() else {
@@ -344,11 +349,11 @@ fn detect_extends_cycle(
       return None;
     };
 
-    let root_node = parse_file(db, project, file).value(db).ast.clone();
+    let root_node = parse_file(db, project, file).get().value(db).ast.clone();
     let entries = root_node.mapping_entries()?;
     let (_, extends_node) = entries.iter().find(|(key, _)| key == "_extends")?;
 
-    let resolved = referee(db, extends_node.clone());
+    let resolved = referee(db, extends_node.clone()).get();
     let next_symbol = resolved.value(db).value?;
     if !matches!(
       next_symbol.value(db).kind,
@@ -402,8 +407,10 @@ pub(crate) fn resolve_property_descriptor<'db>(
   }
 
   let default_obj = default_value.and_then(|definition_node| {
-    let file_scope = get_file_runtime_scope(db, definition_node.project, definition_node.file);
+    let file_scope =
+      get_file_runtime_scope(db, definition_node.project, definition_node.file).get();
     evaluate_node(db, definition_node, file_scope)
+      .get()
       .value(db)
       .value
       .clone()
@@ -445,7 +452,9 @@ pub(crate) fn resolve_typ_lazy<'db>(
       let right_node = ProjectRedNode::new(project, file, right_expr.syntax().clone());
       let left = resolve_typ_lazy(db, left_node, diagnostics)?;
       let right = resolve_typ_lazy(db, right_node, diagnostics)?;
-      return Some(LazyTyp::eager(get_sum_typ(db, vec![left, right]).into()));
+      return Some(LazyTyp::eager(
+        get_sum_typ(db, vec![left, right]).get().into(),
+      ));
     }
   }
 
@@ -459,9 +468,9 @@ pub(crate) fn resolve_typ_lazy<'db>(
       let operand_expr = postfix.expr()?;
       let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
       let inner = resolve_typ_lazy(db, operand_node, diagnostics)?;
-      let null_lazy = LazyTyp::eager(get_null_typ(db).into());
+      let null_lazy = LazyTyp::eager(get_null_typ(db).get().into());
       return Some(LazyTyp::eager(
-        get_sum_typ(db, vec![inner, null_lazy]).into(),
+        get_sum_typ(db, vec![inner, null_lazy]).get().into(),
       ));
     }
   }
@@ -470,23 +479,25 @@ pub(crate) fn resolve_typ_lazy<'db>(
   // Also covers YAML null/bool special values
   if let Some(ident) = IdentLit::cast(node.clone()) {
     match ident.value().as_deref() {
-      Some("null") => return Some(LazyTyp::eager(get_null_typ(db).into())),
+      Some("null") => return Some(LazyTyp::eager(get_null_typ(db).get().into())),
       Some("true") => {
-        return Some(LazyTyp::eager(get_lit_typ(db, LitValue::Bool(true)).into()));
+        return Some(LazyTyp::eager(
+          get_lit_typ(db, LitValue::Bool(true)).get().into(),
+        ));
       }
       Some("false") => {
         return Some(LazyTyp::eager(
-          get_lit_typ(db, LitValue::Bool(false)).into(),
+          get_lit_typ(db, LitValue::Bool(false)).get().into(),
         ));
       }
       _ => {}
     }
-    let resolved = referee(db, project_node);
+    let resolved = referee(db, project_node).get();
     return match resolved.value(db).value {
       Some(symbol) => match symbol.value(db).kind.clone() {
         SymbolKind::UserDefinedSchema(_, _) => Some(LazyTyp::lazy(symbol)),
         _ => {
-          let result = evaluate_typ(db, symbol);
+          let result = evaluate_typ(db, symbol).get();
           diagnostics.extend(result.value(db).diagnostics.iter().cloned());
           result.value(db).typ.clone().map(LazyTyp::eager)
         }
@@ -515,7 +526,7 @@ pub(crate) fn resolve_typ_lazy<'db>(
       .collect::<Vec<_>>()
       .concat();
     return Some(LazyTyp::eager(
-      get_lit_typ(db, LitValue::String(value)).into(),
+      get_lit_typ(db, LitValue::String(value)).get().into(),
     ));
   }
 
@@ -526,7 +537,7 @@ pub(crate) fn resolve_typ_lazy<'db>(
       .map(|value| value.to_string())
       .unwrap_or_default();
     return Some(LazyTyp::eager(
-      get_lit_typ(db, LitValue::Number(value)).into(),
+      get_lit_typ(db, LitValue::Number(value)).get().into(),
     ));
   }
 
@@ -542,7 +553,7 @@ pub(crate) fn resolve_typ_lazy<'db>(
       None
     } else {
       Some(LazyTyp::eager(
-        get_sum_typ(db, members.into_iter().collect()).into(),
+        get_sum_typ(db, members.into_iter().collect()).get().into(),
       ))
     };
   }

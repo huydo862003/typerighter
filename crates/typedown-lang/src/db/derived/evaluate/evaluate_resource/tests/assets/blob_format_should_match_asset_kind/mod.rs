@@ -24,7 +24,7 @@ fn blob_format_should_match_asset_kind() {
   let output = kinds
     .iter()
     .map(|kind| {
-      let obj = make_blob_obj(&db, *kind, file);
+      let obj = make_blob_obj(&db, *kind, file).get();
       format!(
         "{kind:?} -> {}",
         render_obj(&db, &obj.into(), &mut HashSet::new(), false)

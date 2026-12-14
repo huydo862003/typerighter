@@ -62,7 +62,10 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
   // Resolve to the underlying symbol
   let symbol = match &rename_symbol {
     CursorSymbol::MdLinkUrl { target_file, .. } => {
-      file_symbol(db, project, *target_file).value(db).value?
+      file_symbol(db, project, *target_file)
+        .get()
+        .value(db)
+        .value?
     }
     _ => {
       let syntax = match &rename_symbol {
@@ -71,6 +74,7 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
         CursorSymbol::MdLinkUrl { .. } => unreachable!(),
       };
       referee(db, ProjectRedNode::new(project, file, syntax))
+        .get()
         .value(db)
         .value?
     }
@@ -85,7 +89,7 @@ pub fn rename(analysis: &Analysis, params: RenameParams) -> Option<WorkspaceEdit
   }
 
   let old_path = symbol_file_path(db, symbol)?;
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
 
   // Compute new file path and identifier stem based on rename kind
   let (new_path, new_stem) = match &rename_symbol {

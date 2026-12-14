@@ -19,10 +19,11 @@ use crate::tests::utils::obj::render_obj;
 fn schema_typ_should_contain_declared_fields() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: Person
@@ -34,8 +35,12 @@ diagnostics: (none)"#
 #[test]
 fn typ_typ_should_wrap_schema_from_type_file() {
   let (db, project, target_file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-  let root = parse_file(&db, project, target_file).value(&db).ast.clone();
-  let scope = get_file_runtime_scope(&db, project, target_file);
+  let root = parse_file(&db, project, target_file)
+    .get()
+    .value(&db)
+    .ast
+    .clone();
+  let scope = get_file_runtime_scope(&db, project, target_file).get();
   let mut diagnostics = vec![];
   let value_str = match construct_from_node(&db, root, scope, &mut diagnostics) {
     Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),

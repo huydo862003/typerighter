@@ -72,14 +72,14 @@ pub(super) fn actual_node_typ_content<'db>(
       && let Some(mapping) = frontmatter.mapping()
     {
       let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
-      return actual_node_typ(db, mapping_node);
+      return actual_node_typ(db, mapping_node).get();
     }
     return TypResult::new(db, None, vec![]);
   }
   if let Some(frontmatter) = YamlFrontmatter::cast(node.clone()) {
     if let Some(mapping) = frontmatter.mapping() {
       let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
-      return actual_node_typ(db, mapping_node);
+      return actual_node_typ(db, mapping_node).get();
     }
     return TypResult::new(db, None, vec![]);
   }
@@ -87,21 +87,21 @@ pub(super) fn actual_node_typ_content<'db>(
   // IdentLit covers ident references plus YAML null/bool scalars
   if let Some(ident) = IdentLit::cast(node.clone()) {
     return match ident.value().as_deref() {
-      Some("null") => TypResult::new(db, Some(get_null_typ(db).into()), vec![]),
+      Some("null") => TypResult::new(db, Some(get_null_typ(db).get().into()), vec![]),
       Some("true") => TypResult::new(
         db,
-        Some(get_lit_typ(db, LitValue::Bool(true)).into()),
+        Some(get_lit_typ(db, LitValue::Bool(true)).get().into()),
         vec![],
       ),
       Some("false") => TypResult::new(
         db,
-        Some(get_lit_typ(db, LitValue::Bool(false)).into()),
+        Some(get_lit_typ(db, LitValue::Bool(false)).get().into()),
         vec![],
       ),
       _ => {
-        let resolved = referee(db, project_node);
+        let resolved = referee(db, project_node).get();
         match resolved.value(db).value {
-          Some(symbol) => get_symbol_typ(db, symbol),
+          Some(symbol) => get_symbol_typ(db, symbol).get(),
           None => TypResult::new(db, None, vec![]),
         }
       }
@@ -110,7 +110,7 @@ pub(super) fn actual_node_typ_content<'db>(
 
   if let Some(string_lit) = StringLit::cast(node.clone()) {
     return if string_lit.is_interpolated() {
-      TypResult::new(db, Some(get_string_typ(db).into()), vec![])
+      TypResult::new(db, Some(get_string_typ(db).get().into()), vec![])
     } else {
       // A string whose only content is a math literal (e.g. "$x^2$") has math type
       let children: Vec<_> = node.children().collect();
@@ -125,7 +125,7 @@ pub(super) fn actual_node_typ_content<'db>(
           .iter()
           .any(|child| child.kind() == SyntaxKind::MathLit)
       {
-        return TypResult::new(db, Some(get_math_typ(db).into()), vec![]);
+        return TypResult::new(db, Some(get_math_typ(db).get().into()), vec![]);
       }
       let value: String = string_lit
         .fragments()
@@ -136,13 +136,13 @@ pub(super) fn actual_node_typ_content<'db>(
         .collect::<Vec<_>>()
         .concat();
       let typ = if is_valid_iso_datetime(&value) {
-        get_datetime_typ(db).into()
+        get_datetime_typ(db).get().into()
       } else if is_valid_iso_date(&value) {
-        get_date_typ(db).into()
+        get_date_typ(db).get().into()
       } else if is_valid_iso_time(&value) {
-        get_time_typ(db).into()
+        get_time_typ(db).get().into()
       } else {
-        get_lit_typ(db, LitValue::String(value)).into()
+        get_lit_typ(db, LitValue::String(value)).get().into()
       };
       TypResult::new(db, Some(typ), vec![])
     };
@@ -155,13 +155,13 @@ pub(super) fn actual_node_typ_content<'db>(
       .unwrap_or_default();
     return TypResult::new(
       db,
-      Some(get_lit_typ(db, LitValue::Number(value)).into()),
+      Some(get_lit_typ(db, LitValue::Number(value)).get().into()),
       vec![],
     );
   }
 
   if MathLit::cast(node.clone()).is_some() {
-    return TypResult::new(db, Some(get_math_typ(db).into()), vec![]);
+    return TypResult::new(db, Some(get_math_typ(db).get().into()), vec![]);
   }
 
   if let Some(expr) = Expr::cast(node.clone()) {
@@ -222,13 +222,13 @@ pub(super) fn actual_node_typ_content<'db>(
         get_postfix_typ(db, &op_text, postfix, project, file)
       }
       Expr::ClosureExpr(_) => get_closure_typ(db, project_node),
-      Expr::CodeLit(_) => TypResult::new(db, Some(get_string_typ(db).into()), vec![]),
+      Expr::CodeLit(_) => TypResult::new(db, Some(get_string_typ(db).get().into()), vec![]),
       Expr::ParenExpr(paren) => {
         let Some(inner) = paren.expr() else {
           return TypResult::new(db, None, vec![]);
         };
         let inner_node = ProjectRedNode::new(project, file, inner.syntax().clone());
-        actual_node_typ(db, inner_node)
+        actual_node_typ(db, inner_node).get()
       }
       // Literals that were matched above but Expr covers them too
       Expr::NumberLit(_) | Expr::StringLit(_) | Expr::MathLit(_) | Expr::IdentLit(_) => {
@@ -275,9 +275,9 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   // If _type is present, resolve the schema
   for (key, value_node) in &entries {
     if key == "_type" {
-      let resolved = referee(db, value_node.clone());
+      let resolved = referee(db, value_node.clone()).get();
       if let Some(symbol) = resolved.value(db).value {
-        return evaluate_typ(db, symbol);
+        return evaluate_typ(db, symbol).get();
       }
       let red_node = &value_node.node;
       let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
@@ -328,7 +328,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   let mut diagnostics = vec![];
   let mut fields = BTreeMap::new();
   for (key, value_node) in entries {
-    let field_result = actual_node_typ(db, value_node);
+    let field_result = actual_node_typ(db, value_node).get();
     diagnostics.extend(field_result.value(db).diagnostics.iter().cloned());
     if let Some(typ) = field_result.value(db).typ.clone() {
       fields.insert(key, LazyTyp::eager(typ));
@@ -342,9 +342,9 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
 }
 
 fn get_tag_typ<'db>(db: &'db TypedownDatabase, tag_node: ProjectRedNode) -> TypResult<'db> {
-  let resolved = referee(db, tag_node.clone());
+  let resolved = referee(db, tag_node.clone()).get();
   match resolved.value(db).value {
-    Some(symbol) => evaluate_typ(db, symbol),
+    Some(symbol) => evaluate_typ(db, symbol).get(),
     None => {
       let red_node = &tag_node.node;
       let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
@@ -365,9 +365,9 @@ fn get_tag_typ<'db>(db: &'db TypedownDatabase, tag_node: ProjectRedNode) -> TypR
 fn get_prefix_typ<'db>(db: &'db TypedownDatabase, op: Option<YamlOpKind>) -> TypResult<'db> {
   match op {
     Some(YamlOpKind::Minus) | Some(YamlOpKind::Plus) => {
-      TypResult::new(db, Some(get_number_typ(db).into()), vec![])
+      TypResult::new(db, Some(get_number_typ(db).get().into()), vec![])
     }
-    Some(YamlOpKind::Tilde) => TypResult::new(db, Some(get_bool_typ(db).into()), vec![]),
+    Some(YamlOpKind::Tilde) => TypResult::new(db, Some(get_bool_typ(db).get().into()), vec![]),
     _ => TypResult::new(db, None, vec![]),
   }
 }
@@ -385,7 +385,7 @@ fn get_postfix_typ<'db>(
         return TypResult::new(db, None, vec![]);
       };
       let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
-      actual_node_typ(db, operand_node)
+      actual_node_typ(db, operand_node).get()
     }
     _ => TypResult::new(db, None, vec![]),
   }
@@ -396,7 +396,7 @@ fn get_field_access_typ<'db>(
   left_node: ProjectRedNode,
   right_node: ProjectRedNode,
 ) -> TypResult<'db> {
-  let left_result = actual_node_typ(db, left_node);
+  let left_result = actual_node_typ(db, left_node).get();
   let mut diagnostics = left_result.value(db).diagnostics.clone();
   let left_typ = match left_result.value(db).typ.clone() {
     Some(typ) => typ,
@@ -430,7 +430,7 @@ fn get_binary_op_typ<'db>(db: &'db TypedownDatabase, op: YamlOpKind) -> TypResul
     | YamlOpKind::Mul
     | YamlOpKind::Div
     | YamlOpKind::Mod
-    | YamlOpKind::Pow => TypResult::new(db, Some(get_number_typ(db).into()), vec![]),
+    | YamlOpKind::Pow => TypResult::new(db, Some(get_number_typ(db).get().into()), vec![]),
     YamlOpKind::Eq
     | YamlOpKind::NotEq
     | YamlOpKind::Lt
@@ -438,7 +438,7 @@ fn get_binary_op_typ<'db>(db: &'db TypedownDatabase, op: YamlOpKind) -> TypResul
     | YamlOpKind::LtEq
     | YamlOpKind::GtEq
     | YamlOpKind::And
-    | YamlOpKind::Or => TypResult::new(db, Some(get_bool_typ(db).into()), vec![]),
+    | YamlOpKind::Or => TypResult::new(db, Some(get_bool_typ(db).get().into()), vec![]),
     _ => TypResult::new(db, None, vec![]),
   }
 }
@@ -448,7 +448,7 @@ fn get_sequence_typ<'db>(db: &'db TypedownDatabase, items: Vec<ProjectRedNode>) 
   let mut arms = vec![];
 
   for item in items {
-    let item_result = actual_node_typ(db, item);
+    let item_result = actual_node_typ(db, item).get();
     diagnostics.extend(item_result.value(db).diagnostics.iter().cloned());
     if let Some(typ) = item_result.value(db).typ.clone() {
       arms.push(LazyTyp::eager(typ));
@@ -458,9 +458,10 @@ fn get_sequence_typ<'db>(db: &'db TypedownDatabase, items: Vec<ProjectRedNode>) 
   let element = if arms.len() == 1 {
     arms.into_iter().next().unwrap()
   } else {
-    LazyTyp::eager(get_sum_typ(db, arms.into_iter().collect()).into())
+    LazyTyp::eager(get_sum_typ(db, arms.into_iter().collect()).get().into())
   };
   let list_typ = get_list_typ(db)
+    .get()
     .instantiate(db, vec![element])
     .value(db)
     .typ
@@ -480,7 +481,7 @@ fn get_call_typ<'db>(
   let callee_node = ProjectRedNode::new(project, file, callee_expr.syntax().clone());
 
   // Check if callee is a macro
-  let resolved = referee(db, callee_node.clone());
+  let resolved = referee(db, callee_node.clone()).get();
   if let Some(symbol) = resolved.value(db).value
     && let SymbolKind::BuiltinMacro(kind) = symbol.value(db).kind
   {
@@ -492,7 +493,7 @@ fn get_call_typ<'db>(
     return get_macro_call_typ(db, kind, call.syntax(), arg_nodes);
   }
 
-  let callee_result = actual_node_typ(db, callee_node);
+  let callee_result = actual_node_typ(db, callee_node).get();
   let mut diagnostics = callee_result.value(db).diagnostics.clone();
   let callee_typ = match callee_result.value(db).typ.clone() {
     Some(typ) => typ,
@@ -504,7 +505,7 @@ fn get_call_typ<'db>(
     .into_iter()
     .filter_map(|arg| {
       let node = ProjectRedNode::new(project, file, arg.syntax().clone());
-      actual_node_typ(db, node).value(db).typ.clone()
+      actual_node_typ(db, node).get().value(db).typ.clone()
     })
     .collect();
 
@@ -583,7 +584,11 @@ fn get_fref_typ<'db>(
   let project = arg_node.project;
   let project_value = project.value(db);
   let files = &project_value.files;
-  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
+  let root_dir = get_vault_config(db, project)
+    .get()
+    .value(db)
+    .root_dir
+    .clone();
   let file_dir = arg_node
     .file
     .value(db)
@@ -606,10 +611,10 @@ fn get_fref_typ<'db>(
       );
     }
   };
-  let target_symbol = file_symbol(db, project, target_file);
+  let target_symbol = file_symbol(db, project, target_file).get();
 
   match target_symbol.value(db).value {
-    Some(symbol) => get_symbol_typ(db, symbol),
+    Some(symbol) => get_symbol_typ(db, symbol).get(),
     None => TypResult::new(
       db,
       None,
@@ -631,7 +636,7 @@ fn get_index_typ<'db>(
     return TypResult::new(db, None, vec![]);
   };
   let base_node = ProjectRedNode::new(project, file, base_expr.syntax().clone());
-  let expr_result = actual_node_typ(db, base_node.clone());
+  let expr_result = actual_node_typ(db, base_node.clone()).get();
   let mut diagnostics = expr_result.value(db).diagnostics.clone();
 
   let expr_typ = match expr_result.value(db).typ.clone() {
@@ -642,8 +647,8 @@ fn get_index_typ<'db>(
   // Generic instantiation: if the base ident resolves to a generic type, use that
   let expr_typ = if expr_typ.arity(db) == 0
     && IdentLit::cast(base_expr.syntax().clone()).is_some()
-    && let Some(symbol) = referee(db, base_node).value(db).value
-    && let Some(typ) = evaluate_typ(db, symbol).value(db).typ.clone()
+    && let Some(symbol) = referee(db, base_node).get().value(db).value
+    && let Some(typ) = evaluate_typ(db, symbol).get().value(db).typ.clone()
     && typ.arity(db) > 0
   {
     typ
@@ -662,7 +667,7 @@ fn get_index_typ<'db>(
   if expr_typ.arity(db) > 0 {
     let mut arg_typs = vec![];
     for index_node in index_nodes {
-      let index_result = actual_node_typ(db, index_node);
+      let index_result = actual_node_typ(db, index_node).get();
       diagnostics.extend(index_result.value(db).diagnostics.iter().cloned());
       match index_result.value(db).typ.clone() {
         Some(typ) => arg_typs.push(typ),
@@ -680,8 +685,8 @@ fn get_index_typ<'db>(
   }
 
   let key_typ = first_index_node
-    .and_then(|node| actual_node_typ(db, node).value(db).typ.clone())
-    .unwrap_or_else(|| get_number_typ(db).into());
+    .and_then(|node| actual_node_typ(db, node).get().value(db).typ.clone())
+    .unwrap_or_else(|| get_number_typ(db).get().into());
 
   if let Some(signature) = expr_typ.index_typ(db, &key_typ) {
     return TypResult::new(db, signature.value(db).ret.clone().resolve(db), diagnostics);
@@ -727,6 +732,7 @@ fn generalize_free_variables<'db>(
         db,
         FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret),
       )
+      .get()
       .into()
     }
     TdTypEnum::TdListTyp(list) => {
@@ -782,7 +788,7 @@ fn generalize_free_variables<'db>(
             .unwrap_or_else(|| member.clone())
         })
         .collect();
-      get_sum_typ(db, new_members).into()
+      get_sum_typ(db, new_members).get().into()
     }
     // Existential variables should not appear in closure return types
     TdTypEnum::TdExistentialVariableTyp(_) => typ.clone(),
@@ -829,6 +835,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   };
 
   let expected = expected_node_typ(db, project_node.clone())
+    .get()
     .value(db)
     .typ
     .clone();
@@ -886,7 +893,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
                 db,
                 Binder::Closure(project_node.clone()),
                 index,
-                LazyTyp::eager(get_obj_typ(db).into()),
+                LazyTyp::eager(get_obj_typ(db).get().into()),
                 Variance::Covariant,
               );
               TdFreeVariableTyp::new(db, new_bound, project_node.clone()).into()
@@ -898,7 +905,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   };
 
   let body_node = ProjectRedNode::new(project, file, body_expr.syntax().clone());
-  let body_result = actual_node_typ(db, body_node);
+  let body_result = actual_node_typ(db, body_node).get();
   let ret = match body_result.value(db).typ.clone() {
     Some(typ) => typ,
     None => return TypResult::new(db, None, body_result.value(db).diagnostics.clone()),
@@ -941,7 +948,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
 
   let lazy_params: Vec<LazyTyp> = param_typs.into_iter().map(LazyTyp::eager).collect();
   let signature = FuncSignature::new(db, typ_params, lazy_params, LazyTyp::eager(ret));
-  let func_typ = get_func_typ(db, signature);
+  let func_typ = get_func_typ(db, signature).get();
   TypResult::new(
     db,
     Some(func_typ.into()),

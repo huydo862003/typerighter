@@ -32,7 +32,7 @@ fn: (a, b) -> a + b
 ---"#,
   );
 
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.is_empty(),
@@ -53,7 +53,7 @@ fn: (a) -> a + missing_variable
 ---"#,
   );
 
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert_eq!(diagnostics.len(), 1);
   match &diagnostics[0] {
@@ -86,7 +86,7 @@ name: missing.foo
 ---"#,
   );
 
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
@@ -115,7 +115,7 @@ name: missing.foo
 ---"#,
   );
 
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
@@ -145,7 +145,7 @@ value: fref("./nonexistent_file_that_does_not_exist.td")
 ---"#,
   );
 
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
@@ -164,8 +164,8 @@ value: fref("./nonexistent_file_that_does_not_exist.td")
 #[test]
 fn resolve_fref_existing_in_yaml_is_clean() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "with_fref.td");
-  let root = parse_file(&db, project, file).value(&db).ast.clone();
-  let result = resolve(&db, root);
+  let root = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = resolve(&db, root).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     !diagnostics.iter().any(|diagnostic| matches!(
@@ -195,7 +195,7 @@ fn resolve_fref_nonexistent_in_markdown_body_emits_diagnostic() {
 ${fref("./nonexistent_file_that_does_not_exist.td")}"#,
   );
 
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
@@ -222,7 +222,7 @@ fn resolve_fref_bare_path_emits_invalid_fref_path() {
 value: fref("bare/path.td")
 ---"#,
   );
-  let result = resolve(&db, project_node);
+  let result = resolve(&db, project_node).get();
   let diagnostics = &result.value(&db).diagnostics;
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(

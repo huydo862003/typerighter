@@ -37,6 +37,7 @@ pub fn resolve_semantic_tokens_full(
 
   // Collect tokens from the AST
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()

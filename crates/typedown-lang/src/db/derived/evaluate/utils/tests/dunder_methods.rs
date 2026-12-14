@@ -16,7 +16,7 @@ fn dunder_methods_should_expose_call_and_index_signatures() {
   let db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let string_typ: TdTypEnum<'_> = get_string_typ(&db).into();
+  let string_typ: TdTypEnum<'_> = get_string_typ(&db).get().into();
   let signature = FuncSignature::new(
     &db,
     None,
@@ -51,21 +51,21 @@ fn dunder_methods_should_expose_call_and_index_signatures() {
   );
   let schema_enum: TdTypEnum = schema_typ.into();
 
-  let index_sig = schema_enum.index_typ(&db, &get_number_typ(&db).into());
-  let call_result = schema_enum.call_typ(&db, vec![get_string_typ(&db).into()]);
+  let index_sig = schema_enum.index_typ(&db, &get_number_typ(&db).get().into());
+  let call_result = schema_enum.call_typ(&db, vec![get_string_typ(&db).get().into()]);
   let index_matches = index_sig == Some(signature);
   let call_matches = call_result.signature == Some(signature);
 
   let index_desc = match index_sig {
     Some(sig) => {
-      let func_typ: TdTypEnum = get_func_typ(&db, sig).into();
+      let func_typ: TdTypEnum = get_func_typ(&db, sig).get().into();
       func_typ.display_name(&db)
     }
     None => "none".to_string(),
   };
   let call_desc = match call_result.signature {
     Some(sig) => {
-      let func_typ: TdTypEnum = get_func_typ(&db, sig).into();
+      let func_typ: TdTypEnum = get_func_typ(&db, sig).get().into();
       func_typ.display_name(&db)
     }
     None => "none".to_string(),

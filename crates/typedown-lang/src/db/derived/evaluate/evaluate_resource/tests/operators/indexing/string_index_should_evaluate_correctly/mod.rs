@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn string_index_should_evaluate_correctly() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "str_index.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

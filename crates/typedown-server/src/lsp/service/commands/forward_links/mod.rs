@@ -42,7 +42,7 @@ pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
     .clone()
     .iter()
     .filter_map(|(path, file)| {
-      let symbol = file_symbol(db, project, *file).value(db).value?;
+      let symbol = file_symbol(db, project, *file).get().value(db).value?;
       if matches!(
         symbol.value(db).kind,
         SymbolKind::BuiltinSchema(_) | SymbolKind::BuiltinMacro(_)
@@ -53,7 +53,7 @@ pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
     })
     .collect();
 
-  let index = resolution_index(db, project, source_file);
+  let index = resolution_index(db, project, source_file).get();
   let mut locations: Vec<Location> = index
     .definition_ids(db)
     .into_iter()

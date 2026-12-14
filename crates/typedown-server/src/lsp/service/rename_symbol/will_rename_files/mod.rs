@@ -21,7 +21,7 @@ use lsp_types::TextEdit;
 pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Option<WorkspaceEdit> {
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
   let mut all_edits: BTreeMap<PathBuf, Vec<TextEdit>> = BTreeMap::new();
 
   for file_rename in &params.files {
@@ -41,7 +41,7 @@ pub fn will_rename_files(analysis: &Analysis, params: RenameFilesParams) -> Opti
     let Some(file) = project.value(db).files.get(&old_path).copied() else {
       continue;
     };
-    let Some(symbol) = file_symbol(db, project, file).value(db).value else {
+    let Some(symbol) = file_symbol(db, project, file).get().value(db).value else {
       continue;
     };
 

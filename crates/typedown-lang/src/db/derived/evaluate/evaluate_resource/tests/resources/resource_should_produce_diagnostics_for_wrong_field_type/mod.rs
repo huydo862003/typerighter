@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn resource_should_produce_diagnostics_for_wrong_field_type() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "wrong_field_type.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

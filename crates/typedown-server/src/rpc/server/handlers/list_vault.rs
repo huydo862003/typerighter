@@ -10,7 +10,7 @@ pub(in crate::rpc::server) fn list_vault(analysis: &Analysis) -> RpcResult<Vec<S
   let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let files = &project.value(db).files;
 

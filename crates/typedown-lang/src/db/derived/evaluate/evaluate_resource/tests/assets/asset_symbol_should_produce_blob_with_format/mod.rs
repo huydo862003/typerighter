@@ -23,7 +23,7 @@ fn asset_symbol_should_produce_blob_with_format() {
     None,
   );
   let symbol = Symbol::new(&db, SymbolKind::Asset(AssetKind::Png, project, file));
-  let result = evaluate_resource(&db, symbol);
+  let result = evaluate_resource(&db, symbol).get();
   let value_str = match result.value(&db).value.as_ref() {
     Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),
     None => "none".to_string(),

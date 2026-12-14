@@ -71,8 +71,8 @@ pub fn evaluate_config<'db>(db: &'db TypedownDatabase, project: Project) -> Reso
 
   // Typecheck against built-in config type and evaluate
   let project_node = ProjectRedNode::new(project, config_file, root);
-  let config_type: TdTypEnum = get_config_typ(db).into();
-  let scope = get_builtin_runtime_scope(db, project);
+  let config_type: TdTypEnum = get_config_typ(db).get().into();
+  let scope = get_builtin_runtime_scope(db, project).get();
   let result = evaluate_node_with_expected(db, project_node, &config_type, scope);
   diagnostics.extend(result.value(db).diagnostics.iter().cloned());
 

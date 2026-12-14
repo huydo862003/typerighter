@@ -74,9 +74,9 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
 impl<'db> TdLitTyp<'db> {
   pub fn underlying_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     match &self.value(db).value {
-      LitValue::String(_) => get_string_typ(db).into(),
-      LitValue::Number(_) => get_number_typ(db).into(),
-      LitValue::Bool(_) => get_bool_typ(db).into(),
+      LitValue::String(_) => get_string_typ(db).get().into(),
+      LitValue::Number(_) => get_number_typ(db).get().into(),
+      LitValue::Bool(_) => get_bool_typ(db).get().into(),
       LitValue::Typ(typ) => typ.get_typ(db),
     }
   }
@@ -100,10 +100,13 @@ mod tests {
   #[test]
   fn lit_typ_should_delegate_static_operations_to_underlying_type() {
     let db = make_db();
-    let lit_string = get_lit_typ(&db, LitValue::String("hello".to_string()));
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let lit_string = get_lit_typ(&db, LitValue::String("hello".to_string())).get();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
 
-    assert_eq!(lit_string.parent_typ(&db), Some(get_obj_typ(&db).into()));
+    assert_eq!(
+      lit_string.parent_typ(&db),
+      Some(get_obj_typ(&db).get().into())
+    );
     assert_eq!(lit_string.static_vtable(&db), string_typ.static_vtable(&db));
     assert_eq!(
       lit_string.lookup_field_typ(&db, "nonexistent"),

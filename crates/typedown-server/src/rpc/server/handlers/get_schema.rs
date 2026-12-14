@@ -13,7 +13,7 @@ pub(in crate::rpc::server) fn get_schema(
   let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let schema_members = schema_members(db, project);
+  let schema_members = schema_members(db, project).get();
   let symbol = schema_members
     .value(db)
     .members

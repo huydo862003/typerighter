@@ -9,7 +9,7 @@ use crate::db::types::{LazyTyp, PropertyDescriptor, TdSchemaTyp};
 
 #[query_derived(TypedownDatabase)]
 pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
-  let string_typ = get_string_typ(db).into();
+  let string_typ = get_string_typ(db).get().into();
   let optional_string = LazyTyp::eager(make_nullable(db, string_typ));
 
   let fields = BTreeMap::from([

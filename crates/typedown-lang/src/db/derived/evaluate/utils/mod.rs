@@ -58,7 +58,7 @@ pub(crate) fn construct_from_node<'db>(
     {
       if let Some(inner) = prefix.expr() {
         let inner_node = ProjectRedNode::new(project, file, inner.syntax().clone());
-        let result = evaluate_node(db, inner_node, runtime_scope);
+        let result = evaluate_node(db, inner_node, runtime_scope).get();
         return result.value(db).value.clone();
       }
       None
@@ -76,7 +76,7 @@ pub(crate) fn construct_from_node<'db>(
       {
         let left = binary.left()?;
         let left_node = ProjectRedNode::new(project, file, left.syntax().clone());
-        let left_result = evaluate_node(db, left_node, runtime_scope);
+        let left_result = evaluate_node(db, left_node, runtime_scope).get();
         let this = left_result.value(db).value.clone()?;
         return this.lookup_field(db, &field_name);
       }
@@ -219,7 +219,7 @@ fn construct_from_ident<'db>(
     return Some(obj);
   }
   let project = project_node.project;
-  let resolved = referee(db, project_node);
+  let resolved = referee(db, project_node).get();
   if let Some(symbol) = resolved.value(db).value {
     match symbol.value(db).kind {
       SymbolKind::BuiltinGlobal(kind) => {
@@ -231,20 +231,21 @@ fn construct_from_ident<'db>(
               let obj = TdIconObj::new(db, entry.name.to_string(), entry.lucide_name.to_string());
               fields.insert(entry.name.to_string(), Either::Right(obj.into()));
             }
-            let module_typ = get_icon_module_typ(db).into();
+            let module_typ = get_icon_module_typ(db).get().into();
             Some(TdProductObj::new(db, module_typ, None, BTreeMap::new(), fields).into())
           }
         };
       }
       SymbolKind::UserDefinedSchema(_, _) | SymbolKind::BuiltinSchema(_) => {
         return evaluate_typ(db, symbol)
+          .get()
           .value(db)
           .typ
           .clone()
           .map(TdObjEnum::from);
       }
       SymbolKind::UserDefinedResource(_, _) => {
-        let resource = evaluate_resource(db, symbol);
+        let resource = evaluate_resource(db, symbol).get();
         return resource.value(db).value.clone();
       }
       _ => {}
@@ -275,7 +276,7 @@ fn construct_from_call<'db>(
   {
     let left = callee_binary.left()?;
     let left_node = ProjectRedNode::new(project, file, left.syntax().clone());
-    let left_result = evaluate_node(db, left_node, runtime_scope);
+    let left_result = evaluate_node(db, left_node, runtime_scope).get();
     let this = left_result.value(db).value.clone()?;
     let func_obj = this.lookup_method(db, &method_name)?;
     let mut arg_objs: Vec<_> = call
@@ -284,6 +285,7 @@ fn construct_from_call<'db>(
       .filter_map(|arg| {
         let arg_node = ProjectRedNode::new(project, file, arg.syntax().clone());
         evaluate_node(db, arg_node, runtime_scope)
+          .get()
           .value(db)
           .value
           .clone()
@@ -303,7 +305,7 @@ fn construct_from_call<'db>(
 
   // Macro calls: fref and similar
   let callee_node = ProjectRedNode::new(project, file, callee_expr.syntax().clone());
-  let resolved = referee(db, callee_node.clone());
+  let resolved = referee(db, callee_node.clone()).get();
   if let Some(symbol) = resolved.value(db).value
     && let SymbolKind::BuiltinMacro(kind) = symbol.value(db).kind
   {
@@ -317,6 +319,7 @@ fn construct_from_call<'db>(
 
   // Plain function call: evaluate callee, call via protocol
   let callee_obj = evaluate_node(db, callee_node, runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()?;
@@ -326,6 +329,7 @@ fn construct_from_call<'db>(
     .filter_map(|arg| {
       let arg_node = ProjectRedNode::new(project, file, arg.syntax().clone());
       evaluate_node(db, arg_node, runtime_scope)
+        .get()
         .value(db)
         .value
         .clone()
@@ -354,10 +358,14 @@ fn construct_from_closure<'db>(
     Some(Either::Right(_)) => 1,
     None => 0,
   };
-  let func_typ = match actual_node_typ(db, project_node.clone()).value(db).typ {
+  let func_typ = match actual_node_typ(db, project_node.clone())
+    .get()
+    .value(db)
+    .typ
+  {
     Some(TdTypEnum::TdFuncTyp(func)) => func,
     _ => {
-      let never: TdTypEnum = get_never_typ(db).into();
+      let never: TdTypEnum = get_never_typ(db).get().into();
       let param_typs = vec![never.clone(); param_count];
       TdFuncTyp::get(db, param_typs, never)
     }
@@ -377,7 +385,7 @@ fn construct_from_mapping_expr<'db>(
   entries: Vec<(String, ProjectRedNode)>,
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> Option<TdObjEnum<'db>> {
-  let typ_result = actual_node_typ(db, mapping_project_node.clone());
+  let typ_result = actual_node_typ(db, mapping_project_node.clone()).get();
   if typ_result
     .value(db)
     .typ
@@ -454,7 +462,7 @@ fn construct_sequence_items<'db>(
   runtime_scope: RuntimeScope<'db>,
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> Option<TdObjEnum<'db>> {
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let raw_typ = typ_result.value(db).typ.clone()?;
   let typ = match raw_typ.runtime_typ(db) {
     Some(typ) => typ,
@@ -477,6 +485,7 @@ fn construct_sequence_items<'db>(
     .into_iter()
     .filter_map(|item| {
       evaluate_node(db, item, runtime_scope)
+        .get()
         .value(db)
         .value
         .clone()
@@ -494,7 +503,7 @@ fn construct_from_string_lit<'db>(
   runtime_scope: RuntimeScope<'db>,
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> Option<TdObjEnum<'db>> {
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let raw_typ = typ_result.value(db).typ.clone()?;
   let typ = match raw_typ.runtime_typ(db) {
     Some(typ) => typ,
@@ -547,7 +556,7 @@ fn construct_from_number<'db>(
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> Option<TdObjEnum<'db>> {
   let value = num.value()?;
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let raw_typ = typ_result.value(db).typ.clone()?;
   let typ = match raw_typ.runtime_typ(db) {
     Some(typ) => typ,
@@ -576,7 +585,7 @@ fn construct_from_math<'db>(
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> Option<TdObjEnum<'db>> {
   let value = math.value()?;
-  let typ_result = actual_node_typ(db, project_node.clone());
+  let typ_result = actual_node_typ(db, project_node.clone()).get();
   let raw_typ = typ_result.value(db).typ.clone()?;
   let typ = match raw_typ.runtime_typ(db) {
     Some(typ) => typ,
@@ -615,6 +624,7 @@ fn evaluate_prefix<'db>(
   let operand_expr = prefix.expr()?;
   let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
   let operand_obj = evaluate_node(db, operand_node, runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()
@@ -656,6 +666,7 @@ fn evaluate_postfix<'db>(
   let operand_expr = postfix.expr()?;
   let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
   let inner = evaluate_node(db, operand_node, runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()
@@ -666,9 +677,10 @@ fn evaluate_postfix<'db>(
       db,
       vec![
         LazyTyp::eager(inner_typ),
-        LazyTyp::eager(get_null_typ(db).into()),
+        LazyTyp::eager(get_null_typ(db).get().into()),
       ],
     )
+    .get()
     .into(),
   )
 }
@@ -690,10 +702,12 @@ fn evaluate_binary<'db>(
   let right_node = ProjectRedNode::new(project, file, right_expr.syntax().clone());
 
   let left_obj = evaluate_node(db, left_node, runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()?;
   let right_obj = evaluate_node(db, right_node, runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()?;
@@ -793,10 +807,12 @@ fn evaluate_index<'db>(
   let index_node = ProjectRedNode::new(project, file, index_expr_node.syntax().clone());
 
   let container = evaluate_node(db, container_node, runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()?;
   let index_obj = evaluate_node(db, index_node.clone(), runtime_scope)
+    .get()
     .value(db)
     .value
     .clone()?;
@@ -842,6 +858,7 @@ fn evaluate_interpolated<'db>(
         let inner_expr = interp.expr()?;
         let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
         let obj = evaluate_node(db, inner_node, runtime_scope)
+          .get()
           .value(db)
           .value
           .clone()?;
@@ -880,6 +897,7 @@ fn evaluate_markdown_text<'db>(
         let inner_node = ProjectRedNode::new(project, file, expr.syntax().clone());
 
         if let Some(obj) = evaluate_node(db, inner_node, runtime_scope)
+          .get()
           .value(db)
           .value
           .clone()
@@ -995,7 +1013,7 @@ fn evaluate_mapping<'db>(
         fields.insert(
           prop_name,
           PropertyDescriptor {
-            field_typ: LazyTyp::eager(get_never_typ(db).into()),
+            field_typ: LazyTyp::eager(get_never_typ(db).get().into()),
             default_value: None,
             computed_func: None,
           },
@@ -1068,7 +1086,11 @@ fn construct_fref<'db>(
   let project = arg.project;
   let project_value = project.value(db);
   let files = &project_value.files;
-  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
+  let root_dir = get_vault_config(db, project)
+    .get()
+    .value(db)
+    .root_dir
+    .clone();
   let file_dir = arg
     .file
     .value(db)
@@ -1079,9 +1101,16 @@ fn construct_fref<'db>(
   let target_path = resolve_fref_path(&path_string, &file_dir, &root_dir)?;
 
   let target_file = *files.get(&target_path)?;
-  let target_symbol = file_symbol(db, project, target_file).value(db).value?;
+  let target_symbol = file_symbol(db, project, target_file)
+    .get()
+    .value(db)
+    .value?;
 
-  evaluate_resource(db, target_symbol).value(db).value.clone()
+  evaluate_resource(db, target_symbol)
+    .get()
+    .value(db)
+    .value
+    .clone()
 }
 
 #[cfg(test)]

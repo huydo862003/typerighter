@@ -36,7 +36,7 @@ pub(in crate::rpc::server) fn check_vault(
   let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let files = &project.value(db).files;
 
@@ -75,7 +75,7 @@ pub(in crate::rpc::server) fn check_vault(
   }
 
   // Check for duplicate schema files
-  let schema_check = check_schemas(db, project);
+  let schema_check = check_schemas(db, project).get();
   for schema_diagnostic in &schema_check.value(db).diagnostics {
     let filepath = if let TdDiagnostic {
       kind: TdDiagnosticKind::DuplicateSchemaName { path, .. },
@@ -120,14 +120,14 @@ fn collect_raw_diagnostics(
   file: File,
   include_lint: bool,
 ) -> Vec<TdDiagnostic> {
-  // Parse errors
-  let parse_result = parse_file(db, project, file);
+  // Parse errors (spawn_task: free calling thread for work-stealing in par_iter)
+  let parse_result = parse_file(db, project, file).spawn_task();
   let mut diagnostics: Vec<TdDiagnostic> = parse_result.value(db).diagnostics.clone().to_vec();
 
   // Typecheck and name resolution errors
   let root = parse_result.value(db).ast.clone().node.clone();
   let project_node = ProjectRedNode::new(project, file, root);
-  let typecheck_result = typecheck(db, project_node.clone());
+  let typecheck_result = typecheck(db, project_node.clone()).spawn_task();
   diagnostics.extend(
     typecheck_result
       .value(db)
@@ -136,13 +136,13 @@ fn collect_raw_diagnostics(
       .iter()
       .cloned(),
   );
-  let resolve_result = resolve(db, project_node);
+  let resolve_result = resolve(db, project_node).spawn_task();
   diagnostics.extend(resolve_result.value(db).diagnostics.clone().iter().cloned());
 
   // Evaluation errors
-  if let Some(symbol) = file_symbol(db, project, file).value(db).value {
+  if let Some(symbol) = file_symbol(db, project, file).spawn_task().value(db).value {
     if symbol.value(db).kind.is_schema() {
-      let evaluate_result = evaluate_typ(db, symbol);
+      let evaluate_result = evaluate_typ(db, symbol).spawn_task();
       diagnostics.extend(
         evaluate_result
           .value(db)
@@ -152,7 +152,7 @@ fn collect_raw_diagnostics(
           .cloned(),
       );
     } else {
-      let evaluate_result = evaluate_resource(db, symbol);
+      let evaluate_result = evaluate_resource(db, symbol).spawn_task();
       diagnostics.extend(
         evaluate_result
           .value(db)

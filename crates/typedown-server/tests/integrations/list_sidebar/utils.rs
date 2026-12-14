@@ -9,7 +9,7 @@ use typedown_lang::integrations::export::{export_page_resource_nav, export_ssg_f
 use typedown_types::path::normalize_path;
 
 pub fn list_sidebar_paths(db: &TypedownDatabase, project: Project) -> Vec<String> {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
   let files = project.value(db).files.clone();
 
@@ -36,7 +36,7 @@ pub fn get_sidebar_paths_for_vault(
   files: HashMap<PathBuf, File>,
 ) -> Vec<String> {
   let project = Project::new(db, vault.into(), files, None);
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let project_files = &project.value(db).files;
 

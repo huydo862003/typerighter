@@ -19,6 +19,7 @@ pub fn format_document(
   let rope = analysis.file_rope(&path)?;
 
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()

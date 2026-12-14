@@ -6,7 +6,7 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn layout_string_form() {
   let (db, project, _) = load_local_vault(file!(), "../fixtures/layout_string_vault", "page.td");
-  let config = get_vault_config(&db, project);
+  let config = get_vault_config(&db, project).get();
   assert_eq!(
     config
       .value(&db)
@@ -23,7 +23,7 @@ fn layout_string_form() {
 #[test]
 fn layout_slots_form() {
   let (db, project, _) = load_local_vault(file!(), "../fixtures/layout_slots_vault", "page.td");
-  let config = get_vault_config(&db, project);
+  let config = get_vault_config(&db, project).get();
   let binding = &config.value(&db).layout;
   let layout = binding.as_ref().expect("layout should be Some");
   assert!(layout.component.is_none());
@@ -39,7 +39,7 @@ fn layout_slots_form() {
 #[test]
 fn layout_not_found() {
   let (db, project, _) = load_local_vault(file!(), "../fixtures/layout_not_found_vault", "page.td");
-  let config = get_vault_config(&db, project);
+  let config = get_vault_config(&db, project).get();
   let binding = &config.value(&db).layout;
   let layout = binding.as_ref().expect("layout should be Some");
   assert_eq!(layout.component.as_deref(), Some("./theme/MyLayout.vue"));

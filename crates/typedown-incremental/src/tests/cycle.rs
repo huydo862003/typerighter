@@ -14,25 +14,25 @@ fn make_cycle_db() -> CycleDb {
 // mutual cycle: ping calls pong, pong calls ping
 #[query_derived(CycleDb)]
 pub fn ping<'db>(db: &'db CycleDb) -> usize {
-  pong(db)
+  pong(db).get()
 }
 
 #[query_derived(CycleDb)]
 pub fn pong<'db>(db: &'db CycleDb) -> usize {
-  ping(db)
+  ping(db).get()
 }
 
 // self-referential cycle
 #[query_derived(CycleDb)]
 pub fn self_cycle<'db>(db: &'db CycleDb) -> usize {
-  self_cycle(db)
+  self_cycle(db).get()
 }
 
 #[test]
 #[should_panic]
 fn query_cycle_should_panic_with_query_cycle_payload() {
   let db = make_cycle_db();
-  let result = std::panic::catch_unwind(|| ping(&db));
+  let result = std::panic::catch_unwind(|| ping(&db).get());
   let payload = result.unwrap_err();
   assert!(
     payload.is::<QueryCycle>(),
@@ -45,5 +45,5 @@ fn query_cycle_should_panic_with_query_cycle_payload() {
 #[should_panic]
 fn self_referential_query_should_panic() {
   let db = make_cycle_db();
-  self_cycle(&db);
+  self_cycle(&db).get();
 }

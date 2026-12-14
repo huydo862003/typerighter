@@ -58,13 +58,13 @@ fn resolve_ident(db: &TypedownDatabase, project_node: ProjectRedNode, name: Stri
   if is_dot_rhs(&project_node.node) {
     return MaybeSymbol::new(db, None);
   }
-  let mut current_scope = scope(db, project_node);
+  let mut current_scope = scope(db, project_node).get();
   loop {
-    let result = members(db, current_scope);
+    let result = members(db, current_scope).get();
     if let Some(symbol) = result.value(db).members.get(&name) {
       return MaybeSymbol::new(db, Some(*symbol));
     }
-    match parent_scope(db, current_scope).value(db).value {
+    match parent_scope(db, current_scope).get().value(db).value {
       Some(parent) => current_scope = parent,
       None => return MaybeSymbol::new(db, None),
     }
@@ -105,7 +105,7 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
     return MaybeSymbol::new(db, None);
   }
   let project = project_node.project;
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
   let file_dir = project_node
     .file
     .value(db)
@@ -115,7 +115,7 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
     .unwrap_or_else(|| root_dir.clone());
   let target_path = resolve_fref_path(&path, &file_dir, root_dir);
   match target_path.and_then(|path| project.value(db).files.get(&path).copied()) {
-    Some(target_file) => file_symbol(db, project, target_file),
+    Some(target_file) => file_symbol(db, project, target_file).get(),
     None => MaybeSymbol::new(db, None),
   }
 }
@@ -139,11 +139,12 @@ fn resolve_wiki_link(
   };
 
   match fragment {
-    None => file_symbol(db, project, target_file),
+    None => file_symbol(db, project, target_file).get(),
     Some(WikiLinkFragment::Heading(heading)) => {
       let key = format!("@heading:{}", slugify(&heading));
       let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
       match members(db, target_scope)
+        .get()
         .value(db)
         .members
         .get(&key)
@@ -157,6 +158,7 @@ fn resolve_wiki_link(
       let key = format!("@block_id:{block_id}");
       let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
       match members(db, target_scope)
+        .get()
         .value(db)
         .members
         .get(&key)

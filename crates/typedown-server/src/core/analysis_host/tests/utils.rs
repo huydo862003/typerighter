@@ -59,7 +59,7 @@ pub(super) fn get_host_state_snapshot(host: &AnalysisHost, root: &Path) -> Strin
   let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config_root_matches = *get_vault_config(db, project).value(db).root_dir == *root;
+  let config_root_matches = *get_vault_config(db, project).get().value(db).root_dir == *root;
   let mut lines = vec![format!("CONFIG_ROOT_MATCHES {config_root_matches}")];
 
   let mut file_entries: Vec<(String, bool, bool)> = project
@@ -69,11 +69,16 @@ pub(super) fn get_host_state_snapshot(host: &AnalysisHost, root: &Path) -> Strin
     .map(|(path, file)| {
       let relative = normalize_relative(path, root);
       let parsed = !parse_file(db, project, *file)
+        .get()
         .value(db)
         .ast
         .text()
         .is_empty();
-      let has_symbol = file_symbol(db, project, *file).value(db).value.is_some();
+      let has_symbol = file_symbol(db, project, *file)
+        .get()
+        .value(db)
+        .value
+        .is_some();
       (relative, parsed, has_symbol)
     })
     .collect();

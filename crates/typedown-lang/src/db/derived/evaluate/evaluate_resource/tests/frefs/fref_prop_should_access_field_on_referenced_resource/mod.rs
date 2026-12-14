@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn fref_prop_should_access_field_on_referenced_resource() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "fref_prop.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

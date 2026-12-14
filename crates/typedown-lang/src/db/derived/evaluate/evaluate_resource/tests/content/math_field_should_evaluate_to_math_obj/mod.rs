@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn math_field_should_evaluate_to_math_obj() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "valid_math_eval.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

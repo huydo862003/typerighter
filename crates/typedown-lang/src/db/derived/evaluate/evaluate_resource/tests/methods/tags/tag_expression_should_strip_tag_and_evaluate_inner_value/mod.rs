@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn tag_expression_should_strip_tag_and_evaluate_inner_value() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "tag_expr.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

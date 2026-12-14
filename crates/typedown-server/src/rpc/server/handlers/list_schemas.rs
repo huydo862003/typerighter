@@ -13,7 +13,7 @@ pub(in crate::rpc::server) fn list_schemas(analysis: &Analysis) -> RpcResult<Vec
   let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let files = &project.value(db).files;
 
@@ -28,7 +28,7 @@ pub(in crate::rpc::server) fn list_schemas(analysis: &Analysis) -> RpcResult<Vec
   let mut schemas: Vec<String> = entries
     .into_par_iter()
     .filter_map(|file| {
-      let symbol = file_symbol(db, project, file).value(db).value?;
+      let symbol = file_symbol(db, project, file).spawn_task().value(db).value?;
       matches!(symbol.value(db).kind, SymbolKind::UserDefinedSchema(..)).then(|| symbol.name(db))
     })
     .collect();

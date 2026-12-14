@@ -39,7 +39,9 @@ pub fn parent_scope<'db>(db: &'db TypedownDatabase, scope: Scope) -> MaybeScope 
     ScopeKind::File(project, _) => {
       MaybeScope::new(db, Some(Scope::new(db, ScopeKind::Project(project))))
     }
-    ScopeKind::Func(_project, _file, value) => MaybeScope::new(db, Some(self::scope(db, value))),
+    ScopeKind::Func(_project, _file, value) => {
+      MaybeScope::new(db, Some(self::scope(db, value).get()))
+    }
   }
 }
 
@@ -61,7 +63,7 @@ pub fn get_project_runtime_scope<'db>(
   db: &'db TypedownDatabase,
   project: Project,
 ) -> RuntimeScope<'db> {
-  let parent = get_builtin_runtime_scope(db, project);
+  let parent = get_builtin_runtime_scope(db, project).get();
   RuntimeScope::new(
     db,
     Scope::new(db, ScopeKind::Project(project)),
@@ -76,7 +78,7 @@ pub fn get_file_runtime_scope<'db>(
   project: Project,
   file: File,
 ) -> RuntimeScope<'db> {
-  let parent = get_project_runtime_scope(db, project);
+  let parent = get_project_runtime_scope(db, project).get();
   RuntimeScope::new(
     db,
     Scope::new(db, ScopeKind::File(project, file)),

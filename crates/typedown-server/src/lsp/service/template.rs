@@ -15,6 +15,7 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
   let scope = Scope::new(db, ScopeKind::Project(project));
 
   members(db, scope)
+    .get()
     .value(db)
     .members
     .clone()
@@ -43,6 +44,7 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
 pub fn collect_schema_names(db: &TypedownDatabase, project: Project) -> Vec<String> {
   let scope = Scope::new(db, ScopeKind::Project(project));
   let mut names: Vec<String> = members(db, scope)
+    .get()
     .value(db)
     .members
     .clone()
@@ -73,12 +75,13 @@ _type: {schema_name}
   );
 
   let typ = members(db, Scope::new(db, ScopeKind::Project(project)))
+    .get()
     .value(db)
     .members
     .clone()
     .get(schema_name)
     .copied()
-    .and_then(|symbol| evaluate_typ(db, symbol).value(db).typ.clone());
+    .and_then(|symbol| evaluate_typ(db, symbol).get().value(db).typ.clone());
 
   if let Some(schema) = typ.as_ref().and_then(|typ| typ.as_td_schema_typ()) {
     // Builtin metadata fields

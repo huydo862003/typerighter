@@ -21,7 +21,7 @@ pub struct VaultFileIndex<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub fn vault_file_index<'db>(db: &'db TypedownDatabase, project: Project) -> VaultFileIndex<'db> {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
 
   // Track depth alongside file so we can keep the shallowest match

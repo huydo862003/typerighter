@@ -74,7 +74,7 @@ pub fn resolution_index<'db>(
   file: File,
 ) -> ResolutionIndex<'db> {
   let mut map: BTreeMap<String, Vec<Reference>> = BTreeMap::new();
-  let root = parse_file(db, project, file).value(db).ast.clone();
+  let root = parse_file(db, project, file).get().value(db).ast.clone();
   collect_references_in_source(db, root, &mut map);
   ResolutionIndex::new(db, map)
 }
@@ -317,7 +317,7 @@ fn collect_references_in_md_inline(
     MdInlineElement::MdComment(_) => {}
     MdInlineElement::MdFootnoteRef(footnote_ref) => {
       let project_node = ProjectRedNode::new(project, file, footnote_ref.syntax().clone());
-      if let Some(target_symbol) = referee(db, project_node.clone()).value(db).value {
+      if let Some(target_symbol) = referee(db, project_node.clone()).get().value(db).value {
         map
           .entry(target_symbol.definition_id(db).to_string())
           .or_default()
@@ -371,7 +371,7 @@ fn collect_references_in_md_link_url(
     return;
   }
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let config_value = config.value(db);
   let root_dir = &config_value.root_dir;
   let base_path = &config_value.base_path;
@@ -389,7 +389,7 @@ fn collect_references_in_md_link_url(
     None => return,
   };
 
-  let target_symbol = match file_symbol(db, project, target_file).value(db).value {
+  let target_symbol = match file_symbol(db, project, target_file).get().value(db).value {
     Some(symbol) => symbol,
     None => return,
   };
@@ -413,7 +413,7 @@ fn collect_references_in_md_wiki_link(
   map: &mut BTreeMap<String, Vec<Reference>>,
 ) {
   let project_node = ProjectRedNode::new(project, file, wiki_link.syntax().clone());
-  let Some(target_symbol) = referee(db, project_node.clone()).value(db).value else {
+  let Some(target_symbol) = referee(db, project_node.clone()).get().value(db).value else {
     return;
   };
   map
@@ -506,7 +506,7 @@ fn collect_references_in_ident(
   if matches!(name.as_str(), "null" | "true" | "false") {
     return;
   }
-  let resolved = referee(db, project_node.clone());
+  let resolved = referee(db, project_node.clone()).get();
   if let Some(symbol) = resolved.value(db).value {
     map
       .entry(symbol.definition_id(db).to_string())
@@ -549,12 +549,12 @@ fn collect_references_in_call(
     None => return,
   };
   let callee_project_node = ProjectRedNode::new(project, file, callee_expr.syntax().clone());
-  let callee_ref = referee(db, callee_project_node.clone());
+  let callee_ref = referee(db, callee_project_node.clone()).get();
 
   // fref call: record the call node as a Fref reference to the target symbol
   if let Some(callee_symbol) = callee_ref.value(db).value
     && matches!(callee_symbol.value(db).kind, SymbolKind::BuiltinMacro(_))
-    && let Some(target_symbol) = referee(db, call_project_node.clone()).value(db).value
+    && let Some(target_symbol) = referee(db, call_project_node.clone()).get().value(db).value
   {
     map
       .entry(target_symbol.definition_id(db).to_string())
@@ -652,7 +652,7 @@ pub fn references(db: &TypedownDatabase, project: Project, symbol: Symbol) -> Ve
     if !is_content_file(path) {
       continue;
     }
-    let index = resolution_index(db, project, *file);
+    let index = resolution_index(db, project, *file).get();
     references.extend(index.get_references(db, symbol));
   }
   references
@@ -662,7 +662,7 @@ const MAX_AFFECTED_DEPTH: usize = 5;
 
 // Collect files that transitively reference the given file, up to MAX_AFFECTED_DEPTH levels
 pub fn find_transitive_referrers(db: &TypedownDatabase, project: Project, file: File) -> Vec<File> {
-  let symbol = match file_symbol(db, project, file).value(db).value {
+  let symbol = match file_symbol(db, project, file).get().value(db).value {
     Some(symbol) => symbol,
     None => return vec![],
   };
@@ -679,7 +679,7 @@ pub fn find_transitive_referrers(db: &TypedownDatabase, project: Project, file: 
           continue;
         }
         if affected.insert(ref_file)
-          && let Some(ref_symbol) = file_symbol(db, project, ref_file).value(db).value
+          && let Some(ref_symbol) = file_symbol(db, project, ref_file).get().value(db).value
         {
           next_level.push(ref_symbol);
         }

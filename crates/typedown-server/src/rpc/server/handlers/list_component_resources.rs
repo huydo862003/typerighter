@@ -15,7 +15,7 @@ pub(in crate::rpc::server) fn list_component_resources(
 ) -> RpcResult<Vec<serde_json::Value>> {
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let files = &project.value(db).files;
 

@@ -88,11 +88,12 @@ pub fn resolve_field_typ_from_schema<'db>(
   if let Some(schema_name) = get_mapping_schema_name(mapping) {
     let scope = Scope::new(db, ScopeKind::Project(project));
     let symbol = *members(db, scope)
+      .get()
       .value(db)
       .members
       .clone()
       .get(&schema_name)?;
-    let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
+    let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
     return lookup_member_field_typ(db, &typ, key);
   }
   let mapping_typ = expected_typ_of(db, project, file, mapping)?;
@@ -106,6 +107,7 @@ fn expected_typ_of<'db>(
   node: &RedNode,
 ) -> Option<TdTypEnum<'db>> {
   expected_node_typ(db, ProjectRedNode::new(project, file, node.clone()))
+    .get()
     .value(db)
     .typ
     .clone()

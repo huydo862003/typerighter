@@ -16,14 +16,14 @@ fn runtime_typ_should_resolve_constructible_types_and_reject_abstract_types() {
   let db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let string_typ: TdTypEnum = get_string_typ(&db).into();
-  let number_typ: TdTypEnum = get_number_typ(&db).into();
-  let bool_typ: TdTypEnum = get_bool_typ(&db).into();
-  let list_typ: TdTypEnum = get_list_typ(&db).into();
-  let dict_typ: TdTypEnum = get_dict_typ(&db).into();
-  let null_typ: TdTypEnum = get_null_typ(&db).into();
-  let typ_typ_value: TdTypEnum = get_typ_typ(&db).into();
-  let never_typ: TdTypEnum = get_never_typ(&db).into();
+  let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+  let number_typ: TdTypEnum = get_number_typ(&db).get().into();
+  let bool_typ: TdTypEnum = get_bool_typ(&db).get().into();
+  let list_typ: TdTypEnum = get_list_typ(&db).get().into();
+  let dict_typ: TdTypEnum = get_dict_typ(&db).get().into();
+  let null_typ: TdTypEnum = get_null_typ(&db).get().into();
+  let typ_typ_value: TdTypEnum = get_typ_typ(&db).get().into();
+  let never_typ: TdTypEnum = get_never_typ(&db).get().into();
   let product_typ: TdTypEnum = TdProductTyp::new(&db, None, BTreeMap::new()).into();
   let sum_typ: TdTypEnum = get_sum_typ(
     &db,
@@ -32,13 +32,16 @@ fn runtime_typ_should_resolve_constructible_types_and_reject_abstract_types() {
       LazyTyp::eager(number_typ.clone()),
     ],
   )
+  .get()
   .into();
   let list_string: TdTypEnum = get_list_typ(&db)
+    .get()
     .instantiate(&db, vec![LazyTyp::eager(string_typ.clone())])
     .value(&db)
     .typ
     .clone();
   let dict_string_number: TdTypEnum = get_dict_typ(&db)
+    .get()
     .instantiate(
       &db,
       vec![
@@ -53,13 +56,18 @@ fn runtime_typ_should_resolve_constructible_types_and_reject_abstract_types() {
   let cases: Vec<(&str, TdTypEnum<'_>)> = vec![
     (
       "lit_string",
-      get_lit_typ(&db, LitValue::String("hello".into())).into(),
+      get_lit_typ(&db, LitValue::String("hello".into()))
+        .get()
+        .into(),
     ),
     (
       "lit_number",
-      get_lit_typ(&db, LitValue::Number("42".into())).into(),
+      get_lit_typ(&db, LitValue::Number("42".into())).get().into(),
     ),
-    ("lit_bool", get_lit_typ(&db, LitValue::Bool(true)).into()),
+    (
+      "lit_bool",
+      get_lit_typ(&db, LitValue::Bool(true)).get().into(),
+    ),
     ("string", string_typ),
     ("number", number_typ),
     ("boolean", bool_typ),

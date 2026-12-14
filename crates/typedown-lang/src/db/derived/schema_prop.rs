@@ -21,11 +21,11 @@ fn get_schema_prop_symbol(db: &TypedownDatabase) -> Symbol {
 
 #[query_derived(TypedownDatabase)]
 pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
-  let typ_typ = get_typ_typ(db).into();
-  let string_typ = get_string_typ(db).into();
-  let bool_typ = get_bool_typ(db).into();
-  let number_typ = get_number_typ(db).into();
-  let obj_typ = get_obj_typ(db).into();
+  let typ_typ = get_typ_typ(db).get().into();
+  let string_typ = get_string_typ(db).get().into();
+  let bool_typ = get_bool_typ(db).get().into();
+  let number_typ = get_number_typ(db).get().into();
+  let obj_typ = get_obj_typ(db).get().into();
 
   // The base scalar types that the `type` field accepts
   let base_typ_lazys = vec![
@@ -46,8 +46,9 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       .concat()
       .into_iter()
       .collect(),
-  );
-  let list = get_list_typ(db);
+  )
+  .get();
+  let list = get_list_typ(db).get();
   let list_typ = list
     .instantiate(db, vec![LazyTyp::eager(list_element_sum.into())])
     .value(db)
@@ -61,12 +62,14 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       .concat()
       .into_iter()
       .collect(),
-  );
+  )
+  .get();
   let dict_typ = get_dict_typ(db)
+    .get()
     .instantiate(
       db,
       vec![
-        LazyTyp::eager(get_string_typ(db).into()),
+        LazyTyp::eager(get_string_typ(db).get().into()),
         LazyTyp::eager(dict_element_sum.into()),
       ],
     )
@@ -86,6 +89,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       .into_iter()
       .collect(),
     )
+    .get()
     .into(),
   );
 
@@ -95,9 +99,10 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       db,
       vec![
         LazyTyp::eager(obj_typ),
-        LazyTyp::eager(get_null_typ(db).into()),
+        LazyTyp::eager(get_null_typ(db).get().into()),
       ],
     )
+    .get()
     .into(),
   );
 
@@ -112,15 +117,17 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
             FuncSignature::new(
               db,
               None,
-              vec![LazyTyp::eager(get_obj_typ(db).into())],
-              LazyTyp::eager(get_obj_typ(db).into()),
+              vec![LazyTyp::eager(get_obj_typ(db).get().into())],
+              LazyTyp::eager(get_obj_typ(db).get().into()),
             ),
           )
+          .get()
           .into(),
         ),
-        LazyTyp::eager(get_null_typ(db).into()),
+        LazyTyp::eager(get_null_typ(db).get().into()),
       ],
     )
+    .get()
     .into(),
   );
 

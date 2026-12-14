@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn schema_in_content_dir_should_be_resource_symbol() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "schema_in_content.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

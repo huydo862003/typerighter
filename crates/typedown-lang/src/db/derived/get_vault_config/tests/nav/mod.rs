@@ -6,7 +6,7 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn extracts_nav_items() {
   let (db, project, _) = load_local_vault(file!(), "../fixtures/nav_vault", "page.td");
-  let config = get_vault_config(&db, project);
+  let config = get_vault_config(&db, project).get();
   let nav = &config.value(&db).nav_items;
   // Items with empty text or missing text are skipped
   assert_eq!(nav.len(), 2);
@@ -23,6 +23,6 @@ fn extracts_nav_items() {
 #[test]
 fn empty_nav_when_not_configured() {
   let (db, project, _) = load_local_vault(file!(), "fixture", "valid_person.td");
-  let config = get_vault_config(&db, project);
+  let config = get_vault_config(&db, project).get();
   assert!(config.value(&db).nav_items.is_empty());
 }

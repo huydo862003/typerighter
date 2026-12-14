@@ -16,17 +16,21 @@ fn render_circular_schemas(caller_file: &str, subdir: &str, file_a: &str, file_b
   let result_a = evaluate_typ(
     &db,
     file_symbol(&db, project, target_a)
+      .get()
       .value(&db)
       .value
       .unwrap(),
-  );
+  )
+  .get();
   let result_b = evaluate_typ(
     &db,
     file_symbol(&db, project, target_b)
+      .get()
       .value(&db)
       .value
       .unwrap(),
-  );
+  )
+  .get();
   format!(
     "== {file_a} ==\n{}\n== {file_b} ==\n{}",
     format_typ_result(&db, &result_a),
@@ -40,10 +44,11 @@ fn render_circular_schemas(caller_file: &str, subdir: &str, file_a: &str, file_b
 fn schema_with_no_properties_should_produce_empty_schema() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/NoProperties.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: NoProperties
@@ -56,10 +61,11 @@ diagnostics: (none)"#
 fn schema_with_wrong_properties_typ_should_emit_diagnostics() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/WrongProperties.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: <none>
@@ -74,10 +80,11 @@ fn schema_with_wrong_property_descriptor_should_emit_diagnostics() {
   let (db, project, file) =
     load_local_vault(file!(), "fixture", "_types/WrongPropertyDescriptor.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: WrongPropertyDescriptor
@@ -91,10 +98,11 @@ diagnostics:
 fn schema_with_duplicate_property_should_emit_duplicate_key_diagnostic() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/DuplicateProperty.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: DuplicateProperty

@@ -6,7 +6,7 @@ use super::utils::{get_affected_paths, get_shared_example_db};
 #[test]
 fn affected_files_should_include_direct_referrers() {
   let (db, project) = get_shared_example_db();
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
   let alice_path = root_dir.join("people/alice.td");
 
   let mut affected = get_affected_paths(db, project, &alice_path, root_dir);
@@ -32,7 +32,7 @@ fn affected_files_should_include_direct_referrers() {
 #[test]
 fn affected_files_should_be_empty_for_unreferenced_file() {
   let (db, project) = get_shared_example_db();
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
   let index_path = root_dir.join("index.td");
 
   let affected = get_affected_paths(db, project, &index_path, root_dir);
@@ -49,7 +49,7 @@ fn affected_files_should_be_empty_for_unreferenced_file() {
 #[test]
 fn affected_files_should_propagate_schema_and_subtype_dependents() {
   let (db, project) = get_shared_example_db();
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
   let project_schema_path = root_dir.join("_types/tracker/Project.td");
 
   let mut affected = get_affected_paths(db, project, &project_schema_path, root_dir);
@@ -75,7 +75,7 @@ fn affected_files_should_propagate_schema_and_subtype_dependents() {
 #[test]
 fn affected_files_should_include_transitive_referrers() {
   let (db, project) = get_shared_example_db();
-  let root_dir = &get_vault_config(db, project).value(db).root_dir;
+  let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
   // alice references implement-auth; milestones reference alice so changing implement-auth should transitively affect milestones via alice
   let auth_path = root_dir.join("tasks/implement-auth.td");
 

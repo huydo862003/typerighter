@@ -33,7 +33,7 @@ pub fn resolve_file_ref(
     | SymbolKind::UserDefinedSchema(_, target_file) => {
       let handle = target_file.value(db).handle.clone();
       let path = handle.path()?;
-      let config = get_vault_config(db, project);
+      let config = get_vault_config(db, project).get();
       let root_dir = config.value(db).root_dir.clone();
       let relative = path.strip_prefix(&root_dir).unwrap_or(path);
       let relative_string = relative.to_string_lossy();
@@ -44,7 +44,7 @@ pub fn resolve_file_ref(
     SymbolKind::Asset(_, _, target_file) => {
       let handle = target_file.value(db).handle.clone();
       let path = handle.path()?;
-      let config = get_vault_config(db, project);
+      let config = get_vault_config(db, project).get();
       let root_dir = config.value(db).root_dir.clone();
       let relative = path.strip_prefix(&root_dir).unwrap_or(path);
       let url = prepend_base_path(&config.value(db).base_path, &relative.to_string_lossy());
@@ -70,7 +70,7 @@ pub fn resolve_fref_target(
   node: &RedNode,
 ) -> Option<FrefTarget> {
   let project_node = ProjectRedNode::new(project, file, node.clone());
-  let referee_result = referee(db, project_node);
+  let referee_result = referee(db, project_node).get();
   let target_symbol = referee_result.value(db).value?;
   let resolved = resolve_file_ref(db, project, &target_symbol)?;
 
@@ -118,8 +118,12 @@ pub fn try_resolve_fref(
 fn resolve_fref_icon(db: &TypedownDatabase, project: Project, symbol: &Symbol) -> Option<String> {
   match symbol.value(db).kind {
     SymbolKind::UserDefinedResource(_, target_file) => {
-      let target_symbol = file_symbol(db, project, target_file).value(db).value?;
+      let target_symbol = file_symbol(db, project, target_file)
+        .get()
+        .value(db)
+        .value?;
       let obj = evaluate_resource(db, target_symbol)
+        .get()
         .value(db)
         .value
         .clone()?;
@@ -130,7 +134,7 @@ fn resolve_fref_icon(db: &TypedownDatabase, project: Project, symbol: &Symbol) -
       })
     }
     SymbolKind::UserDefinedSchema(_, _) => {
-      let typ = evaluate_typ(db, *symbol).value(db).typ.clone()?;
+      let typ = evaluate_typ(db, *symbol).get().value(db).typ.clone()?;
       typ.get_builtin_field(db, "_icon").and_then(|obj| {
         obj
           .as_td_icon_obj()
@@ -144,8 +148,8 @@ fn resolve_fref_icon(db: &TypedownDatabase, project: Project, symbol: &Symbol) -
 /// Get the display label for a schema file: tries _label, falls back to PascalCase-split file stem
 pub fn resolve_schema_label(db: &TypedownDatabase, project: Project, file: File) -> String {
   // Try _label from the schema type
-  if let Some(symbol) = file_symbol(db, project, file).value(db).value
-    && let Some(typ) = evaluate_typ(db, symbol).value(db).typ.clone()
+  if let Some(symbol) = file_symbol(db, project, file).get().value(db).value
+    && let Some(typ) = evaluate_typ(db, symbol).get().value(db).typ.clone()
     && let Some(label_obj) = typ.get_builtin_field(db, "_label")
     && let Some(string_obj) = label_obj.as_td_string_obj()
   {
@@ -169,8 +173,12 @@ fn resolve_display_name(db: &TypedownDatabase, project: Project, symbol: &Symbol
   // Try _label from the evaluated resource or schema type
   match &kind {
     SymbolKind::UserDefinedResource(_, target_file) => {
-      if let Some(target_symbol) = file_symbol(db, project, *target_file).value(db).value
-        && let Some(obj) = evaluate_resource(db, target_symbol).value(db).value.clone()
+      if let Some(target_symbol) = file_symbol(db, project, *target_file).get().value(db).value
+        && let Some(obj) = evaluate_resource(db, target_symbol)
+          .get()
+          .value(db)
+          .value
+          .clone()
         && let Some(label_obj) = obj.get_builtin_field(db, "_label")
         && let Some(string_obj) = label_obj.as_td_string_obj()
       {
@@ -178,7 +186,7 @@ fn resolve_display_name(db: &TypedownDatabase, project: Project, symbol: &Symbol
       }
     }
     SymbolKind::UserDefinedSchema(_, _) => {
-      if let Some(typ) = evaluate_typ(db, *symbol).value(db).typ.clone()
+      if let Some(typ) = evaluate_typ(db, *symbol).get().value(db).typ.clone()
         && let Some(label_obj) = typ.get_builtin_field(db, "_label")
         && let Some(string_obj) = label_obj.as_td_string_obj()
       {

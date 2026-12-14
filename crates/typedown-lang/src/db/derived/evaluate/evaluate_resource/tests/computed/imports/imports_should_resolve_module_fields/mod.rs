@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn imports_should_resolve_module_fields() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "with_imports.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

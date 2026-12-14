@@ -51,7 +51,7 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
   }
 
   // Config file diagnostics (typedown.yaml)
-  let config_result = evaluate_config(db, project);
+  let config_result = evaluate_config(db, project).get();
   let config_diagnostics = config_result.value(db).diagnostics.clone();
   if !config_diagnostics.is_empty() {
     let root_dir = project.value(db).root_dir.clone();
@@ -90,14 +90,14 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
   }
 
   // Check for duplicate schema files
-  let schema_check = check_schemas(db, project);
+  let schema_check = check_schemas(db, project).get();
   for diagnostic in &schema_check.value(db).diagnostics {
     if let TdDiagnostic {
       kind: TdDiagnosticKind::DuplicateSchemaName { path, .. },
       ..
     } = diagnostic
     {
-      let root_dir = &get_vault_config(db, project).value(db).root_dir;
+      let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
       let full_path = root_dir.join(path);
       let scheme = analysis
         .scheme_map
@@ -157,13 +157,13 @@ fn get_diagnostics_for_file(
   rope: &Rope,
 ) -> Notification {
   // Parse errors
-  let parse_result = parse_file(db, project, file);
+  let parse_result = parse_file(db, project, file).get();
   let mut td_diagnostics: Vec<TdDiagnostic> = parse_result.value(db).diagnostics.clone().to_vec();
 
   // Typecheck errors
   let root = parse_result.value(db).ast.clone().node.clone();
   let project_node = ProjectRedNode::new(project, file, root);
-  let typecheck_result = typecheck(db, project_node);
+  let typecheck_result = typecheck(db, project_node).get();
   td_diagnostics.extend(
     typecheck_result
       .value(db)
@@ -174,9 +174,9 @@ fn get_diagnostics_for_file(
   );
 
   // Evaluation errors
-  if let Some(symbol) = file_symbol(db, project, file).value(db).value {
+  if let Some(symbol) = file_symbol(db, project, file).get().value(db).value {
     if symbol.value(db).kind.is_schema() {
-      let evaluated_result = evaluate_typ(db, symbol);
+      let evaluated_result = evaluate_typ(db, symbol).get();
       td_diagnostics.extend(
         evaluated_result
           .value(db)
@@ -186,7 +186,7 @@ fn get_diagnostics_for_file(
           .cloned(),
       );
     } else {
-      let evaluated_result = evaluate_resource(db, symbol);
+      let evaluated_result = evaluate_resource(db, symbol).get();
       td_diagnostics.extend(
         evaluated_result
           .value(db)

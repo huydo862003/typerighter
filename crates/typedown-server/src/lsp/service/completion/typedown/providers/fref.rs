@@ -48,7 +48,7 @@ fn collect_fref_candidates(
   project: Project,
   expected_typ: Option<&TdTypEnum>,
 ) -> Vec<FrefCandidate> {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
   project
     .value(db)
@@ -57,11 +57,14 @@ fn collect_fref_candidates(
     .iter()
     .filter(|(path, _)| path.starts_with(&root_dir) && is_content_file(path) && !is_typ_file(path))
     .filter_map(|(path, target_file)| {
-      let symbol = file_symbol(db, project, *target_file).value(db).value?;
+      let symbol = file_symbol(db, project, *target_file)
+        .get()
+        .value(db)
+        .value?;
 
       // Filter by expected type if provided
       if let Some(expected_typ) = expected_typ {
-        let file_typ = get_symbol_typ(db, symbol).value(db).typ.clone()?;
+        let file_typ = get_symbol_typ(db, symbol).get().value(db).typ.clone()?;
         if !is_subtyp_of(db, &file_typ, expected_typ) {
           return None;
         }
@@ -71,6 +74,7 @@ fn collect_fref_candidates(
       let relative_string = format!("/{}", relative.to_string_lossy());
       let label = get_resource_label(db, symbol);
       let schema = get_symbol_typ(db, symbol)
+        .get()
         .value(db)
         .typ
         .clone()
@@ -186,7 +190,11 @@ fn collect_fref_completions(
   };
   let expected_typ = call_node.and_then(|call| {
     let project_node = ProjectRedNode::new(project, file, call);
-    expected_node_typ(db, project_node).value(db).typ.clone()
+    expected_node_typ(db, project_node)
+      .get()
+      .value(db)
+      .typ
+      .clone()
   });
   let candidates = collect_fref_candidates(db, project, expected_typ.as_ref());
   let typed_query = match string_lit {

@@ -17,10 +17,11 @@ fn sum_typ_should_display_members_pipe_separated() {
   let sum_typ: TdTypEnum = get_sum_typ(
     &db,
     vec![
-      LazyTyp::eager(get_string_typ(&db).into()),
-      LazyTyp::eager(get_number_typ(&db).into()),
+      LazyTyp::eager(get_string_typ(&db).get().into()),
+      LazyTyp::eager(get_number_typ(&db).get().into()),
     ],
   )
+  .get()
   .into();
   let output = format_typ(&db, &sum_typ);
   assert_eq!(output, r#"number | string"#);
@@ -35,7 +36,7 @@ fn product_typ_should_display_as_brace_wrapped_fields() {
     None,
     BTreeMap::from([(
       "name".to_string(),
-      LazyTyp::eager(get_string_typ(&db).into()),
+      LazyTyp::eager(get_string_typ(&db).get().into()),
     )]),
   )
   .into();
@@ -47,8 +48,8 @@ fn product_typ_should_display_as_brace_wrapped_fields() {
 #[test]
 fn instantiated_list_typ_should_display_with_type_arg() {
   let db = make_db();
-  let list_string_typ = TdTypEnum::from(get_list_typ(&db))
-    .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).into())]);
+  let list_string_typ = TdTypEnum::from(get_list_typ(&db).get())
+    .instantiate(&db, vec![LazyTyp::eager(get_string_typ(&db).get().into())]);
   let output = format_typ(&db, &list_string_typ.value(&db).typ);
   assert_eq!(output, r#"list[string]"#);
 }
@@ -57,11 +58,11 @@ fn instantiated_list_typ_should_display_with_type_arg() {
 #[test]
 fn instantiated_dict_typ_should_display_with_key_and_value_args() {
   let db = make_db();
-  let dict_string_number = TdTypEnum::from(get_dict_typ(&db)).instantiate(
+  let dict_string_number = TdTypEnum::from(get_dict_typ(&db).get()).instantiate(
     &db,
     vec![
-      LazyTyp::eager(get_string_typ(&db).into()),
-      LazyTyp::eager(get_number_typ(&db).into()),
+      LazyTyp::eager(get_string_typ(&db).get().into()),
+      LazyTyp::eager(get_number_typ(&db).get().into()),
     ],
   );
   let output = format_typ(&db, &dict_string_number.value(&db).typ);
@@ -77,7 +78,7 @@ fn anonymous_product_typ_should_display_as_brace_wrapped_fields() {
     None,
     BTreeMap::from([(
       "name".to_string(),
-      LazyTyp::eager(get_string_typ(&db).into()),
+      LazyTyp::eager(get_string_typ(&db).get().into()),
     )]),
   )
   .into();

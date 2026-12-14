@@ -11,16 +11,16 @@ use std::collections::HashSet;
 #[test]
 fn index_out_of_bounds_should_emit_diagnostic() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "index_oob.td");
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
   let entries = root_node
     .mapping_entries()
     .expect("expected mapping at top level");
   let field_nodes: BTreeMap<_, _> = entries.into_iter().collect();
-  let file_scope = get_file_runtime_scope(&db, project, file);
+  let file_scope = get_file_runtime_scope(&db, project, file).get();
   let output = ["list_oob", "str_oob"]
     .iter()
     .map(|field_name| {
-      let result = evaluate_node(&db, field_nodes[*field_name].clone(), file_scope);
+      let result = evaluate_node(&db, field_nodes[*field_name].clone(), file_scope).get();
       let fields = result.value(&db);
       let value_str = match &fields.value {
         Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),

@@ -213,7 +213,7 @@ fn node_set_to_list<'db>(
   let Some(TdObjEnum::TdNodeSetObj(node_set)) = this else {
     return Err(vec![]);
   };
-  Ok(materialize_as_list(db, node_set).into())
+  Ok(materialize_as_list(db, node_set).get().into())
 }
 
 fn node_set_first<'db>(
@@ -226,6 +226,7 @@ fn node_set_first<'db>(
     return Err(vec![]);
   };
   let first = materialize_as_list(db, node_set)
+    .get()
     .value(db)
     .items
     .clone()
@@ -249,7 +250,11 @@ fn node_set_count<'db>(
   Ok(
     TdNumberObj::new(
       db,
-      materialize_as_list(db, node_set).value(db).items.len() as f64,
+      materialize_as_list(db, node_set)
+        .get()
+        .value(db)
+        .items
+        .len() as f64,
     )
     .into(),
   )
@@ -269,6 +274,7 @@ fn node_set_contains<'db>(
   };
   let target_id = target.as_id();
   let found = materialize_as_list(db, node_set)
+    .get()
     .value(db)
     .items
     .clone()
@@ -319,7 +325,7 @@ mod tests {
   fn to_string_method_should_require_this() {
     let (db, project) = make_db();
     let native_func = NativeFuncKind::ToStringMethod.resolve();
-    let number_obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).into();
+    let number_obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).get().into();
 
     let result_with_this = native_func(&db, project, Some(number_obj), vec![]);
     assert!(result_with_this.is_ok());
@@ -338,8 +344,8 @@ mod tests {
   #[test]
   fn node_set_count_should_return_node_count() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let result = NativeFuncKind::NodeSetCount.resolve()(&db, project, Some(node_set), vec![]);
@@ -351,8 +357,8 @@ mod tests {
   #[test]
   fn node_set_first_should_return_first_node() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let result = NativeFuncKind::NodeSetFirst.resolve()(&db, project, Some(node_set), vec![]);
@@ -364,7 +370,7 @@ mod tests {
   #[test]
   fn node_set_contains_should_return_true_for_member() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1.clone()]);
 
     let result = NativeFuncKind::NodeSetContains.resolve()(&db, project, Some(node_set), vec![n1]);
@@ -376,8 +382,8 @@ mod tests {
   #[test]
   fn node_set_contains_should_return_false_for_non_member() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1]);
 
     let result = NativeFuncKind::NodeSetContains.resolve()(&db, project, Some(node_set), vec![n2]);
@@ -389,8 +395,8 @@ mod tests {
   #[test]
   fn node_set_to_list_should_produce_list_with_all_nodes() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let result = NativeFuncKind::NodeSetToList.resolve()(&db, project, Some(node_set), vec![]);
@@ -437,8 +443,8 @@ mod tests {
   #[test]
   fn node_set_should_produce_consistent_results_across_terminal_ops() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
-    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let n2: TdObjEnum = make_number_obj(&db, 2.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1, n2]);
 
     let count =
@@ -465,10 +471,10 @@ mod tests {
   #[test]
   fn node_set_filter_should_error_on_wrong_this_or_missing_predicate() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1]);
 
-    let wrong_this: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let wrong_this: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let result = NativeFuncKind::NodeSetFilter.resolve()(&db, project, Some(wrong_this), vec![]);
     assert!(result.is_err());
 
@@ -482,7 +488,7 @@ mod tests {
   #[test]
   fn node_set_follow_should_return_empty_set_for_unknown_field() {
     let (db, project) = make_db();
-    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
     let node_set = make_node_set(&db, project, vec![n1]);
     let field_arg: TdObjEnum =
       super::super::string::TdStringObj::new(&db, "nonexistent".to_string()).into();
@@ -535,8 +541,19 @@ mod graph_query_tests {
     suffix: &str,
   ) -> TdObjEnum<'db> {
     let file = get_file(db, project, suffix);
-    let symbol = file_symbol(db, project, file).value(db).value.unwrap();
-    TdObjEnum::TdTypObj(evaluate_typ(db, symbol).value(db).typ.clone().unwrap())
+    let symbol = file_symbol(db, project, file)
+      .get()
+      .value(db)
+      .value
+      .unwrap();
+    TdObjEnum::TdTypObj(
+      evaluate_typ(db, symbol)
+        .get()
+        .value(db)
+        .typ
+        .clone()
+        .unwrap(),
+    )
   }
 
   fn get_resource_obj<'db>(
@@ -545,8 +562,13 @@ mod graph_query_tests {
     suffix: &str,
   ) -> TdObjEnum<'db> {
     let file = get_file(db, project, suffix);
-    let symbol = file_symbol(db, project, file).value(db).value.unwrap();
+    let symbol = file_symbol(db, project, file)
+      .get()
+      .value(db)
+      .value
+      .unwrap();
     evaluate_resource(db, symbol)
+      .get()
       .value(db)
       .value
       .clone()

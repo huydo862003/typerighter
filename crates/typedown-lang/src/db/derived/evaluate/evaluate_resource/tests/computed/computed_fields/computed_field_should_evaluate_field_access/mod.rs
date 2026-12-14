@@ -8,6 +8,7 @@ fn computed_field_should_evaluate_field_access() {
   let (db, project, file) =
     load_local_vault(file!(), "fixture", "computed_field_access_resource.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

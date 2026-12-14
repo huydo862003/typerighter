@@ -45,7 +45,7 @@ impl<'db> TdStaticTyp<'db> for TdMathTyp<'db> {
 
 impl<'db> TdMathTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdMathTyp<'db> {
-    get_math_typ(db)
+    get_math_typ(db).get()
   }
 }
 

@@ -26,19 +26,20 @@ use typedown_types::either::Either;
 #[query_derived(TypedownDatabase)]
 pub fn get_symbol_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResult<'db> {
   match symbol.value(db).kind.clone() {
-    SymbolKind::BuiltinSchema(_) => TypResult::new(db, Some(get_typ_typ(db).into()), vec![]),
+    SymbolKind::BuiltinSchema(_) => TypResult::new(db, Some(get_typ_typ(db).get().into()), vec![]),
     SymbolKind::UserDefinedSchema(_, _) => {
       let typ = evaluate_typ(db, symbol)
+        .get()
         .value(db)
         .typ
         .clone()
-        .map(|typ| get_lit_typ(db, LitValue::Typ(typ)).into())
-        .unwrap_or_else(|| get_schema_meta_typ(db).into());
+        .map(|typ| get_lit_typ(db, LitValue::Typ(typ)).get().into())
+        .unwrap_or_else(|| get_schema_meta_typ(db).get().into());
       TypResult::new(db, Some(typ), vec![])
     }
     SymbolKind::UserDefinedResource(project, file) => {
-      let project_node = parse_file(db, project, file).value(db).ast.clone();
-      actual_node_typ(db, project_node)
+      let project_node = parse_file(db, project, file).get().value(db).ast.clone();
+      actual_node_typ(db, project_node).get()
     }
     SymbolKind::Asset(_, _, _) => TypResult::new(db, Some(TdBlobTyp::get(db).into()), vec![]),
     // Builtin macro call return types are evaluated for the call expression as a whole in actual_node_type, not from the macro symbol itself
@@ -46,8 +47,8 @@ pub fn get_symbol_typ<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> TypResu
     SymbolKind::FuncParam(_, _, closure_node, _) => get_func_param_typ(db, symbol, closure_node),
     SymbolKind::BuiltinGlobal(kind) => {
       let typ = match kind {
-        BuiltinGlobalKind::Vault => get_vault_typ(db).into(),
-        BuiltinGlobalKind::Icon => get_icon_module_typ(db).into(),
+        BuiltinGlobalKind::Vault => get_vault_typ(db).get().into(),
+        BuiltinGlobalKind::Icon => get_icon_module_typ(db).get().into(),
       };
       TypResult::new(db, Some(typ), vec![])
     }
@@ -65,6 +66,7 @@ fn get_func_param_typ<'db>(
   closure_node: ProjectRedNode,
 ) -> TypResult<'db> {
   let expected = expected_node_typ(db, closure_node.clone())
+    .get()
     .value(db)
     .typ
     .clone();
@@ -123,7 +125,7 @@ fn get_func_param_typ<'db>(
         db,
         Binder::Closure(closure_node.clone()),
         0,
-        LazyTyp::eager(get_obj_typ(db).into()),
+        LazyTyp::eager(get_obj_typ(db).get().into()),
         Variance::Covariant,
       );
       TdFreeVariableTyp::new(db, new_bound, closure_node.clone()).into()
@@ -150,6 +152,7 @@ pub(super) fn infer_param_typ_from_body<'db>(
     {
       let project_node = ProjectRedNode::new(project, file, node.clone());
       let is_our_param = referee(db, project_node.clone())
+        .get()
         .value(db)
         .value
         .is_some_and(|symbol| symbol == target_symbol);
@@ -187,6 +190,7 @@ fn infer_param_from_call_site<'db>(
   let callee = call.callee()?;
   let callee_project_node = ProjectRedNode::new(project, file, callee.syntax().clone());
   let callee_typ = actual_node_typ(db, callee_project_node)
+    .get()
     .value(db)
     .typ
     .clone()?;

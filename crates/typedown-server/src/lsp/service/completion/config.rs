@@ -21,6 +21,7 @@ pub fn resolve_completion(
   let file = *project.value(db).files.clone().get(&path)?;
 
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()

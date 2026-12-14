@@ -35,7 +35,7 @@ pub fn make_root_node(db: &mut TypedownDatabase, content: &str) -> ProjectRedNod
     ),
   );
   let project = Project::new(db, PathBuf::new(), HashMap::new(), None);
-  parse_file(db, project, file).value(db).ast.clone()
+  parse_file(db, project, file).get().value(db).ast.clone()
 }
 
 // Extract a named field's value node from a root mapping

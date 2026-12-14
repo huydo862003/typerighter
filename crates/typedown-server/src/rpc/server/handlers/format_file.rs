@@ -14,7 +14,7 @@ pub(in crate::rpc::server) fn format_file(
   let db = analysis.db.as_ref();
   let project = analysis.project;
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
   let path = root_dir.join(file_path);
 
@@ -26,6 +26,7 @@ pub(in crate::rpc::server) fn format_file(
     .ok_or_else(|| RpcError::invalid_params(format!("File not found: {file_path}")))?;
 
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()

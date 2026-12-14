@@ -14,7 +14,7 @@ use crate::tests::utils::obj::render_obj;
 // Evaluate and render a resource symbol to a deterministic string
 pub fn render_resource(db: &TypedownDatabase, symbol: Symbol, sort_lists: bool) -> String {
   let symbol_kind = format_symbol_kind(db, symbol);
-  let result = evaluate_resource(db, symbol);
+  let result = evaluate_resource(db, symbol).get();
   let value_str = match result.value(db).value.as_ref() {
     Some(obj) => render_obj(db, obj, &mut HashSet::new(), sort_lists),
     None => "none".to_string(),
@@ -33,6 +33,7 @@ pub fn render_inline_resource(content: &str) -> String {
     let mut db = make_db();
     let root = make_root_node(&mut db, content);
     let symbol = file_symbol(&db, root.project, root.file)
+      .get()
       .value(&db)
       .value
       .unwrap();

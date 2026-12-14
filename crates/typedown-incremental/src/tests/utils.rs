@@ -48,11 +48,11 @@ pub struct Symbol {
 
 #[query_derived(TestDb)]
 pub fn fib<'db>(db: &'db TestDb, n: usize) -> usize {
-  log_event(format!("computing fib({n})"));
+  log_event(format!("computing fib({n}).get()"));
   if n < 2 {
     n
   } else {
-    fib(db, n - 1) + fib(db, n - 2)
+    fib(db, n - 1).get() + fib(db, n - 2).get()
   }
 }
 
@@ -64,7 +64,7 @@ pub fn versioned_result<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
 
 #[query_derived(TestDb)]
 pub fn downstream_of_versioned<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
-  let version = versioned_result(db, config);
+  let version = versioned_result(db, config).get();
   log_event("executing downstream_of_versioned");
   version + 1000
 }
@@ -77,7 +77,7 @@ pub fn parity_of_version<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
 
 #[query_derived(TestDb)]
 pub fn downstream_of_parity<'db>(db: &'db TestDb, config: VersionConfig) -> usize {
-  let parity = parity_of_version(db, config);
+  let parity = parity_of_version(db, config).get();
   log_event("executing downstream_of_parity");
   parity + 1000
 }

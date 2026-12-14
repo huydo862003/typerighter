@@ -12,6 +12,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn optional_field_should_accept_null() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "with_null.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
@@ -34,6 +35,7 @@ value: WithOptional {
 fn optional_field_should_accept_value() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "with_value.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
@@ -56,6 +58,7 @@ value: WithOptional {
 fn optional_field_should_allow_omission() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "without_optional.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
@@ -76,8 +79,8 @@ value: WithOptional {
 #[test]
 fn optional_field_should_reject_wrong_type() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "wrong_type.td");
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
-  let result = typecheck(&db, root_node);
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = typecheck(&db, root_node).get();
   let output = format_diagnostics(&result.value(&db).diagnostics, None);
   assert_eq!(
     output,
@@ -89,8 +92,8 @@ fn optional_field_should_reject_wrong_type() {
 #[test]
 fn nullable_type_reference_should_produce_unresolved_schema_diagnostic() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "nullable_type_ref.td");
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
-  let result = typecheck(&db, root_node);
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = typecheck(&db, root_node).get();
   let output = format_diagnostics(&result.value(&db).diagnostics, None);
   assert_eq!(
     output,
@@ -103,6 +106,7 @@ fn nullable_type_reference_should_produce_unresolved_schema_diagnostic() {
 fn omitted_optional_field_should_evaluate_to_null() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "without_optional.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

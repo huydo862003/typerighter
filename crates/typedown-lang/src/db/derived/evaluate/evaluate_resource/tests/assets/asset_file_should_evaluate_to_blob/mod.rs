@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn asset_file_should_evaluate_to_blob() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "icon.svg");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

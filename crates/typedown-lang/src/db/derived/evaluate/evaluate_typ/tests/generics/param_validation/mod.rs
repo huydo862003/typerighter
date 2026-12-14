@@ -12,8 +12,8 @@ use crate::tests::utils::fixture::make_db;
 #[test]
 fn bounded_typ_param_should_emit_diagnostic_on_violation() {
   let db = make_db();
-  let number_typ = TdTypEnum::from(get_number_typ(&db));
-  let string_typ = TdTypEnum::from(get_string_typ(&db));
+  let number_typ = TdTypEnum::from(get_number_typ(&db).get());
+  let string_typ = TdTypEnum::from(get_string_typ(&db).get());
   let params = TypParams::new(
     &db,
     vec![TdBoundVariableTyp::new(

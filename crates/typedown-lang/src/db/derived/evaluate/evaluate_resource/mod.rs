@@ -26,12 +26,12 @@ pub fn evaluate_resource<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> Reso
     _ => return ResourceResult::new(db, None, vec![]),
   };
 
-  let parse_result = parse_file(db, project, file);
+  let parse_result = parse_file(db, project, file).get();
   let root_node = parse_result.value(db).ast.clone();
   let mut diagnostics = parse_result.value(db).diagnostics.to_vec();
 
-  let file_scope = get_file_runtime_scope(db, project, file);
-  let node_result = evaluate_node(db, root_node, file_scope);
+  let file_scope = get_file_runtime_scope(db, project, file).get();
+  let node_result = evaluate_node(db, root_node, file_scope).get();
   diagnostics.extend(node_result.value(db).diagnostics.iter().cloned());
 
   let is_schemaless = is_schemaless_file(db, project, file);

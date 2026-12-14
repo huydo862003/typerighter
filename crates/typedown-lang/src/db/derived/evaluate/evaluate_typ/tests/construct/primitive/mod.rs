@@ -24,7 +24,7 @@ fn render_optional_obj(db: &crate::db::TypedownDatabase, obj: Option<TdObjEnum<'
 fn string_typ_should_construct_from_matching_obj() {
   let mut db = make_db();
   let project = make_project(&mut db);
-  let obj = get_string_typ(&db).construct(
+  let obj = get_string_typ(&db).get().construct(
     &db,
     project,
     vec![TdStringObj::new(&db, "hello".to_string()).into()],
@@ -38,7 +38,10 @@ fn string_typ_should_construct_from_matching_obj() {
 fn number_typ_should_construct_from_matching_obj() {
   let mut db = make_db();
   let project = make_project(&mut db);
-  let obj = get_number_typ(&db).construct(&db, project, vec![TdNumberObj::new(&db, 42.0).into()]);
+  let obj =
+    get_number_typ(&db)
+      .get()
+      .construct(&db, project, vec![TdNumberObj::new(&db, 42.0).into()]);
   let output = render_optional_obj(&db, obj);
   assert_eq!(output, r#"Some(42)"#);
 }
@@ -48,7 +51,9 @@ fn number_typ_should_construct_from_matching_obj() {
 fn bool_typ_should_construct_from_matching_obj() {
   let mut db = make_db();
   let project = make_project(&mut db);
-  let obj = get_bool_typ(&db).construct(&db, project, vec![TdBoolObj::new(&db, true).into()]);
+  let obj = get_bool_typ(&db)
+    .get()
+    .construct(&db, project, vec![TdBoolObj::new(&db, true).into()]);
   let output = render_optional_obj(&db, obj);
   assert_eq!(output, r#"Some(true)"#);
 }
@@ -58,7 +63,10 @@ fn bool_typ_should_construct_from_matching_obj() {
 fn string_typ_should_reject_mismatched_argument_type() {
   let mut db = make_db();
   let project = make_project(&mut db);
-  let obj = get_string_typ(&db).construct(&db, project, vec![TdNumberObj::new(&db, 42.0).into()]);
+  let obj =
+    get_string_typ(&db)
+      .get()
+      .construct(&db, project, vec![TdNumberObj::new(&db, 42.0).into()]);
   let output = render_optional_obj(&db, obj);
   assert_eq!(output, r#"None"#);
 }

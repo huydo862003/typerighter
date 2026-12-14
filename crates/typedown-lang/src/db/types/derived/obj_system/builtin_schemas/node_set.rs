@@ -52,7 +52,7 @@ pub struct TdNodeSetObj<'db> {
 
 impl<'db> TdRuntimeObj<'db> for TdNodeSetObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    get_node_set_typ(db).into()
+    get_node_set_typ(db).get().into()
   }
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
@@ -74,11 +74,11 @@ fn vault_resources<'db>(db: &'db TypedownDatabase, project: Project) -> Vec<TdOb
   files
     .into_par_iter()
     .filter_map(|file| {
-      let symbol = file_symbol(db, project, file).value(db).value?;
+      let symbol = file_symbol(db, project, file).get().value(db).value?;
       if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedResource(_, _)) {
         return None;
       }
-      evaluate_resource(db, symbol).value(db).value.clone()
+      evaluate_resource(db, symbol).get().value(db).value.clone()
     })
     .collect()
 }
@@ -127,6 +127,7 @@ pub(crate) fn materialize_as_list<'db>(
       schema_typ,
       where_func,
     } => vault_resource_index(db, project)
+      .get()
       .value(db)
       .entries
       .get(schema_typ.value(db).name.as_str())
@@ -145,6 +146,7 @@ pub(crate) fn materialize_as_list<'db>(
       })
       .collect(),
     NodeSetPlan::Filter { source, where_func } => materialize_as_list(db, source)
+      .get()
       .value(db)
       .items
       .clone()
@@ -169,6 +171,7 @@ pub(crate) fn materialize_as_list<'db>(
       let mut seen = HashSet::new();
       let mut targets = Vec::new();
       for src in materialize_as_list(db, source)
+        .get()
         .value(db)
         .items
         .clone()
@@ -210,6 +213,7 @@ pub(crate) fn materialize_as_list<'db>(
       search_schema,
     } => {
       let target_ids: HashSet<_> = materialize_as_list(db, source)
+        .get()
         .value(db)
         .items
         .clone()
@@ -221,6 +225,7 @@ pub(crate) fn materialize_as_list<'db>(
         .collect();
       let mut seen = HashSet::new();
       vault_resource_index(db, project)
+        .get()
         .value(db)
         .entries
         .get(search_schema.value(db).name.as_str())
@@ -237,8 +242,8 @@ pub(crate) fn materialize_as_list<'db>(
               let resolved = match entry.clone() {
                 Either::Right(item) => Some(item),
                 Either::Left(node) => {
-                  let scope = get_file_runtime_scope(db, node.project, node.file);
-                  evaluate_node(db, node, scope).value(db).value.clone()
+                  let scope = get_file_runtime_scope(db, node.project, node.file).get();
+                  evaluate_node(db, node, scope).get().value(db).value.clone()
                 }
               };
               resolved.is_some_and(|item| target_ids.contains(&item.as_id()))

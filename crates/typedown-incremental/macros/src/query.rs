@@ -34,18 +34,20 @@ pub fn query_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
   /* Validate first arg is &'db DB */
   let all_args: Vec<_> = func.sig.inputs.iter().collect();
   if all_args.is_empty() {
-    return syn::Error::new_spanned(&func.sig, "query function must take &'db DB as first argument")
-      .to_compile_error();
+    return syn::Error::new_spanned(
+      &func.sig,
+      "query function must take &'db DB as first argument",
+    )
+    .to_compile_error();
   }
 
   let db_arg = all_args[0];
   if let FnArg::Typed(pattern_typ) = db_arg {
     if let Type::Reference(TypeReference { lifetime, .. }) = pattern_typ.ty.as_ref() {
-      let has_db_lifetime = lifetime
-        .as_ref()
-        .is_some_and(|lt| lt.ident == "db");
+      let has_db_lifetime = lifetime.as_ref().is_some_and(|lt| lt.ident == "db");
       if !has_db_lifetime {
-        return syn::Error::new_spanned(db_arg, "first argument must be &'db DB").to_compile_error();
+        return syn::Error::new_spanned(db_arg, "first argument must be &'db DB")
+          .to_compile_error();
       }
     } else {
       return syn::Error::new_spanned(db_arg, "first argument must be a reference to a database")
@@ -80,7 +82,8 @@ pub fn query_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 
   let waiting_arm = make_waiting_arm(mod_name);
   let get_method = make_get_method(mod_name, &stored_ret_typ, ret_typ, &key_names, &waiting_arm);
-  let spawn_task_method = make_spawn_task_method(mod_name, &stored_ret_typ, ret_typ, &key_names, &waiting_arm);
+  let spawn_task_method =
+    make_spawn_task_method(mod_name, &stored_ret_typ, ret_typ, &key_names, &waiting_arm);
 
   quote! {
     /* Implementation module */
@@ -121,7 +124,7 @@ pub fn query_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
       }
 
-      /// Query builder; call `.get()` or `.spawn()` to execute
+      #[must_use = "query not executed - call .get() or .spawn_task()"]
       pub struct Call<'db> {
         pub(super) db: &'db #db_typ,
         pub(super) key: #stored_key_tuple_typ,

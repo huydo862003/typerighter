@@ -35,8 +35,12 @@ fn typecheck_inline_vault_spans(files: Vec<(&str, &str)>, target_path: &str) -> 
   let target_file = target_file.expect("target_path not found in files");
   let target_source = target_source.expect("target_source not found");
   let project = Project::new(&mut db, root, file_map, None);
-  let root_node = parse_file(&db, project, target_file).value(&db).ast.clone();
-  let result = typecheck(&db, root_node);
+  let root_node = parse_file(&db, project, target_file)
+    .get()
+    .value(&db)
+    .ast
+    .clone();
+  let result = typecheck(&db, root_node).get();
   format_diagnostics(&result.value(&db).diagnostics.clone(), Some(target_source))
 }
 

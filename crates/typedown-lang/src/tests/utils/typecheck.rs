@@ -16,8 +16,12 @@ use crate::tests::utils::typ::format_typ_result;
 // Typecheck a fixture file, returning formatted diagnostic codes and messages
 pub fn typecheck_file(caller_file: &str, subdir: &str, file: &str) -> String {
   let (db, project, td_file) = load_local_vault(caller_file, subdir, file);
-  let root_node = parse_file(&db, project, td_file).value(&db).ast.clone();
-  let result = typecheck(&db, root_node);
+  let root_node = parse_file(&db, project, td_file)
+    .get()
+    .value(&db)
+    .ast
+    .clone();
+  let result = typecheck(&db, root_node).get();
   format_diagnostics(&result.value(&db).diagnostics, None)
 }
 
@@ -30,14 +34,14 @@ fn vault_root() -> PathBuf {
 }
 
 fn get_result_typ<'a>(db: &'a TypedownDatabase, project: Project, file: File) -> TypResult<'a> {
-  let root_node = parse_file(db, project, file).value(db).ast.clone();
+  let root_node = parse_file(db, project, file).get().value(db).ast.clone();
   let entries = root_node.mapping_entries().expect("should have entries");
   let result_node = entries
     .into_iter()
     .find(|(key, _)| key == "result")
     .map(|(_, value)| value)
     .expect("should have result field");
-  actual_node_typ(db, result_node)
+  actual_node_typ(db, result_node).get()
 }
 
 fn get_actual_field_typ<'a>(
@@ -46,14 +50,14 @@ fn get_actual_field_typ<'a>(
   file: File,
   field: &str,
 ) -> TypResult<'a> {
-  let root_node = parse_file(db, project, file).value(db).ast.clone();
+  let root_node = parse_file(db, project, file).get().value(db).ast.clone();
   let entries = root_node.mapping_entries().expect("should have entries");
   let field_node = entries
     .into_iter()
     .find(|(key, _)| key == field)
     .map(|(_, value)| value)
     .unwrap_or_else(|| panic!("should have field '{field}'"));
-  actual_node_typ(db, field_node)
+  actual_node_typ(db, field_node).get()
 }
 
 fn get_actual_root_typ<'a>(
@@ -61,8 +65,8 @@ fn get_actual_root_typ<'a>(
   project: Project,
   file: File,
 ) -> TypResult<'a> {
-  let root_node = parse_file(db, project, file).value(db).ast.clone();
-  actual_node_typ(db, root_node)
+  let root_node = parse_file(db, project, file).get().value(db).ast.clone();
+  actual_node_typ(db, root_node).get()
 }
 
 // Infer and format the "result" field type and diagnostics for a vault fixture file
@@ -99,8 +103,8 @@ pub fn infer_schema_root_typ(relative_file: &str) -> String {
   );
   let files = HashMap::from([(schema_file_path, file)]);
   let project = Project::new(&mut db, vault, files, None);
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
-  let result = actual_node_typ(&db, root_node);
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = actual_node_typ(&db, root_node).get();
   format_typ_result(&db, &result)
 }
 
@@ -112,7 +116,7 @@ fn get_mapping_field_node(
   file: File,
   field: &str,
 ) -> Option<ProjectRedNode> {
-  let root = parse_file(db, project, file).value(db).ast.clone();
+  let root = parse_file(db, project, file).get().value(db).ast.clone();
   root
     .mapping_entries()?
     .into_iter()
@@ -126,7 +130,7 @@ pub fn get_nested_field_node(
   file: File,
   fields: &[&str],
 ) -> Option<ProjectRedNode> {
-  let root = parse_file(db, project, file).value(db).ast.clone();
+  let root = parse_file(db, project, file).get().value(db).ast.clone();
   let mut current = root;
   for field in fields {
     let entries = current.mapping_entries()?;
@@ -154,7 +158,7 @@ pub fn expect_field_typ(caller_file: &str, subdir: &str, file: &str, field: &str
   let (db, project, td_file) = load_local_vault(caller_file, subdir, file);
   let field_node = get_mapping_field_node(&db, project, td_file, field)
     .unwrap_or_else(|| panic!("{file} should have field '{field}'"));
-  let result = expected_node_typ(&db, field_node);
+  let result = expected_node_typ(&db, field_node).get();
   format_typ_result(&db, &result)
 }
 
@@ -179,14 +183,24 @@ pub fn render_subtype_relation(
     .find(|(path, _)| path.ends_with(parent_suffix))
     .map(|(_, file)| *file)
     .unwrap_or_else(|| panic!("parent file '{parent_file}' not found in vault"));
-  let child_symbol = file_symbol(&db, project, child).value(&db).value.unwrap();
-  let parent_symbol = file_symbol(&db, project, parent).value(&db).value.unwrap();
+  let child_symbol = file_symbol(&db, project, child)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
+  let parent_symbol = file_symbol(&db, project, parent)
+    .get()
+    .value(&db)
+    .value
+    .unwrap();
   let child_typ = evaluate_typ(&db, child_symbol)
+    .get()
     .value(&db)
     .typ
     .as_ref()
     .unwrap();
   let parent_typ = evaluate_typ(&db, parent_symbol)
+    .get()
     .value(&db)
     .typ
     .as_ref()

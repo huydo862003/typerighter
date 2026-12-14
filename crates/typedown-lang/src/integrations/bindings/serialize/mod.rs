@@ -25,8 +25,9 @@ pub fn evaluate_lazy_field<'db>(
   match field {
     Either::Right(obj) => Some(obj),
     Either::Left(project_node) => {
-      let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
+      let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
       evaluate_node(db, project_node, file_scope)
+        .get()
         .value(db)
         .value
         .clone()
@@ -227,7 +228,7 @@ fn serialize(
 
       if nested
         && true // project always present
-        && let Some(symbol) = file_symbol(db, project, file).value(db).value
+        && let Some(symbol) = file_symbol(db, project, file).get().value(db).value
         && let Some(resolved) = resolve_file_ref(db, project, &symbol)
       {
         return serde_json::json!({

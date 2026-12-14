@@ -36,7 +36,12 @@ pub fn resolve_code_action(
 
   let path = uri_to_path(&params.text_document.uri)?;
   let file = *project.value(db).files.clone().get(&path)?;
-  let root = parse_file(db, project, file).value(db).ast.node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let source = SourceFile::cast(root.clone())?;
 
   let mut actions: Vec<lsp_types::CodeActionOrCommand> = Vec::new();
@@ -360,7 +365,12 @@ fn resolve_entry_type<'db>(
     let entry_value = find_ancestor(node, SyntaxKind::YamlMappingEntryValue)?;
     if let Some(value_expr) = entry_value.children().find_map(Expr::cast) {
       let project_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
-      if let Some(typ) = expected_node_typ(db, project_node).value(db).typ.as_ref() {
+      if let Some(typ) = expected_node_typ(db, project_node)
+        .get()
+        .value(db)
+        .typ
+        .as_ref()
+      {
         return Some(typ.clone());
       }
     }
@@ -376,8 +386,12 @@ fn resolve_entry_type<'db>(
   let mapping = find_ancestor(entry, SyntaxKind::YamlMapping)?;
   let schema_name = get_mapping_schema_name(&mapping)?;
   let scope = Scope::new(db, ScopeKind::Project(project));
-  let symbol = *members(db, scope).value(db).members.get(&schema_name)?;
-  let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
+  let symbol = *members(db, scope)
+    .get()
+    .value(db)
+    .members
+    .get(&schema_name)?;
+  let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
   let prop = schema.value(db).fields.get(&key_text)?.clone();
   prop.field_typ.resolve(db)
@@ -419,11 +433,16 @@ fn is_list_typed(db: &TypedownDatabase, typ: &TdTypEnum) -> bool {
 
 // Get the _type schema name of the current file
 fn get_file_schema_name(db: &TypedownDatabase, project: Project, file: File) -> Option<String> {
-  let symbol = file_symbol(db, project, file).value(db).value?;
+  let symbol = file_symbol(db, project, file).get().value(db).value?;
   if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedResource(_, _)) {
     return None;
   }
-  let root = parse_file(db, project, file).value(db).ast.node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let mapping = SourceFile::cast(root)?.frontmatter()?.mapping()?;
   let type_value = mapping
     .entries()
@@ -442,11 +461,11 @@ fn find_schemas_with_field_typed_as(
   let scope = Scope::new(db, ScopeKind::Project(project));
   let mut results = vec![];
 
-  for (name, symbol) in members(db, scope).value(db).members.iter() {
+  for (name, symbol) in members(db, scope).get().value(db).members.iter() {
     if !matches!(symbol.value(db).kind, SymbolKind::UserDefinedSchema(..)) {
       continue;
     }
-    let Some(typ) = evaluate_typ(db, *symbol).value(db).typ.clone() else {
+    let Some(typ) = evaluate_typ(db, *symbol).get().value(db).typ.clone() else {
       continue;
     };
     let Some(schema) = typ.as_td_schema_typ() else {

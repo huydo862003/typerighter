@@ -42,7 +42,12 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
 
   // Parse the current file
   let file = *project.value(db).files.clone().get(&path)?;
-  let root_node = parse_file(db, project, file).value(db).ast.node.clone();
+  let root_node = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
   let rope = analysis.file_rope(&path)?;
 
   // Get the hovered node
@@ -80,8 +85,15 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
     // Value position: show declared type if available, otherwise inferred type
     let expr = get_nearest_expr_ancestor(&hovered_node)?;
     let project_node = ProjectRedNode::new(project, file, expr.syntax().clone());
-    let expected_typ = &expected_node_typ(db, project_node.clone()).value(db).typ;
-    let actual_typ = actual_node_typ(db, project_node).value(db).typ.as_ref()?;
+    let expected_typ = &expected_node_typ(db, project_node.clone())
+      .get()
+      .value(db)
+      .typ;
+    let actual_typ = actual_node_typ(db, project_node)
+      .get()
+      .value(db)
+      .typ
+      .as_ref()?;
 
     match expected_typ {
       Some(expected_typ) => format_typ_label(db, expected_typ),
@@ -96,7 +108,11 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
       .find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)?;
     let value_expr = entry_value.children().find_map(Expr::cast)?;
     let project_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
-    let typ = expected_node_typ(db, project_node).value(db).typ.as_ref()?;
+    let typ = expected_node_typ(db, project_node)
+      .get()
+      .value(db)
+      .typ
+      .as_ref()?;
     let key_text = entry_key.text().trim().to_string();
 
     format!("{key_text}: {}", format_typ_label(db, typ))
@@ -120,11 +136,14 @@ fn build_fref_hover(db: &TypedownDatabase, project: Project, node: &RedNode) -> 
     StringLit::cast(arg.syntax().clone()).and_then(|string| string.plain_value())
   })?;
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let target_path = root_dir.join(&path_string);
   let target_file = *project.value(db).files.get(&target_path)?;
-  let symbol = file_symbol(db, project, target_file).value(db).value?;
+  let symbol = file_symbol(db, project, target_file)
+    .get()
+    .value(db)
+    .value?;
 
   Some(format_resource_hover(db, symbol, &path_string))
 }
@@ -132,6 +151,7 @@ fn build_fref_hover(db: &TypedownDatabase, project: Project, node: &RedNode) -> 
 // Format hover text for a resolved resource file
 fn format_resource_hover(db: &TypedownDatabase, symbol: Symbol, path: &str) -> String {
   let schema_name = get_symbol_typ(db, symbol)
+    .get()
     .value(db)
     .typ
     .as_ref()
@@ -205,10 +225,10 @@ fn resolve_schema_hover(db: &TypedownDatabase, project: Project, node: &RedNode)
   let schema_name = schema_name.trim();
 
   let scope = Scope::new(db, ScopeKind::Project(project));
-  let project_members = members(db, scope);
+  let project_members = members(db, scope).get();
   let member_map = &project_members.value(db).members;
   let symbol = member_map.get(schema_name)?;
-  let typ = evaluate_typ(db, *symbol).value(db).typ.as_ref()?;
+  let typ = evaluate_typ(db, *symbol).get().value(db).typ.as_ref()?;
   typ.as_td_schema_typ()?;
 
   Some(build_schema_hover_text(db, typ))
@@ -260,7 +280,7 @@ fn build_link_hover(
     return None;
   }
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let target_path = if url.starts_with('/') {
     root_dir.join(url.trim_start_matches('/'))
@@ -271,7 +291,10 @@ fn build_link_hover(
   };
 
   let target_file = *project.value(db).files.get(&target_path)?;
-  let symbol = file_symbol(db, project, target_file).value(db).value?;
+  let symbol = file_symbol(db, project, target_file)
+    .get()
+    .value(db)
+    .value?;
 
   Some(format_resource_hover(
     db,
@@ -303,7 +326,7 @@ fn build_component_hover(
   let pascal = kebab_to_pascal(&component_name);
 
   let contract_file = project.value(db).custom_component_contract?;
-  let contract = get_component_contract(db, contract_file);
+  let contract = get_component_contract(db, contract_file).get();
   let entries = &contract.value(db).entries;
   let entry = entries
     .iter()
@@ -369,6 +392,7 @@ fn build_footnote_hover(
 ) -> Option<String> {
   let ref_node = find_ancestor(node, SyntaxKind::MdFootnoteRef)?;
   let symbol = referee(db, ProjectRedNode::new(project, file, ref_node))
+    .get()
     .value(db)
     .value?;
 

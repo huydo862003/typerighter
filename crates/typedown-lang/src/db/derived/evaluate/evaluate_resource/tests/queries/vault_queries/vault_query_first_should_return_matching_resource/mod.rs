@@ -10,10 +10,11 @@ use crate::tests::utils::fixture::load_local_vault;
 fn vault_query_first_should_return_matching_resource() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "vault_query_first.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let result = evaluate_resource(&db, symbol);
+  let result = evaluate_resource(&db, symbol).get();
   let obj = result
     .value(&db)
     .value

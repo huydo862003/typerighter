@@ -28,9 +28,9 @@ pub fn export_prop_descriptors(
   project: Project,
   file: File,
 ) -> Option<serde_json::Value> {
-  let file_symbol = file_symbol(db, project, file);
+  let file_symbol = file_symbol(db, project, file).get();
   let symbol = file_symbol.value(db).value?;
-  let evaluated_result = evaluate_typ(db, symbol);
+  let evaluated_result = evaluate_typ(db, symbol).get();
   let typ = evaluated_result.value(db).typ.clone()?;
 
   let schema = typ.as_td_schema_typ()?;

@@ -55,7 +55,7 @@ impl<'db> TdStaticTyp<'db> for TdProductTyp<'db> {
     None
   }
   fn parent_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
-    Some(get_obj_typ(db).into())
+    Some(get_obj_typ(db).get().into())
   }
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
     self.value(db).fields.clone()
@@ -81,8 +81,9 @@ impl<'db> TdRuntimeObj<'db> for TdProductObj<'db> {
   fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     match self.value(db).fields.get(key).cloned() {
       Some(Either::Left(project_node)) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
         evaluate_node(db, project_node, file_scope)
+          .get()
           .value(db)
           .value
           .clone()
@@ -94,8 +95,9 @@ impl<'db> TdRuntimeObj<'db> for TdProductObj<'db> {
   fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     match self.value(db).builtins.get(key).cloned() {
       Some(Either::Left(project_node)) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
         evaluate_node(db, project_node, file_scope)
+          .get()
           .value(db)
           .value
           .clone()

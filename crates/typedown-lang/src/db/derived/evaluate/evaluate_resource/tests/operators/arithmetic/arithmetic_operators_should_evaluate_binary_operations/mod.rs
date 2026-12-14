@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn arithmetic_operators_should_evaluate_binary_operations() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "arithmetic_ops.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

@@ -23,7 +23,7 @@ pub struct SchemaCheckResult<'db> {
 /// Check all files in _types for duplicate schema names
 #[query_derived(TypedownDatabase)]
 pub fn check_schemas<'db>(db: &'db TypedownDatabase, project: Project) -> SchemaCheckResult<'db> {
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let project_files = &project.value(db).files;
   let mut diagnostics = vec![];

@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn computed_field_should_evaluate_string_interpolation() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "computed_resource.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

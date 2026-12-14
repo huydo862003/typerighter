@@ -175,7 +175,12 @@ impl<D: QueryDatabase> QueryStorage<D> {
 
   /// Check if a dependency is still green (hasn't changed since recorded)
   #[inline]
-  pub fn green_check_dependency(&self, db: &D, dep: &DependencyId, recorded_changed_at: Revision) -> bool {
+  pub fn green_check_dependency(
+    &self,
+    db: &D,
+    dep: &DependencyId,
+    recorded_changed_at: Revision,
+  ) -> bool {
     let Some(entry) = self.jar_table.get(&dep.jar_offset) else {
       return false;
     };

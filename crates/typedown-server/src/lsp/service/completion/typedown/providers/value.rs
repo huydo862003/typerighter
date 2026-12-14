@@ -52,7 +52,7 @@ fn push_scope_symbols(ctx: &CursorContext, inside_str: bool, items: &mut Vec<Com
   let current_scope = get_nearest_expr_ancestor(&ctx.node)
     .map(|expr| {
       let project_node = ProjectRedNode::new(ctx.project, ctx.file, expr.syntax().clone());
-      scope(ctx.db, project_node)
+      scope(ctx.db, project_node).get()
     })
     .unwrap_or_else(|| Scope::new(ctx.db, ScopeKind::File(ctx.project, ctx.file)));
 

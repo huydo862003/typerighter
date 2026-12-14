@@ -20,7 +20,7 @@ pub fn get_vault_config<'db>(
   project: Project,
 ) -> VaultConfigResult<'db> {
   let root = project.value(db).root_dir.clone();
-  let result = evaluate_config(db, project);
+  let result = evaluate_config(db, project).get();
   let diagnostics = result.value(db).diagnostics.to_vec();
 
   let Some(obj) = result.value(db).value.clone() else {

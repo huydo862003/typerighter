@@ -18,7 +18,7 @@ pub fn find_file_by_resource_name(
   project: Project,
   resource_name: &str,
 ) -> Option<File> {
-  let index = vault_file_index(db, project);
+  let index = vault_file_index(db, project).get();
   let stems = index.value(db).stems.clone();
   let lowercase_stems = index.value(db).lowercase_stems.clone();
   let vault_paths = index.value(db).vault_paths.clone();
@@ -46,7 +46,7 @@ pub fn is_callout(name: &str) -> bool {
 
 /// Check if a file has no frontmatter (schemaless)
 pub fn is_schemaless_file(db: &TypedownDatabase, project: Project, file: File) -> bool {
-  let result = parse_file(db, project, file);
+  let result = parse_file(db, project, file).get();
   let root = result.value(db).ast.node.clone();
   let source_file = match SourceFile::cast(root) {
     Some(source_file) => source_file,

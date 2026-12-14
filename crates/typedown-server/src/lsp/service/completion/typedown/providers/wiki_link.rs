@@ -29,7 +29,7 @@ pub(super) fn complete_target(ctx: &CursorContext) -> Option<Vec<CompletionItem>
 
   // Container component name completions (user might want [[component{}]])
   if let Some(contract_file) = ctx.project.value(ctx.db).custom_component_contract {
-    let contract = get_component_contract(ctx.db, contract_file);
+    let contract = get_component_contract(ctx.db, contract_file).get();
     for entry in contract.value(ctx.db).entries.clone() {
       items.push(CompletionItem {
         label: pascal_to_kebab(&entry.name),

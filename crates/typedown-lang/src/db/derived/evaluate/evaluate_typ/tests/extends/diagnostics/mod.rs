@@ -10,10 +10,11 @@ fn extends_with_unresolved_parent_should_emit_diagnostic() {
   let (db, project, file) =
     load_local_vault(file!(), "../fixtures/extends_vault", "_types/Child.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: Child
@@ -28,10 +29,11 @@ fn extends_with_circular_chain_should_emit_diagnostic() {
   let (db, project, file) =
     load_local_vault(file!(), "../fixtures/extends_vault", "_types/CycleA.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: CycleA
@@ -50,10 +52,11 @@ fn extends_with_builtin_parent_should_emit_unresolved_diagnostic() {
     "_types/ExtendsBuiltin.td",
   );
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: ExtendsBuiltin
@@ -68,10 +71,11 @@ fn extends_with_field_widening_should_emit_refinement_violation() {
   let (db, project, file) =
     load_local_vault(file!(), "../fixtures/extends_vault", "_types/WidenChild.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: WidenChild

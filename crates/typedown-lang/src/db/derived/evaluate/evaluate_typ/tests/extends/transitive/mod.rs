@@ -11,10 +11,11 @@ use crate::tests::utils::typecheck::render_subtype_relation;
 fn extends_transitive_chain_should_inherit_all_ancestor_fields() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/GradStudent.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: GradStudent
@@ -44,10 +45,11 @@ fn extends_with_no_own_properties_should_inherit_all_parent_fields() {
     "_types/NoPropsChild.td",
   );
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: NoPropsChild
@@ -65,10 +67,11 @@ fn extends_with_self_referential_field_override_should_not_panic() {
     "_types/PltBook.td",
   );
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
   assert_eq!(
     output,
     r#"type: PltBook

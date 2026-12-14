@@ -35,7 +35,7 @@ impl<'db> TdStaticTyp<'db> for TdIconTyp<'db> {
 
 impl<'db> TdIconTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdIconTyp<'db> {
-    get_icon_typ(db)
+    get_icon_typ(db).get()
   }
 }
 

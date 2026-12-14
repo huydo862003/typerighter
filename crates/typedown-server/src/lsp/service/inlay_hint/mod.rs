@@ -23,7 +23,12 @@ pub fn resolve_inlay_hints(analysis: &Analysis, params: InlayHintParams) -> Opti
   let path = uri_to_path(&params.text_document.uri)?;
   let file = *project.value(db).files.clone().get(&path)?;
   let rope = analysis.file_rope(&path)?;
-  let root = parse_file(db, project, file).value(db).ast.node.clone();
+  let root = parse_file(db, project, file)
+    .get()
+    .value(db)
+    .ast
+    .node
+    .clone();
 
   let mut hints = Vec::new();
   collect_fref_hints(db, project, &root, &rope, &mut hints);
@@ -65,11 +70,14 @@ fn build_fref_hint(
     StringLit::cast(arg.syntax().clone()).and_then(|string| string.plain_value())
   })?;
 
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
   let target_path = root_dir.join(&path_string);
   let target_file = *project.value(db).files.get(&target_path)?;
-  let symbol = file_symbol(db, project, target_file).value(db).value?;
+  let symbol = file_symbol(db, project, target_file)
+    .get()
+    .value(db)
+    .value?;
   let label = get_resource_label(db, symbol)?;
 
   let end_offset = call_node.end_offset();

@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn logical_operators_should_evaluate_boolean_operands() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "logical_ops.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

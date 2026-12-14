@@ -14,17 +14,18 @@ use crate::tests::utils::typ::format_typ_result;
 fn render_asset_typ_and_resource(caller_file: &str, subdir: &str, file: &str) -> String {
   let (db, project, target_file) = load_local_vault(caller_file, subdir, file);
   let symbol = file_symbol(&db, project, target_file)
+    .get()
     .value(&db)
     .value
     .unwrap();
   let is_asset = symbol.value(&db).kind.is_asset();
-  let typ_result = evaluate_typ(&db, symbol);
+  let typ_result = evaluate_typ(&db, symbol).get();
   let is_blob_typ = typ_result
     .value(&db)
     .typ
     .as_ref()
     .is_some_and(|typ| matches!(typ, TdTypEnum::TdBlobTyp(_)));
-  let resource_result = evaluate_resource(&db, symbol);
+  let resource_result = evaluate_resource(&db, symbol).get();
   let resource_str = match resource_result.value(&db).value.clone() {
     Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
     None => "none".to_string(),
@@ -41,9 +42,9 @@ fn render_asset_typ_and_resource(caller_file: &str, subdir: &str, file: &str) ->
 #[test]
 fn fref_should_resolve_to_referenced_typ() {
   let (db, project, target_file) = load_local_vault(file!(), "fixture", "with_fref.td");
-  let root = &parse_file(&db, project, target_file).value(&db).ast;
+  let root = &parse_file(&db, project, target_file).get().value(&db).ast;
   let field_node = get_field_node(root, "friend");
-  let typ_result = actual_node_typ(&db, field_node);
+  let typ_result = actual_node_typ(&db, field_node).get();
   let output = format_typ_result(&db, &typ_result);
   assert_eq!(
     output,

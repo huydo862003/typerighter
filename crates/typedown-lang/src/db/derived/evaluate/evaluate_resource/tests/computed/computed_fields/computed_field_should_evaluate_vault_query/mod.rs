@@ -8,6 +8,7 @@ fn computed_field_should_evaluate_vault_query() {
   let (db, project, file) =
     load_local_vault(file!(), "fixture", "computed_vault_query_resource.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

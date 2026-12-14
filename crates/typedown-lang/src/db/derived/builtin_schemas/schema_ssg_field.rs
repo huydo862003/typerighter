@@ -8,8 +8,8 @@ use crate::db::types::{LazyTyp, PropertyDescriptor, TdObjEnum, TdSchemaTyp};
 
 #[query_derived(TypedownDatabase)]
 pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
-  let bool_typ = LazyTyp::eager(get_bool_typ(db).into());
-  let default_true: TdObjEnum = get_true(db).into();
+  let bool_typ = LazyTyp::eager(get_bool_typ(db).get().into());
+  let default_true: TdObjEnum = get_true(db).get().into();
 
   let fields = BTreeMap::from([
     (

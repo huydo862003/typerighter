@@ -9,8 +9,8 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn required_field_should_produce_diagnostic_when_missing() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "missing_required.td");
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
-  let result = typecheck(&db, root_node);
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = typecheck(&db, root_node).get();
   let output = format_diagnostics(&result.value(&db).diagnostics, None);
   assert_eq!(
     output,
@@ -22,8 +22,8 @@ fn required_field_should_produce_diagnostic_when_missing() {
 #[test]
 fn nullable_field_should_not_produce_diagnostic_when_missing() {
   let (db, project, file) = load_local_vault(file!(), "fixtures/null_type", "missing_required.td");
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
-  let result = typecheck(&db, root_node);
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let result = typecheck(&db, root_node).get();
   let output = format_diagnostics(&result.value(&db).diagnostics, None);
   assert_eq!(
     output,

@@ -149,7 +149,7 @@ fn get_expected_expr_typ<'db>(
   // ParenExpr: transparent, forward expected type from parent
   if ParenExpr::cast(parent.clone()).is_some() {
     let paren_node = ProjectRedNode::new(project, file, parent);
-    return expected_node_typ(db, paren_node);
+    return expected_node_typ(db, paren_node).get();
   }
 
   // BinaryExpr: propagate expected types to operands based on operator
@@ -167,7 +167,7 @@ fn get_expected_expr_typ<'db>(
   }
 
   // No expression propagation rule matched, fall back to actual type
-  actual_node_typ(db, project_node)
+  actual_node_typ(db, project_node).get()
 }
 
 // expected(arg_i) = param_i from actual(callee)
@@ -185,6 +185,7 @@ fn get_expected_call_arg_typ<'db>(
   };
   let callee_project_node = ProjectRedNode::new(project, file, callee_node.syntax().clone());
   let callee_typ = actual_node_typ(db, callee_project_node)
+    .get()
     .value(db)
     .typ
     .clone();
@@ -216,7 +217,7 @@ fn get_expected_call_callee_typ<'db>(
   call: &CallExpr,
 ) -> TypResult<'db> {
   let call_node = ProjectRedNode::new(project, file, call.syntax().clone());
-  let ret = match expected_node_typ(db, call_node).value(db).typ.clone() {
+  let ret = match expected_node_typ(db, call_node).get().value(db).typ.clone() {
     Some(typ) => typ,
     None => return TypResult::new(db, None, vec![]),
   };
@@ -224,7 +225,7 @@ fn get_expected_call_callee_typ<'db>(
   let mut param_typs = vec![];
   for arg in call.args() {
     let arg_node = ProjectRedNode::new(project, file, arg.syntax().clone());
-    match actual_node_typ(db, arg_node).value(db).typ.clone() {
+    match actual_node_typ(db, arg_node).get().value(db).typ.clone() {
       Some(typ) => param_typs.push(typ),
       None => return TypResult::new(db, None, vec![]),
     }
@@ -232,7 +233,7 @@ fn get_expected_call_callee_typ<'db>(
 
   let lazy_params: Vec<LazyTyp> = param_typs.into_iter().map(LazyTyp::eager).collect();
   let signature = FuncSignature::new(db, None, lazy_params, LazyTyp::eager(ret));
-  let func_typ = get_func_typ(db, signature);
+  let func_typ = get_func_typ(db, signature).get();
   TypResult::new(db, Some(func_typ.into()), vec![])
 }
 
@@ -244,7 +245,11 @@ fn get_expected_closure_body_typ<'db>(
   closure: &ClosureExpr,
 ) -> TypResult<'db> {
   let closure_node = ProjectRedNode::new(project, file, closure.syntax().clone());
-  let expected = expected_node_typ(db, closure_node).value(db).typ.clone();
+  let expected = expected_node_typ(db, closure_node)
+    .get()
+    .value(db)
+    .typ
+    .clone();
   match expected {
     Some(TdTypEnum::TdFuncTyp(func)) => {
       let ret = func.value(db).signature.value(db).ret.clone().resolve(db);
@@ -265,9 +270,11 @@ fn get_expected_binary_operand_typ<'db>(
     | YamlOpKind::Mul
     | YamlOpKind::Div
     | YamlOpKind::Mod
-    | YamlOpKind::Pow => TypResult::new(db, Some(get_number_typ(db).into()), vec![]),
+    | YamlOpKind::Pow => TypResult::new(db, Some(get_number_typ(db).get().into()), vec![]),
     // Logical expects boolean
-    YamlOpKind::And | YamlOpKind::Or => TypResult::new(db, Some(get_bool_typ(db).into()), vec![]),
+    YamlOpKind::And | YamlOpKind::Or => {
+      TypResult::new(db, Some(get_bool_typ(db).get().into()), vec![])
+    }
     // Comparison and dot access have no operand constraint
     _ => TypResult::new(db, None, vec![]),
   }
@@ -279,9 +286,9 @@ fn get_expected_prefix_operand_typ<'db>(
 ) -> TypResult<'db> {
   match op {
     YamlOpKind::Plus | YamlOpKind::Minus => {
-      TypResult::new(db, Some(get_number_typ(db).into()), vec![])
+      TypResult::new(db, Some(get_number_typ(db).get().into()), vec![])
     }
-    YamlOpKind::Tilde => TypResult::new(db, Some(get_bool_typ(db).into()), vec![]),
+    YamlOpKind::Tilde => TypResult::new(db, Some(get_bool_typ(db).get().into()), vec![]),
     _ => TypResult::new(db, None, vec![]),
   }
 }
@@ -470,8 +477,8 @@ fn resolve_typ_anchor<'db>(
     let entry_value = entry.children().find(|child| child.kind() == value_kind)?;
     let value_expr = entry_value.children().find_map(Expr::cast)?;
     let value_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
-    let symbol = referee(db, value_node).value(db).value?;
-    let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
+    let symbol = referee(db, value_node).get().value(db).value?;
+    let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
     return Some((symbol, typ));
   }
   None
@@ -511,7 +518,11 @@ fn pick_most_specific_arm<'db>(
   arms: &HashSet<LazyTyp<'db>>,
   project_node: ProjectRedNode,
 ) -> Option<LazyTyp<'db>> {
-  let actual_typ = actual_node_typ(db, project_node).value(db).typ.clone()?;
+  let actual_typ = actual_node_typ(db, project_node)
+    .get()
+    .value(db)
+    .typ
+    .clone()?;
 
   let matching: Vec<_> = arms
     .iter()
@@ -530,7 +541,7 @@ fn pick_most_specific_arm<'db>(
     return Some(matching.into_iter().next().unwrap());
   }
 
-  Some(LazyTyp::eager(get_sum_typ(db, matching).into()))
+  Some(LazyTyp::eager(get_sum_typ(db, matching).get().into()))
 }
 
 /// Look up a field in the resolved type

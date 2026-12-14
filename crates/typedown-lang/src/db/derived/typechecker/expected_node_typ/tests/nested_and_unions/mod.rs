@@ -9,7 +9,7 @@ fn expect_nested_field_typ(caller_file: &str, subdir: &str, file: &str, fields: 
   let (db, project, td_file) = load_local_vault(caller_file, subdir, file);
   let field_node = get_nested_field_node(&db, project, td_file, fields)
     .unwrap_or_else(|| panic!("{file} should have nested field path {fields:?}"));
-  let result = expected_node_typ(&db, field_node);
+  let result = expected_node_typ(&db, field_node).get();
   format_typ_result(&db, &result)
 }
 
@@ -23,7 +23,7 @@ fn expect_sequence_item_typ(
   let (db, project, td_file) = load_local_vault(caller_file, subdir, file);
   let item_node = get_sequence_item_node(&db, project, td_file, field, index)
     .unwrap_or_else(|| panic!("{file} should have sequence item {field}[{index}]"));
-  let result = expected_node_typ(&db, item_node);
+  let result = expected_node_typ(&db, item_node).get();
   format_typ_result(&db, &result)
 }
 

@@ -79,6 +79,7 @@ pub(crate) fn substitute_bound_variables<'db>(
         db,
         FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret),
       )
+      .get()
       .into()
     }
     TdTypEnum::TdListTyp(list) => {
@@ -142,7 +143,7 @@ pub(crate) fn substitute_bound_variables<'db>(
             .unwrap_or_else(|| member.clone())
         })
         .collect();
-      get_sum_typ(db, new_members).into()
+      get_sum_typ(db, new_members).get().into()
     }
     TdTypEnum::TdProductTyp(product) => {
       let new_fields: BTreeMap<String, LazyTyp<'db>> = product
@@ -289,6 +290,7 @@ pub(crate) fn infer_bindings<'db>(
                   LazyTyp::eager(arg.clone()),
                 ],
               )
+              .get()
               .into();
             }
           })
@@ -428,7 +430,7 @@ pub fn substitute_variables<'db>(
             .unwrap_or_else(|| member.clone())
         })
         .collect();
-      get_sum_typ(db, new_members).into()
+      get_sum_typ(db, new_members).get().into()
     }
     TdTypEnum::TdProductTyp(product) => {
       let new_fields: BTreeMap<String, LazyTyp<'db>> = product
@@ -596,12 +598,12 @@ mod tests {
   #[test]
   fn infer_bindings_should_bind_single_variable() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
 
@@ -620,13 +622,13 @@ mod tests {
   #[test]
   fn infer_bindings_should_widen_to_sum_on_conflicting_arguments() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let variable: TdTypEnum = bound_variable.into();
@@ -650,12 +652,12 @@ mod tests {
   #[test]
   fn infer_bindings_should_not_widen_for_identical_arguments() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let variable: TdTypEnum = bound_variable.into();
@@ -675,20 +677,20 @@ mod tests {
   #[test]
   fn infer_bindings_should_infer_variables_from_function_argument() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_variable_u = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       1,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
 
@@ -715,12 +717,12 @@ mod tests {
   #[test]
   fn substitute_bound_variables_should_replace_simple_variable() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bindings: HashMap<usize, LazyTyp> =
@@ -739,12 +741,12 @@ mod tests {
   #[test]
   fn substitute_bound_variables_should_replace_variable_in_function_return() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bindings: HashMap<usize, LazyTyp> =
@@ -781,12 +783,12 @@ mod tests {
   #[test]
   fn substitute_bound_variables_should_replace_variable_in_list_element() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     let bound_variable = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bindings: HashMap<usize, LazyTyp> =
@@ -821,7 +823,7 @@ mod tests {
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let variable_typ: TdTypEnum = bound_variable.into();
@@ -832,7 +834,7 @@ mod tests {
   #[test]
   fn contains_variable_should_return_false_for_concrete_type() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     assert!(!contains_variable(&db, &string_typ));
   }
 
@@ -842,12 +844,12 @@ mod tests {
   #[test]
   fn call_typ_should_infer_and_substitute_single_variable() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
@@ -859,7 +861,7 @@ mod tests {
       vec![LazyTyp::eager(bound_variable_t_typ.clone())],
       LazyTyp::eager(bound_variable_t_typ),
     );
-    let func = get_func_typ(&db, signature);
+    let func = get_func_typ(&db, signature).get();
 
     let call_result = func.call_typ(&db, vec![string_typ.clone()]);
     assert!(call_result.diagnostics.is_empty());
@@ -880,8 +882,8 @@ mod tests {
   #[test]
   fn call_typ_should_emit_diagnostic_on_bound_violation() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
@@ -899,7 +901,7 @@ mod tests {
       vec![LazyTyp::eager(bound_variable_t_typ.clone())],
       LazyTyp::eager(bound_variable_t_typ),
     );
-    let func = get_func_typ(&db, signature);
+    let func = get_func_typ(&db, signature).get();
 
     let call_result = func.call_typ(&db, vec![number_typ]);
     assert!(
@@ -920,20 +922,20 @@ mod tests {
   #[test]
   fn call_typ_should_fall_back_to_upper_bound_for_uninferred_variable() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let obj_typ: TdTypEnum = get_obj_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let obj_typ: TdTypEnum = get_obj_typ(&db).get().into();
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_variable_u = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       1,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
@@ -947,7 +949,7 @@ mod tests {
       vec![LazyTyp::eager(bound_variable_t_typ)],
       LazyTyp::eager(bound_variable_u_typ),
     );
-    let func = get_func_typ(&db, signature);
+    let func = get_func_typ(&db, signature).get();
 
     let call_result = func.call_typ(&db, vec![string_typ]);
     assert!(call_result.diagnostics.is_empty());
@@ -971,13 +973,13 @@ mod tests {
   #[test]
   fn call_typ_should_infer_iteratively_when_closure_param_depends_on_list_arg() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let bool_typ: TdTypEnum = get_bool_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let bool_typ: TdTypEnum = get_bool_typ(&db).get().into();
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
@@ -1002,7 +1004,7 @@ mod tests {
       ],
       LazyTyp::eager(list_of_t),
     );
-    let func = get_func_typ(&db, signature);
+    let func = get_func_typ(&db, signature).get();
 
     let call_result = func.call_typ(&db, vec![list_of_string.clone(), closure_of_string]);
     assert!(
@@ -1046,13 +1048,13 @@ mod tests {
   #[test]
   fn call_typ_should_infer_iteratively_when_list_arg_comes_after_closure() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let bool_typ: TdTypEnum = get_bool_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let bool_typ: TdTypEnum = get_bool_typ(&db).get().into();
     let bound_variable_t = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_variable_t_typ: TdTypEnum = bound_variable_t.into();
@@ -1077,7 +1079,7 @@ mod tests {
       ],
       LazyTyp::eager(list_of_t),
     );
-    let func = get_func_typ(&db, signature);
+    let func = get_func_typ(&db, signature).get();
 
     let call_result = func.call_typ(&db, vec![closure_of_string, list_of_string.clone()]);
     assert!(
@@ -1102,21 +1104,21 @@ mod tests {
   #[test]
   fn call_typ_should_support_nested_generic_closures() {
     let db = make_db();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
 
     let bound_x = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::Bool),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
     let bound_y = TdBoundVariableTyp::new(
       &db,
       Binder::BuiltinSchema(BuiltinSchemaKind::String),
       0,
-      LazyTyp::eager(get_obj_typ(&db).into()),
+      LazyTyp::eager(get_obj_typ(&db).get().into()),
       Variance::Covariant,
     );
 
@@ -1128,7 +1130,7 @@ mod tests {
       vec![LazyTyp::eager(bound_y.into())],
       LazyTyp::eager(bound_x.into()),
     );
-    let inner_closure: TdTypEnum = get_func_typ(&db, inner_sig).into();
+    let inner_closure: TdTypEnum = get_func_typ(&db, inner_sig).get().into();
 
     // outer closure: fn<T_x>(T_x) -> (fn<T_y>(T_y) -> T_x)
     let outer_typ_params = TypParams::new(&db, vec![bound_x], vec![]);
@@ -1138,7 +1140,7 @@ mod tests {
       vec![LazyTyp::eager(bound_x.into())],
       LazyTyp::eager(inner_closure),
     );
-    let outer_func = get_func_typ(&db, outer_sig);
+    let outer_func = get_func_typ(&db, outer_sig).get();
 
     // first call: outer_func(number) -> fn<T_y>(T_y) -> number
     let first_result = outer_func.call_typ(&db, vec![number_typ.clone()]);

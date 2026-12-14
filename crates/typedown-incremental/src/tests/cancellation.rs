@@ -20,14 +20,14 @@ pub fn long_running<'db>(db: &'db CancelDb) -> usize {
 #[test]
 fn check_cancelled_should_not_panic_before_cancel() {
   let db = make_cancel_db();
-  assert_eq!(long_running(&db), 42);
+  assert_eq!(long_running(&db).get(), 42);
 }
 
 #[test]
 fn check_cancelled_should_panic_after_cancel() {
   let db = make_cancel_db();
   db.storage.cancel();
-  let result = Cancelled::catch(std::panic::AssertUnwindSafe(|| long_running(&db)));
+  let result = Cancelled::catch(std::panic::AssertUnwindSafe(|| long_running(&db).get()));
   assert!(result.is_err());
 }
 
@@ -37,5 +37,5 @@ fn advance_revision_should_clear_cancelled_flag() {
   db.storage.cancel();
   db.storage.advance_revision();
   // should not panic now that cancellation was cleared
-  assert_eq!(long_running(&db), 42);
+  assert_eq!(long_running(&db).get(), 42);
 }

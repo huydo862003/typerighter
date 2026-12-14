@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn content_field_should_contain_markdown_body() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "md_with_content.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

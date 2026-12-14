@@ -63,10 +63,10 @@ pub fn export_page_resource_summary(
 
 /// Extract SSG flags from the _ssg builtin field
 pub fn export_ssg_flags(db: &TypedownDatabase, project: Project, file: File) -> ExportedSsgFlags {
-  let Some(symbol) = file_symbol(db, project, file).value(db).value else {
+  let Some(symbol) = file_symbol(db, project, file).get().value(db).value else {
     return ExportedSsgFlags::default();
   };
-  let Some(obj) = evaluate_resource(db, symbol).value(db).value.clone() else {
+  let Some(obj) = evaluate_resource(db, symbol).get().value(db).value.clone() else {
     return ExportedSsgFlags::default();
   };
   let Some(ssg_obj) = obj.get_builtin_field(db, "_ssg") else {
@@ -118,14 +118,14 @@ pub(crate) fn extract_resource(
   project: Project,
   file: File,
 ) -> Option<ResourceKind> {
-  let symbol = file_symbol(db, project, file).value(db).value?;
+  let symbol = file_symbol(db, project, file).get().value(db).value?;
   if symbol.value(db).kind.is_schema() {
     return None;
   }
 
   let metadata = export_file_metadata(&file.value(db).handle);
 
-  let obj = evaluate_resource(db, symbol).value(db).value.clone();
+  let obj = evaluate_resource(db, symbol).get().value(db).value.clone();
 
   if let Some(ref obj) = obj
     && obj.as_td_blob_obj().is_some()
@@ -184,7 +184,7 @@ pub(crate) fn extract_resource(
     )
   };
 
-  let parse_result = parse_file(db, project, file);
+  let parse_result = parse_file(db, project, file).get();
   let root = parse_result.value(db).ast.node.clone();
   let source_file = SourceFile::cast(root)?;
   let body = source_file.body()?;
@@ -258,7 +258,7 @@ fn export_seo_metadata(
       if is_external_url(&raw) || raw.starts_with('/') {
         raw
       } else {
-        let config = get_vault_config(db, project);
+        let config = get_vault_config(db, project).get();
         prepend_base_path(&config.value(db).base_path, &raw)
       }
     })

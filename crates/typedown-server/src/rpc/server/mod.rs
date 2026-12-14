@@ -45,7 +45,7 @@ impl RpcServer {
     /* Resolve vault root so the watcher only monitors vault files */
     let vault_root = {
       let snapshot = host.snapshot();
-      let config = get_vault_config(&snapshot.db, snapshot.project);
+      let config = get_vault_config(&snapshot.db, snapshot.project).get();
       config.value(&snapshot.db).root_dir.clone()
     };
 
@@ -77,7 +77,7 @@ impl RpcServer {
     let host = Arc::clone(&self.host);
     self.request_barrier.spawn(move || {
       let analysis = host.read().unwrap().snapshot();
-      let _ = parse_schemas(analysis.db.as_ref(), analysis.project);
+      let _ = parse_schemas(analysis.db.as_ref(), analysis.project).get();
     });
   }
 

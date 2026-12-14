@@ -12,7 +12,7 @@ pub struct TdVaultObj<'db> {
 
 impl<'db> TdRuntimeObj<'db> for TdVaultObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    get_vault_typ(db).into()
+    get_vault_typ(db).get().into()
   }
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None

@@ -231,7 +231,7 @@ mod tests {
   #[test]
   fn existential_typ_should_delegate_field_lookup_to_body() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
 
     let mut fields = BTreeMap::new();
     fields.insert("title".to_string(), LazyTyp::eager(string_typ.clone()));
@@ -255,10 +255,11 @@ mod tests {
   #[test]
   fn existential_typ_should_delegate_index_typ_to_body() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let list_string = get_list_typ(&db)
+      .get()
       .instantiate(&db, vec![LazyTyp::eager(string_typ.clone())])
       .value(&db)
       .typ
@@ -279,8 +280,8 @@ mod tests {
   #[test]
   fn existential_typ_should_delegate_call_typ_to_body() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let number_typ: TdTypEnum = get_number_typ(&db).into();
+    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let signature = FuncSignature::new(
       &db,
@@ -288,7 +289,7 @@ mod tests {
       vec![LazyTyp::eager(string_typ.clone())],
       LazyTyp::eager(number_typ.clone()),
     );
-    let func_typ: TdTypEnum = get_func_typ(&db, signature).into();
+    let func_typ: TdTypEnum = get_func_typ(&db, signature).get().into();
 
     let existential_params = TypParams::new(&db, vec![], vec![]);
     let existential_typ =

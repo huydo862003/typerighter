@@ -51,7 +51,7 @@ fn parse_project_tracker_example_files_should_produce_no_panic() {
     if path.extension().and_then(|extension| extension.to_str()) != Some("td") {
       continue;
     }
-    let result = parse_file(&db, project, *file);
+    let result = parse_file(&db, project, *file).get();
     let _ = result.value(&db).diagnostics.clone();
   }
 }

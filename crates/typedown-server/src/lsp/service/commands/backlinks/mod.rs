@@ -36,7 +36,7 @@ pub fn execute(analysis: &Analysis, args: BacklinksArgs) -> Vec<Location> {
     None => return vec![],
   };
 
-  let symbol = match file_symbol(db, project, target_file).value(db).value {
+  let symbol = match file_symbol(db, project, target_file).get().value(db).value {
     Some(symbol) => symbol,
     None => return vec![],
   };

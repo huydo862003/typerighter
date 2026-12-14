@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn vault_query_to_list_should_return_all_matching_resources() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "vault_query_to_list.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

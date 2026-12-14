@@ -21,7 +21,7 @@ pub fn expected_node_typ_schema<'db>(
   if let Some(field_kind) = get_descriptor_context(&project_node.node) {
     match field_kind {
       DescriptorField::Type => {
-        return TypResult::new(db, Some(get_typ_typ(db).into()), vec![]);
+        return TypResult::new(db, Some(get_typ_typ(db).get().into()), vec![]);
       }
       DescriptorField::Default(descriptor_mapping) => {
         let sibling_typ = resolve_sibling_type(db, &descriptor_mapping, &project_node);
@@ -37,7 +37,7 @@ pub fn expected_node_typ_schema<'db>(
             vec![LazyTyp::eager(self_typ)],
             LazyTyp::eager(ret_typ),
           );
-          let func_typ = get_func_typ(db, signature);
+          let func_typ = get_func_typ(db, signature).get();
           return TypResult::new(db, Some(func_typ.into()), vec![]);
         }
         return TypResult::new(db, None, vec![]);
@@ -47,7 +47,7 @@ pub fn expected_node_typ_schema<'db>(
 
   // 2. Sub-expressions inside a type field (e.g., `string` in `string?`)
   if is_inside_descriptor_type_field(&project_node.node) {
-    return TypResult::new(db, Some(get_typ_typ(db).into()), vec![]);
+    return TypResult::new(db, Some(get_typ_typ(db).get().into()), vec![]);
   }
 
   // 3. Everything else: delegate to normal expected_node_typ
@@ -74,7 +74,8 @@ fn get_schema_self_type<'db>(
   project_node: &ProjectRedNode,
 ) -> Option<TdTypEnum<'db>> {
   let symbol = file_symbol(db, project_node.project, project_node.file)
+    .get()
     .value(db)
     .value?;
-  evaluate_typ(db, symbol).value(db).typ.clone()
+  evaluate_typ(db, symbol).get().value(db).typ.clone()
 }

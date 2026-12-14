@@ -26,7 +26,7 @@ pub struct Edge {
 pub fn get_link_graph(analysis: &Analysis) -> RpcResult<serde_json::Value> {
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
 
   let visible = collect_visible_files(db, project, &root_dir);

@@ -25,12 +25,13 @@ fn construct_from_node_should_evaluate_string_literal_without_diagnostics() {
   let sum_typ: TdTypEnum<'_> = get_sum_typ(
     &db,
     vec![
-      LazyTyp::eager(get_string_typ(&db).into()),
-      LazyTyp::eager(get_number_typ(&db).into()),
+      LazyTyp::eager(get_string_typ(&db).get().into()),
+      LazyTyp::eager(get_number_typ(&db).get().into()),
     ],
   )
+  .get()
   .into();
-  let never_typ: TdTypEnum = get_never_typ(&db).into();
+  let never_typ: TdTypEnum = get_never_typ(&db).get().into();
 
   let sum_runtime = match sum_typ.runtime_typ(&db) {
     Some(runtime) => format!("Some({})", format_typ(&db, &runtime)),
@@ -50,10 +51,10 @@ fn construct_from_node_should_evaluate_string_literal_without_diagnostics() {
     ),
   );
   let project = Project::new(&mut db, PathBuf::from("/vault"), HashMap::new(), None);
-  let root_node = parse_file(&db, project, file).value(&db).ast.clone();
+  let root_node = parse_file(&db, project, file).get().value(&db).ast.clone();
 
   let mut diagnostics = vec![];
-  let scope = get_file_runtime_scope(&db, project, file);
+  let scope = get_file_runtime_scope(&db, project, file).get();
   let obj = construct_from_node(&db, root_node, scope, &mut diagnostics);
   let obj_str = match obj {
     Some(value) => format!(

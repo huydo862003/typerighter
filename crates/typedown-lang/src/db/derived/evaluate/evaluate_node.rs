@@ -15,7 +15,7 @@ pub fn evaluate_node<'db>(
   project_node: ProjectRedNode,
   runtime_scope: RuntimeScope<'db>,
 ) -> ResourceResult<'db> {
-  let typecheck_result = typecheck(db, project_node.clone());
+  let typecheck_result = typecheck(db, project_node.clone()).get();
   let diagnostics = typecheck_result.value(db).diagnostics.to_vec();
   evaluate_body(db, project_node, runtime_scope, diagnostics)
 }

@@ -12,7 +12,7 @@ pub fn actual_node_typ_schema<'db>(
   project_node: ProjectRedNode,
 ) -> TypResult<'db> {
   if is_inside_descriptor_type_field(&project_node.node) {
-    return TypResult::new(db, Some(get_typ_typ(db).into()), vec![]);
+    return TypResult::new(db, Some(get_typ_typ(db).get().into()), vec![]);
   }
 
   actual_node_typ_content(db, project_node)

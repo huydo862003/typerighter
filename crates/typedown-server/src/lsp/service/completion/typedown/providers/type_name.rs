@@ -18,6 +18,7 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
 fn collect_schema_completions(db: &TypedownDatabase, project: Project) -> Vec<CompletionItem> {
   let scope = Scope::new(db, ScopeKind::Project(project));
   members(db, scope)
+    .get()
     .value(db)
     .members
     .clone()
@@ -44,7 +45,7 @@ fn collect_schema_completions(db: &TypedownDatabase, project: Project) -> Vec<Co
 
 // Build a snippet with all schema fields as placeholders
 fn build_schema_snippet(db: &TypedownDatabase, name: &str, symbol: &Symbol) -> String {
-  let typ = evaluate_typ(db, *symbol).value(db).typ.clone();
+  let typ = evaluate_typ(db, *symbol).get().value(db).typ.clone();
   let schema = typ.as_ref().and_then(|typ| typ.as_td_schema_typ());
 
   let Some(schema) = schema else {

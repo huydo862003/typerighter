@@ -63,6 +63,7 @@ pub fn find_symbol_at_cursor(
   offset: usize,
 ) -> Option<CursorSymbol> {
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()
@@ -127,7 +128,7 @@ fn find_md_link_url_symbol(
   }
 
   // Resolve to vault file path
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = config.value(db).root_dir.clone();
   let base_path = config.value(db).base_path.clone();
   let file_dir = file
@@ -154,6 +155,7 @@ pub fn find_heading_symbol_at_offset(
   offset: usize,
 ) -> Option<Symbol> {
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()
@@ -179,6 +181,7 @@ pub fn find_block_id_symbol_at_offset(
   offset: usize,
 ) -> Option<Symbol> {
   let root = parse_file(db, project, file)
+    .get()
     .value(db)
     .ast
     .clone()
@@ -222,7 +225,11 @@ pub fn get_string_content_node(string_lit: &RedNode) -> Option<RedNode> {
 
 // Get the _label string from a resource symbol
 pub fn get_resource_label(db: &TypedownDatabase, symbol: Symbol) -> Option<String> {
-  let obj = evaluate_resource(db, symbol).value(db).value.clone()?;
+  let obj = evaluate_resource(db, symbol)
+    .get()
+    .value(db)
+    .value
+    .clone()?;
   let field = obj.get_builtin_field(db, "_label")?;
   // _label is typed string | null, but the value may be coerced to a date/time obj
   // (e.g. "2026-11-19"), so fall back to to_display_string to avoid losing the label

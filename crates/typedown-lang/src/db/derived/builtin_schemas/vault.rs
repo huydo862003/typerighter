@@ -14,10 +14,10 @@ use crate::db::types::{
 
 #[query_derived(TypedownDatabase)]
 pub fn get_vault_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
-  let schema_meta_typ: TdTypEnum = get_schema_meta_typ(db).into();
-  let obj_typ: TdTypEnum = get_obj_typ(db).into();
+  let schema_meta_typ: TdTypEnum = get_schema_meta_typ(db).get().into();
+  let obj_typ: TdTypEnum = get_obj_typ(db).get().into();
   let nullable_options: TdTypEnum = make_nullable(db, obj_typ.clone());
-  let node_set_typ = get_node_set_typ(db);
+  let node_set_typ = get_node_set_typ(db).get();
 
   /* from_nodes<T: schema_meta>(typ: T, opts?) -> node_set<metatype_instance<T>> */
 
@@ -59,7 +59,7 @@ pub fn get_vault_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   /* from_node<U: metatype_instance<schema_meta>>(node: U) -> node_set<U> */
 
   let instance_of_schema_meta: TdTypEnum =
-    TdMetatypeInstanceTyp::new(db, get_schema_meta_typ(db).into()).into();
+    TdMetatypeInstanceTyp::new(db, get_schema_meta_typ(db).get().into()).into();
   let from_node_variable = TdBoundVariableTyp::new(
     db,
     Binder::BuiltinFunc(NativeFuncKind::NodeSetFromNode),

@@ -167,7 +167,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
   }
 
   fn typ_params(&self, db: &'db TypedownDatabase) -> Option<TypParams<'db>> {
-    let obj_typ = LazyTyp::eager(get_obj_typ(db).into());
+    let obj_typ = LazyTyp::eager(get_obj_typ(db).get().into());
     let mut bindings = Vec::new();
     if let Some(key) = self.value(db).key_typ.clone() {
       bindings.push(key);
@@ -212,7 +212,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
       .key_typ
       .as_ref()
       .and_then(|typ| typ.resolve(db))
-      .unwrap_or_else(|| get_string_typ(db).into());
+      .unwrap_or_else(|| get_string_typ(db).get().into());
     Some(FuncSignature::new(
       db,
       None,
@@ -224,7 +224,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
 
 impl<'db> TdDictTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdDictTyp<'db> {
-    get_dict_typ(db)
+    get_dict_typ(db).get()
   }
 }
 
@@ -242,8 +242,9 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
   fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     match self.value(db).entries.get(key).cloned()? {
       Either::Left(project_node) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
         evaluate_node(db, project_node, file_scope)
+          .get()
           .value(db)
           .value
           .clone()
@@ -257,8 +258,9 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
     }
     match self.value(db).entries.get(key).cloned()? {
       Either::Left(project_node) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
         evaluate_node(db, project_node, file_scope)
+          .get()
           .value(db)
           .value
           .clone()

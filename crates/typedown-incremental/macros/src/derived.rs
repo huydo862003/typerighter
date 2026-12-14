@@ -38,7 +38,12 @@ pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
   // __FooStorage has the same layout but 'db erased to 'static and is stored in the jar
   let storage_name = quote::format_ident!("__{}Storage", derived_struct_name);
 
-  let value_struct = generate_value_struct(&fields, derived_struct_visibility, &value_name, &storage_name);
+  let value_struct = generate_value_struct(
+    &fields,
+    derived_struct_visibility,
+    &value_name,
+    &storage_name,
+  );
   let new_method = generate_new_method(&fields, &db_typ, &value_name, &storage_name);
   let value_method = generate_value_method(&db_typ, &value_name, &storage_name);
 

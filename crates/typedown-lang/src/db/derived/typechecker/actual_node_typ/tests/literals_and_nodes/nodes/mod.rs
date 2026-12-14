@@ -9,7 +9,9 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn number_to_string_field_should_return_func_typ() {
   let (db, _, _) = load_local_vault(file!(), "fixture", "valid_person.td");
-  let number_lit: TdTypEnum<'_> = get_lit_typ(&db, LitValue::Number("42".to_string())).into();
+  let number_lit: TdTypEnum<'_> = get_lit_typ(&db, LitValue::Number("42".to_string()))
+    .get()
+    .into();
   let field_typ = get_typ_field_typ(&db, &number_lit, "to_string");
   let output = format_typ(&db, &field_typ);
   assert_eq!(output, r#"fn() -> string"#);

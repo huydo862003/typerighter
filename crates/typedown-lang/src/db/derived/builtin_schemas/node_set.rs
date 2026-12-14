@@ -19,15 +19,15 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     db,
     Binder::BuiltinSchema(BuiltinSchemaKind::NodeSet),
     0,
-    LazyTyp::eager(get_obj_typ(db).into()),
+    LazyTyp::eager(get_obj_typ(db).get().into()),
     Variance::Invariant,
   );
   let element_typ: TdTypEnum = element_bound_variable.into();
 
-  let bool_typ: TdTypEnum = get_bool_typ(db).into();
-  let string_typ: TdTypEnum = get_string_typ(db).into();
-  let number_typ: TdTypEnum = get_number_typ(db).into();
-  let null_typ: TdTypEnum = get_null_typ(db).into();
+  let bool_typ: TdTypEnum = get_bool_typ(db).get().into();
+  let string_typ: TdTypEnum = get_string_typ(db).get().into();
+  let number_typ: TdTypEnum = get_number_typ(db).get().into();
+  let null_typ: TdTypEnum = get_null_typ(db).get().into();
 
   let nullable_element: TdTypEnum = get_sum_typ(
     db,
@@ -36,15 +36,17 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       LazyTyp::eager(null_typ),
     ],
   )
+  .get()
   .into();
 
   let nullable_obj: TdTypEnum = get_sum_typ(
     db,
     vec![
-      LazyTyp::eager(get_obj_typ(db).into()),
-      LazyTyp::eager(get_null_typ(db).into()),
+      LazyTyp::eager(get_obj_typ(db).get().into()),
+      LazyTyp::eager(get_null_typ(db).get().into()),
     ],
   )
+  .get()
   .into();
 
   let list_of_element: TdTypEnum =
@@ -120,6 +122,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       LazyTyp::eager(bool_typ),
     ),
   )
+  .get()
   .into();
 
   vtable.insert(
@@ -143,7 +146,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     db,
     Binder::BuiltinFunc(NativeFuncKind::NodeSetFollow),
     1,
-    LazyTyp::eager(get_string_typ(db).into()),
+    LazyTyp::eager(get_string_typ(db).get().into()),
     Variance::Invariant,
   );
   let follow_key_typ: TdTypEnum = follow_key_variable.into();
@@ -183,7 +186,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     db,
     Binder::BuiltinFunc(NativeFuncKind::NodeSetFollowBack),
     1,
-    LazyTyp::eager(get_schema_meta_typ(db).into()),
+    LazyTyp::eager(get_schema_meta_typ(db).get().into()),
     Variance::Invariant,
   );
   let follow_back_source_typ: TdTypEnum = follow_back_source_variable.into();

@@ -196,7 +196,7 @@ fn snapshot_sidebar(
     let analysis = host.read().unwrap().snapshot();
     let db = analysis.db.as_ref();
     let project = analysis.project;
-    let config = get_vault_config(db, project);
+    let config = get_vault_config(db, project).get();
     let root_dir = &config.value(db).root_dir;
     let files = &project.value(db).files;
 
@@ -238,7 +238,7 @@ fn emit_notifications(
   let analysis = host.read().unwrap().snapshot();
   let db = analysis.db.as_ref();
   let project = analysis.project;
-  let config = get_vault_config(db, project);
+  let config = get_vault_config(db, project).get();
   let root_dir = &config.value(db).root_dir;
 
   if affected_paths.iter().any(|path| is_vault_config(path)) {

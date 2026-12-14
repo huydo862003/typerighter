@@ -7,6 +7,7 @@ use crate::tests::utils::fixture::load_local_vault;
 fn circular_fref_should_not_panic() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "circular_a.td");
   let symbol = file_symbol(&db, project, file)
+    .get()
     .value(&db)
     .value
     .expect("symbol");

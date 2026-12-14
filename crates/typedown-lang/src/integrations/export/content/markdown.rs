@@ -47,7 +47,7 @@ impl<'a> MarkdownExporter<'a> {
   }
 
   fn resolve_url(&self, url: &str) -> String {
-    let config = get_vault_config(self.db, self.project);
+    let config = get_vault_config(self.db, self.project).get();
     let handle = self.file.value(self.db).handle.clone();
     let empty = PathBuf::new();
     let file_dir = handle
@@ -418,8 +418,8 @@ impl<'a> MarkdownExporter<'a> {
         return;
       }
       let project_node = ProjectRedNode::new(self.project, self.file, expr_node);
-      let scope = get_file_runtime_scope(self.db, self.project, self.file);
-      let evaluated_result = evaluate_node(self.db, project_node, scope);
+      let scope = get_file_runtime_scope(self.db, self.project, self.file).get();
+      let evaluated_result = evaluate_node(self.db, project_node, scope).get();
       if let Some(obj) = evaluated_result.value(self.db).value.clone()
         && let Some(func) = obj.lookup_method(self.db, "to_string")
         && let Ok(result) = func.call(self.db, self.project, Some(obj), vec![])

@@ -55,18 +55,23 @@ fn find_enclosing_mapping_typ<'db>(
   if let Some(schema_name) = get_mapping_schema_name(&mapping) {
     let scope = Scope::new(db, ScopeKind::Project(project));
     let symbol = *members(db, scope)
+      .get()
       .value(db)
       .members
       .clone()
       .get(&schema_name)?;
-    let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
+    let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
     return Some((typ, mapping));
   }
 
   // No explicit _typ, resolve via the parent field's declared type
   let mapping_expr = Expr::cast(mapping.clone())?;
   let project_node = ProjectRedNode::new(project, file, mapping_expr.syntax().clone());
-  let typ = expected_node_typ(db, project_node).value(db).typ.clone()?;
+  let typ = expected_node_typ(db, project_node)
+    .get()
+    .value(db)
+    .typ
+    .clone()?;
   if typ.is_td_product_typ() || typ.is_td_schema_typ() {
     return Some((typ, mapping));
   }
