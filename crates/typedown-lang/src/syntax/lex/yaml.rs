@@ -6,7 +6,6 @@ use crate::syntax::syntax_kind::SyntaxKind;
 
 // YAML frontmatter lexing
 impl<S: Utf8Stream> LexCtx<S> {
-  #[inline]
   pub(in crate::syntax::lex) fn lex_yaml_frontmatter(&mut self) -> LexResult {
     // If inside an interpolation context, dispatch accordingly
     match self.yaml_lex_ctx.interp_stack.last() {
@@ -36,7 +35,6 @@ impl<S: Utf8Stream> LexCtx<S> {
     self.lex_yaml_token()
   }
 
-  #[inline]
   pub(in crate::syntax::lex) fn lex_yaml_token(&mut self) -> LexResult {
     let char = match self.peek() {
       Utf8Result::Char(char) => char,
@@ -135,7 +133,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Indentation */
 
-  #[inline]
   pub(in crate::syntax::lex) fn lex_yaml_indent(&mut self) -> Option<LexResult> {
     self.yaml_lex_ctx.at_line_start = false;
 
@@ -233,7 +230,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Comments */
 
-  #[inline]
   pub(in crate::syntax::lex) fn lex_yaml_comment(&mut self) -> LexResult {
     self.advance_avoid_invalid_utf8(); // consume #
     loop {
@@ -249,7 +245,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Operators */
 
-  #[inline]
   pub(in crate::syntax::lex) fn lex_yaml_op(&mut self) -> LexResult {
     // Check for `!` tag before consuming op chars:
     if let Utf8Result::Char('!') = self.peek() {
@@ -284,7 +279,6 @@ impl<S: Utf8Stream> LexCtx<S> {
     self.emit(SyntaxKind::YamlOp)
   }
 
-  #[inline(always)]
   pub(in crate::syntax::lex) fn consume_op_chars(&mut self) {
     loop {
       match self.peek() {
@@ -312,7 +306,6 @@ impl<S: Utf8Stream> LexCtx<S> {
     self.emit(SyntaxKind::SqStrStart)
   }
 
-  #[inline(always)]
   pub(in crate::syntax::lex) fn lex_yaml_resume_string(&mut self) -> LexResult {
     match self.yaml_lex_ctx.interp_stack.last() {
       Some(InterpContext::DqString) => {
@@ -327,7 +320,6 @@ impl<S: Utf8Stream> LexCtx<S> {
     }
   }
 
-  #[inline]
   pub(in crate::syntax::lex) fn lex_yaml_string_content(
     &mut self,
     closing: char,
@@ -444,7 +436,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Interpolation */
 
-  #[inline(always)]
   pub(in crate::syntax::lex) fn lex_yaml_interpolation(&mut self) -> LexResult {
     if let Utf8Result::Eof = self.peek() {
       self.yaml_lex_ctx.interp_stack.pop();
@@ -466,7 +457,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /* Identifiers */
 
-  #[inline(always)]
   pub(in crate::syntax::lex) fn lex_yaml_ident(&mut self) -> LexResult {
     loop {
       match self.peek() {

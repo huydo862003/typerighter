@@ -13,7 +13,6 @@ use crate::syntax::{
 
 impl<S: Utf8Stream> ParseCtx<S> {
   /// General expression, including formula and yaml
-  #[inline]
   pub(in crate::syntax::parse) fn parse_expr(
     &mut self,
     block_indent: usize,
@@ -86,7 +85,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Based on context, determine which trivia we should skip
-  #[inline(always)]
   fn formula_expr_skip_flags(&self) -> usize {
     let mut skip = SKIP_WC;
     if self.expr_ctx_stack.should_expr_span_newline() {
@@ -96,7 +94,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Formula expressions: Pratt-parsed expressions that follow most programming language rules
-  #[inline(always)]
   pub(in crate::syntax::parse) fn parse_formula_expr(
     &mut self,
     children: Vec<GreenNode>,
@@ -105,7 +102,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.pratt_parse_expr(0, children, block_indent)
   }
 
-  #[inline]
   fn pratt_parse_expr(
     &mut self,
     min_bp: u8,
@@ -266,7 +262,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a call expression: `callee(arg1, arg2, ...)`
   /// `callee` has already been parsed and is passed in
-  #[inline]
   fn parse_call_expr(
     &mut self,
     callee: GreenNode,
@@ -376,7 +371,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on Comma and RParen
-  #[inline]
   fn synchronize_call_expr(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -398,7 +392,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse an index expression: `expr[expr, ...]`
   /// `target` has already been parsed and is passed in
-  #[inline]
   fn parse_index_expr(
     &mut self,
     target: GreenNode,
@@ -490,7 +483,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on Comma and RBracket
-  #[inline]
   fn synchronize_index_expr(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -511,7 +503,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a primary expression (an operand): literal, ident, paren, etc
-  #[inline]
   pub(in crate::syntax::parse) fn parse_primary_expr(
     &mut self,
     children: Vec<GreenNode>,
@@ -562,7 +553,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a parenthesized expression: `(expr)`
   /// If empty `()` or comma-separated `(a, b)`, emits ParamListExpr instead
-  #[inline]
   pub(in crate::syntax::parse) fn parse_paren_expr(
     &mut self,
     children: Vec<GreenNode>,
@@ -636,7 +626,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Continue parsing a param list after `(first,` has been seen
   /// children already contains `(` and the first expression
-  #[inline]
   fn parse_param_list_rest(
     &mut self,
     mut children: Vec<GreenNode>,
@@ -710,7 +699,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Check that all non-trivia, non-delimiter children in a ParamListExpr are identifiers
-  #[inline]
   fn validate_param_list(&mut self, param_list: &GreenNode) {
     let node = match param_list.as_node() {
       Some(node) => node,
@@ -738,7 +726,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a flow list literal: `[expr, expr, ...]`
-  #[inline]
   pub(in crate::syntax::parse) fn parse_list_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -857,14 +844,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::ListLit, &children), None)
   }
 
-  #[inline]
   fn parse_list_item(&mut self, block_indent: usize) -> (GreenNode, Option<ExprCtx>) {
     let (expr, early_exit) = self.parse_expr(block_indent);
     (self.emit(SyntaxKind::ListItem, &[expr]), early_exit)
   }
 
   // Stop on Comma and RBracket
-  #[inline]
   fn synchronize_list_lit(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -885,7 +870,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a block expression (sequence or mapping) after a newline
-  #[inline]
   pub(in crate::syntax::parse) fn parse_block_seq_or_mapping(
     &mut self,
     children: Vec<GreenNode>,
@@ -919,7 +903,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a block sequence literal: Start with `-` on the current line, not on a new line with indentation
   /// INVARIANT: Next token must be - followed by a whitespace
-  #[inline]
   pub(in crate::syntax::parse) fn parse_inline_block_seq_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -983,7 +966,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
     (self.emit(SyntaxKind::YamlSequence, &children), None)
   }
 
-  #[inline]
   pub(in crate::syntax::parse) fn parse_block_seq_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1033,7 +1015,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a single block sequence item: `- expr`
-  #[inline]
   fn parse_block_seq_item(&mut self, block_indent: usize) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
     let mut children = vec![];
@@ -1052,7 +1033,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a flow mapping literal: `{key: value, ...}`
-  #[inline]
   pub(in crate::syntax::parse) fn parse_dict_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1170,7 +1150,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a single mapping entry: `key: value`
-  #[inline]
   fn parse_dict_entry_lit(&mut self, block_indent: usize) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
     let mut children = vec![];
@@ -1241,7 +1220,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on Comma and RBrace
-  #[inline]
   fn synchronize_dict_lit(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -1262,7 +1240,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on `-` (YamlOp), dedentation, Newline, Eof
-  #[inline]
   fn synchronize_block_seq(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -1284,7 +1261,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on Ident, Colon, Dedentation, Newline, Eof
-  #[inline]
   fn synchronize_block_mapping(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
     let mut error_children = vec![];
     let result = loop {
@@ -1317,7 +1293,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a literal block string: `|` followed by indented content
-  #[inline]
   pub(in crate::syntax::parse) fn parse_literal_block_string_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1391,7 +1366,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a folded block string: `>` followed by indented content
-  #[inline]
   pub(in crate::syntax::parse) fn parse_folded_block_string_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1465,7 +1439,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse an inline block mapping: starts with `key: value` on the current line (not on a newline with indentation)
-  #[inline]
   fn parse_inline_block_mapping_lit(
     &mut self,
     mut children: Vec<GreenNode>,
@@ -1527,7 +1500,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a block mapping literal (indentation-based `key: value` pairs)
-  #[inline]
   pub(in crate::syntax::parse) fn parse_block_mapping_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1574,7 +1546,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a single block mapping entry: `key: value`
-  #[inline]
   fn parse_block_mapping_entry(
     &mut self,
     children: Vec<GreenNode>,
@@ -1677,7 +1648,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a double-quoted string literal with interpolation: `"content ${expr} content"`
-  #[inline]
   pub(in crate::syntax::parse) fn parse_dq_string_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1736,7 +1706,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse a single-quoted string literal with interpolation: `'content ${expr} content'`
-  #[inline]
   pub(in crate::syntax::parse) fn parse_sq_string_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1795,7 +1764,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   /// Parse an interpolation fragment: `${...}` inside a string
-  #[inline]
   pub(in crate::syntax::parse) fn parse_interp_fragment(
     &mut self,
     block_indent: usize,
@@ -1840,7 +1808,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a math literal (inline or block math)
   /// Wraps a single InlineMaatth or MathBlock token
-  #[inline]
   pub(in crate::syntax::parse) fn parse_math_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1865,7 +1832,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a code literal (inline or block code)
   /// Wraps a single InlineCode or CodeBlock token
-  #[inline]
   pub(in crate::syntax::parse) fn parse_code_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1890,7 +1856,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse a number literal
   /// Wraps a single Number token
-  #[inline]
   pub(in crate::syntax::parse) fn parse_number_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1913,7 +1878,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Parse an identifier literal
   /// Wraps a single Ident token
-  #[inline]
   pub(in crate::syntax::parse) fn parse_ident_lit(
     &mut self,
     children: Vec<GreenNode>,
@@ -1936,7 +1900,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// If the next token should be handled by an outer context, return that context
   /// Otherwise consume the token into `error_children` for the caller to wrap
-  #[inline]
   fn consume_or_delegate(
     &mut self,
     current: ExprCtx,
@@ -1953,7 +1916,6 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 }
 
-#[inline]
 pub(in crate::syntax::parse) fn children_binding_power(op: &str) -> Option<((), u8)> {
   let bp = match op {
     _ if op.starts_with('!') => 1,
@@ -1964,7 +1926,6 @@ pub(in crate::syntax::parse) fn children_binding_power(op: &str) -> Option<((), 
   Some(((), bp))
 }
 
-#[inline]
 pub(in crate::syntax::parse) fn infix_binding_power(op: &str) -> Option<(u8, u8)> {
   let bp = match op {
     "->" => (2, 1), // closure (right-associative)
@@ -1983,7 +1944,6 @@ pub(in crate::syntax::parse) fn infix_binding_power(op: &str) -> Option<(u8, u8)
   Some(bp)
 }
 
-#[inline]
 pub(in crate::syntax::parse) fn postfix_binding_power(op: &str) -> Option<(u8, ())> {
   let bp = match op {
     "?" => 16,

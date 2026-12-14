@@ -24,7 +24,6 @@ impl SyntaxToken {
     cache.token(kind, text)
   }
 
-  #[inline(always)]
   pub(crate) fn from_raw_parts(kind: SyntaxKind, bytes: Vec<u8>) -> Self {
     let body = Box::new(TokenBody {
       ref_count: AtomicUsize::new(1),
@@ -39,7 +38,6 @@ impl SyntaxToken {
     unsafe { (*self.0).kind }
   }
 
-  #[inline]
   pub fn chars(&self) -> impl Iterator<Item = char> {
     let bytes = unsafe { &(*self.0).bytes };
     bytes
@@ -78,7 +76,6 @@ impl Clone for SyntaxToken {
 }
 
 impl Drop for SyntaxToken {
-  #[inline]
   fn drop(&mut self) {
     // Currently use AcqRel for extra safety
     let previous = unsafe { (*self.0).ref_count.fetch_sub(1, Ordering::AcqRel) };
@@ -90,7 +87,6 @@ impl Drop for SyntaxToken {
 }
 
 impl PartialEq for SyntaxToken {
-  #[inline]
   fn eq(&self, other: &Self) -> bool {
     let self_bytes = unsafe { &(*self.0).bytes };
     let other_bytes = unsafe { &(*other.0).bytes };
@@ -105,7 +101,6 @@ impl PartialEq for SyntaxToken {
 impl Eq for SyntaxToken {}
 
 impl std::fmt::Debug for SyntaxToken {
-  #[inline]
   fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     let text: String = self.chars().collect();
     write!(formatter, "{:?}({:?})", self.kind(), text)
@@ -119,7 +114,6 @@ impl Hash for SyntaxToken {
     state.write(self.bytes());
   }
 
-  #[inline]
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,

@@ -26,7 +26,6 @@ impl SyntaxNode {
       .unwrap()
   }
 
-  #[inline]
   pub(super) fn from_raw_parts(kind: SyntaxKind, children: &[GreenNode]) -> Self {
     let lenth = children.len();
     let text_length = children.iter().map(|child| child.text_len()).sum();
@@ -63,7 +62,6 @@ impl SyntaxNode {
     unsafe { (*self.0).text_length }
   }
 
-  #[inline]
   pub fn chars(&self) -> impl Iterator<Item = char> {
     self.children().iter().flat_map(|child| child.chars())
   }
@@ -96,7 +94,6 @@ impl Clone for SyntaxNode {
 }
 
 impl Drop for SyntaxNode {
-  #[inline]
   fn drop(&mut self) {
     let previous = unsafe { (*self.0).ref_count.fetch_sub(1, Ordering::AcqRel) };
     if previous != 1 {
@@ -124,7 +121,6 @@ impl PartialEq for SyntaxNode {
 impl Eq for SyntaxNode {}
 
 impl Debug for SyntaxNode {
-  #[inline]
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
       .debug_struct("SyntaxNode")
@@ -135,7 +131,6 @@ impl Debug for SyntaxNode {
 }
 
 impl Hash for SyntaxNode {
-  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
     let children = self.children();
     let mut buffer: SmallVec<[u64; 64]> = SmallVec::with_capacity(1 + children.len());

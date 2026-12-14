@@ -77,7 +77,6 @@ pub(super) struct MarkdownLexCtx {
 }
 
 impl<S: Utf8Stream> LexCtx<S> {
-  #[inline]
   pub fn new(stream: S, cache: Rc<RefCell<Cache>>) -> Self {
     Self {
       stream,
@@ -96,7 +95,6 @@ impl<S: Utf8Stream> LexCtx<S> {
     }
   }
 
-  #[inline(always)]
   pub fn set_mode(&mut self, mode: LexMode) {
     debug_assert!(
       self.pending_tokens.is_empty(),
@@ -111,7 +109,6 @@ impl<S: Utf8Stream> LexCtx<S> {
   }
 
   /// Check if the stream starts with --- at byte 0
-  #[inline(always)]
   pub fn has_frontmatter_start(&mut self) -> bool {
     matches!(self.stream.peek_nth(0), Utf8Result::Char('-'))
       && matches!(self.stream.peek_nth(1), Utf8Result::Char('-'))
@@ -125,7 +122,6 @@ impl<S: Utf8Stream> LexCtx<S> {
     self.stream.offset()
   }
 
-  #[inline]
   pub fn lex(&mut self) -> LexResult {
     // Drain pending tokens first (FIFO)
     if !self.pending_tokens.is_empty() {
@@ -157,7 +153,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /// Consume the next character, appending it to the current token text
   /// If invalid UTF-8 is encountered, do not consume it and return the result
-  #[inline]
   pub(super) fn advance_avoid_invalid_utf8(&mut self) -> Utf8Result {
     match self.stream.peek() {
       Utf8Result::Char(_) => {
@@ -172,7 +167,6 @@ impl<S: Utf8Stream> LexCtx<S> {
   }
 
   /// Consume the next character if it matches `expected`
-  #[inline]
   pub(super) fn consume_avoid_invalid_utf8(&mut self, expected: char) -> bool {
     if let Utf8Result::Char(encountered) = self.peek()
       && encountered == expected
@@ -186,7 +180,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   /// Look for an invalid utf-8 character right ahead and return if any
   /// INVARIANT: Always call before any other advance()/consume()
-  #[inline]
   pub(super) fn try_consume_invalid_utf8(&mut self) -> Option<LexResult> {
     debug_assert!(
       self.text_buffer.is_empty(),
@@ -229,7 +222,6 @@ impl<S: Utf8Stream> LexCtx<S> {
   }
 
   // Number lexer: integer, decimal, scientific notation
-  #[inline]
   pub(super) fn lex_number(&mut self) -> LexResult {
     // Integer part
     loop {
@@ -281,7 +273,6 @@ impl<S: Utf8Stream> LexCtx<S> {
 
   // Consume inline math content until closing $
   // INVARIANT: The opening $ must be already consumed and in the text buffer
-  #[inline]
   pub(super) fn lex_inline_math_content(&mut self) -> LexResult {
     // text_buffer already contains the opening $
     loop {

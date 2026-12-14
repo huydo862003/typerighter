@@ -29,7 +29,6 @@ pub struct Cache {
 }
 
 /// Access the thread-local green cache
-#[inline(always)]
 pub fn with_green_cache<F, R>(func: F) -> R
 where
   F: FnOnce(&mut Cache) -> R,
@@ -50,7 +49,6 @@ impl Cache {
   }
 
   /// Get or create an interned token
-  #[inline]
   pub fn token(&mut self, kind: SyntaxKind, bytes: &[u8]) -> SyntaxToken {
     // Hash from borrowed data to avoid allocating a String on cache hit
     let hash = {
@@ -75,7 +73,6 @@ impl Cache {
   }
 
   /// Get or create an interned node
-  #[inline]
   pub fn node(&mut self, kind: SyntaxKind, children: &[GreenNode]) -> SyntaxNode {
     let hash = {
       let mut hasher = self.nodes.hasher().build_hasher();

@@ -73,7 +73,6 @@ impl GreenNode {
     Some(cloned)
   }
 
-  #[inline(always)]
   pub fn kind(&self) -> SyntaxKind {
     if self.is_token() {
       self.as_token().unwrap().kind()
@@ -88,7 +87,6 @@ impl GreenNode {
     self.0
   }
 
-  #[inline(always)]
   pub fn text_len(&self) -> usize {
     if self.is_token() {
       self.as_token().unwrap().text_len()
@@ -99,7 +97,6 @@ impl GreenNode {
 
   // We need to use Box<dyn Iterator> here due to rust cannot resolve recursive opaque types
   // TIL: Rust iterator type is really opaque and hardly writable. It mirrors the operations you've performed on the iterator. I think this is used for optimization
-  #[inline]
   pub fn chars<'a>(
     &'a self,
   ) -> Either<impl Iterator<Item = char>, Box<dyn Iterator<Item = char> + 'a>> {
@@ -119,7 +116,6 @@ impl GreenNode {
 }
 
 impl Clone for GreenNode {
-  #[inline]
   fn clone(&self) -> Self {
     if self.is_node() {
       let tmp = SyntaxNode(self.0 as *const _);
@@ -136,7 +132,6 @@ impl Clone for GreenNode {
 }
 
 impl Drop for GreenNode {
-  #[inline]
   fn drop(&mut self) {
     if self.is_node() {
       drop(SyntaxNode(self.0 as *const _));
@@ -147,7 +142,6 @@ impl Drop for GreenNode {
 }
 
 impl PartialEq for GreenNode {
-  #[inline]
   fn eq(&self, other: &Self) -> bool {
     self.0 == other.0 || {
       match (self.is_node(), other.is_node()) {
@@ -162,7 +156,6 @@ impl PartialEq for GreenNode {
 impl Eq for GreenNode {}
 
 impl Debug for GreenNode {
-  #[inline]
   fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     if self.is_node() {
       self.as_node().unwrap().fmt(formatter)
@@ -173,7 +166,6 @@ impl Debug for GreenNode {
 }
 
 impl Hash for GreenNode {
-  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
     if self.is_node() {
       let node = self.as_node().unwrap();
@@ -194,7 +186,6 @@ impl Hash for GreenNode {
     }
   }
 
-  #[inline]
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,
