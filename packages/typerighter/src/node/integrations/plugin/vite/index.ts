@@ -123,6 +123,35 @@ export function typedown (options: TypedownPluginOptions = {}): Plugin[] {
     return context.getVaultContext();
   }
 
+  async function loadVirtualModule (id: string): Promise<string | undefined> {
+    if (virtualPageData.isResolved(id)) {
+      return (
+        virtualPageData.load(id)
+        ?? (await virtualPageData.fetchAsync(id, await resolveTdContext()))
+      );
+    }
+
+    if (id.startsWith(RESOLVED_COMPONENT_RESOURCES_PREFIX)) {
+      const componentType = id.slice(RESOLVED_COMPONENT_RESOURCES_PREFIX.length);
+
+      await virtualResources.fetch(await resolveTdContext(), componentType);
+
+      return virtualResources.load(componentType);
+    }
+
+    const vaultContext = await resolveTdContext();
+
+    switch (id) {
+      case RESOLVED_SEARCH_INDEX_ID: return virtualSearchIndex.load();
+      case RESOLVED_LINK_GRAPH_ID: return virtualLinkGraph.load();
+      case RESOLVED_SITE_DATA_ID: return virtualSiteData.load();
+      case RESOLVED_PAGES_ID: return virtualPages.load(vaultContext);
+      case RESOLVED_VIRTUAL_APP_ID: return virtualApp.load(context!);
+      case RESOLVED_THEME_ID: return virtualTheme.load(context!);
+      default: return undefined;
+    }
+  }
+
   const typedownPlugin: Plugin = {
     name: 'vite-plugin-typedown',
 
@@ -176,6 +205,8 @@ export function typedown (options: TypedownPluginOptions = {}): Plugin[] {
       await virtualSiteData.fetchSync(vaultContext);
       await virtualLinkGraph.fetchSync(vaultContext);
 
+      await virtualPageData.fetchSync(vaultContext);
+
       const report = await vaultContext.checkVault({
         includeLint: false,
       });
@@ -215,38 +246,7 @@ ${lines.join('\n')}`,
     // Serve virtual modules
     async load (id) {
       try {
-        if (virtualPageData.isResolved(id)) {
-          return await virtualPageData.load(id, await resolveTdContext());
-        }
-
-        if (id.startsWith(RESOLVED_COMPONENT_RESOURCES_PREFIX)) {
-          const componentType = id.slice(RESOLVED_COMPONENT_RESOURCES_PREFIX.length);
-
-          await virtualResources.fetch(await resolveTdContext(), componentType);
-
-          return virtualResources.load(componentType);
-        }
-
-        if (
-          id !== RESOLVED_SEARCH_INDEX_ID
-          && id !== RESOLVED_LINK_GRAPH_ID
-          && id !== RESOLVED_SITE_DATA_ID
-          && id !== RESOLVED_PAGES_ID
-          && id !== RESOLVED_VIRTUAL_APP_ID
-          && id !== RESOLVED_THEME_ID
-        )
-          return;
-
-        const vaultContext = await resolveTdContext();
-
-        if (id === RESOLVED_SEARCH_INDEX_ID)
-          return virtualSearchIndex.load();
-        if (id === RESOLVED_LINK_GRAPH_ID)
-          return virtualLinkGraph.load();
-        if (id === RESOLVED_SITE_DATA_ID) return virtualSiteData.load();
-        if (id === RESOLVED_PAGES_ID) return virtualPages.load(vaultContext);
-        if (id === RESOLVED_VIRTUAL_APP_ID) return virtualApp.load(context!);
-        if (id === RESOLVED_THEME_ID) return virtualTheme.load(context!);
+        return await loadVirtualModule(id);
       } catch (error) {
         if (!isRpcCancelled(error)) {
           this.error(error instanceof Error ? error : String(error));
@@ -332,57 +332,75 @@ ${lines.join('\n')}`,
 
       // Body-only change: the hot path (~90% of edits)
       // No sidebar fetch, no search reindex - just re-render the page
-      vaultContext.rpc.onContentBodyChanged(({
-        filepath, affectedFiles = [], componentResources = [],
-      }) => {
-        if (!server) return;
-        notifyFileModulesHmrClient(filepath, ...affectedFiles);
-        virtualPageData.notifyHmrClient(server, vaultContext, filepath);
-        for (const type of virtualResources.patchFile(filepath, componentResources)) {
-          virtualResources.notifyHmrClient(server, type);
-        }
-      });
+      vaultContext.rpc.onContentBodyChanged(
+        ({
+          filepath, affectedFiles = [], componentResources = [],
+        }) => {
+          if (!server) return;
+          notifyFileModulesHmrClient(filepath, ...affectedFiles);
+          virtualPageData.notifyHmrClient(server, vaultContext, filepath);
+          for (const type of virtualResources.patchFile(
+            filepath,
+            componentResources,
+          )) {
+            virtualResources.notifyHmrClient(server, type);
+          }
+        },
+      );
 
       // Frontmatter changed: patch sidebar locally, reindex search
-      vaultContext.rpc.onContentMetadataChanged(({
-        filepath, affectedFiles = [], sidebar, componentResources = [],
-      }) => {
-        if (!server) return;
+      vaultContext.rpc.onContentMetadataChanged(
+        ({
+          filepath,
+          affectedFiles = [],
+          sidebar,
+          componentResources = [],
+        }) => {
+          if (!server) return;
 
-        if (sidebar) {
-          virtualSiteData.upsertSidebarEntry(sidebar);
-        }
+          if (sidebar) {
+            virtualSiteData.upsertSidebarEntry(sidebar);
+          }
 
-        virtualSiteData.notifyHmrClient(server);
-        virtualSearchIndex.reindex(rootDirectory, filepath);
-        virtualSearchIndex.notifyHmrClient(server);
-        notifyFileModulesHmrClient(filepath, ...affectedFiles);
-        virtualPageData.notifyHmrClient(server, vaultContext, filepath);
-        for (const type of virtualResources.patchFile(filepath, componentResources)) {
-          virtualResources.notifyHmrClient(server, type);
-        }
-        virtualLinkGraph.fetch(vaultContext, server);
-      });
+          virtualSiteData.notifyHmrClient(server);
+          virtualSearchIndex.reindex(rootDirectory, filepath);
+          virtualSearchIndex.notifyHmrClient(server);
+          notifyFileModulesHmrClient(filepath, ...affectedFiles);
+          virtualPageData.notifyHmrClient(server, vaultContext, filepath);
+          for (const type of virtualResources.patchFile(
+            filepath,
+            componentResources,
+          )) {
+            virtualResources.notifyHmrClient(server, type);
+          }
+          virtualLinkGraph.fetch(vaultContext, server);
+        },
+      );
 
       // New file created: add to sidebar
-      vaultContext.rpc.onContentCreated(({
-        filepath, sidebar, componentResources = [],
-      }) => {
-        if (!server) return;
+      vaultContext.rpc.onContentCreated(
+        ({
+          filepath, sidebar, componentResources = [],
+        }) => {
+          if (!server) return;
 
-        if (sidebar) {
-          virtualSiteData.upsertSidebarEntry(sidebar);
-        }
+          if (sidebar) {
+            virtualSiteData.upsertSidebarEntry(sidebar);
+          }
 
-        virtualSiteData.notifyHmrClient(server);
-        virtualSearchIndex.reindex(rootDirectory, filepath);
-        virtualSearchIndex.notifyHmrClient(server);
-        virtualPages.invalidate(server);
-        for (const type of virtualResources.patchFile(filepath, componentResources)) {
-          virtualResources.notifyHmrClient(server, type);
-        }
-        virtualLinkGraph.fetch(vaultContext, server);
-      });
+          virtualSiteData.notifyHmrClient(server);
+          virtualSearchIndex.reindex(rootDirectory, filepath);
+          virtualSearchIndex.notifyHmrClient(server);
+          virtualPages.invalidate(server);
+          for (const type of virtualResources.patchFile(
+            filepath,
+            componentResources,
+          )) {
+            virtualResources.notifyHmrClient(server, type);
+          }
+          virtualLinkGraph.fetch(vaultContext, server);
+        },
+      );
 
       // File deleted: remove from sidebar
       vaultContext.rpc.onContentDeleted(({
