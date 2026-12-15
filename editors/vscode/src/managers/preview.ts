@@ -90,7 +90,7 @@ export class PreviewManager implements Disposable {
     if (!url) return;
 
     this.serverUrl = url;
-    this.showPanel(`${url}${posix.join(this.basePath, '/')}`);
+    this.showPanel(`${url}${this.basePath === '/' ? '/' : this.basePath + '/'}`);
 
     // Navigate to the currently active file
     if (window.activeTextEditor?.document.languageId === 'typedown') {
@@ -99,11 +99,12 @@ export class PreviewManager implements Disposable {
   }
 
   navigateTo (uri: Uri): void {
-    const workspaceRoot = workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const root = findProjectRoot(uri.fsPath, ['typedown.yaml', 'typedown.yml'])
+      ?? workspace.workspaceFolders?.[0]?.uri.fsPath;
 
-    if (!workspaceRoot) return;
+    if (!root) return;
 
-    const relativePath = path.relative(workspaceRoot, uri.fsPath);
+    const relativePath = path.relative(root, uri.fsPath);
     const contentUrl = getTdContentUrl(relativePath);
 
     if (!contentUrl || !this.panel || !this.serverUrl) return;
