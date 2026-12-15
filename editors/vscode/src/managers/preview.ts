@@ -99,7 +99,10 @@ export class PreviewManager implements Disposable {
   }
 
   navigateTo (uri: Uri): void {
-    const root = findProjectRoot(uri.fsPath, ['typedown.yaml', 'typedown.yml'])
+    const root = findProjectRoot(uri.fsPath, [
+      'typedown.yaml',
+      'typedown.yml',
+    ])
       ?? workspace.workspaceFolders?.[0]?.uri.fsPath;
 
     if (!root) return;
