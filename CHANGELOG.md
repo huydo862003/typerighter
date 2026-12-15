@@ -1,3 +1,8 @@
+## [0.75.2] - 2026-12-15
+
+- editors/vscode
+  - Preview panel not respecting base path
+
 ## [0.75.1] - 2026-12-14
 
 ### Misc
