@@ -1,3 +1,8 @@
+## [0.75.3] - 2026-12-15
+
+- editors/vscode
+  - Preview panel not respecting project root
+
 ## [0.75.2] - 2026-12-15
 
 - editors/vscode
