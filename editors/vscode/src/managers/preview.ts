@@ -2,9 +2,10 @@ import {
   type ChildProcess, execFile, spawn,
 } from 'node:child_process';
 import {
-  existsSync,
+  existsSync, readFileSync,
 } from 'node:fs';
-import path from 'node:path';
+import path, { posix } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import {
   createInterface,
 } from 'node:readline';
@@ -32,6 +33,7 @@ export class PreviewManager implements Disposable {
   private static instance: PreviewManager | undefined;
   private serverProcess: ChildProcess | undefined;
   private serverUrl: string | undefined;
+  private basePath = '/';
   private panel: WebviewPanel | undefined;
   private startupTimeout: ReturnType<typeof setTimeout> | undefined;
   private disposables: Disposable[] = [];
@@ -84,7 +86,7 @@ export class PreviewManager implements Disposable {
     if (!url) return;
 
     this.serverUrl = url;
-    this.showPanel(url);
+    this.showPanel(`${url}${posix.join(this.basePath, '/')}`);
 
     // Navigate to the currently active file
     if (window.activeTextEditor?.document.languageId === 'typedown') {
@@ -102,7 +104,7 @@ export class PreviewManager implements Disposable {
 
     if (!contentUrl || !this.panel || !this.serverUrl) return;
 
-    const fullUrl = `${this.serverUrl}${contentUrl}`;
+    const fullUrl = `${this.serverUrl}${posix.join(this.basePath, contentUrl)}`;
 
     this.panel.webview.html = PreviewManager.buildHtml(fullUrl);
   }
@@ -187,6 +189,7 @@ export class PreviewManager implements Disposable {
 
       return undefined;
     }
+    this.basePath = readBasePath(cwd);
     const resolved = await resolveTyperighter(cwd);
 
     this.serverProcess = spawn(resolved.command, resolved.args, {
@@ -341,4 +344,26 @@ async function resolveTyperighter (cwd: string): Promise<{
     args: ['typerighter'],
     shell: true,
   };
+}
+
+// Read site.base_path from typedown.yaml, defaulting to "/"
+function readBasePath (cwd: string): string {
+  for (const name of ['typedown.yaml', 'typedown.yml']) {
+    const configPath = path.join(cwd, name);
+
+    if (!existsSync(configPath)) continue;
+
+    try {
+      const content = readFileSync(configPath, 'utf-8');
+      const config = parseYaml(content);
+
+      if (typeof config?.site?.base_path === 'string') {
+        return config.site.base_path;
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  return '/';
 }
