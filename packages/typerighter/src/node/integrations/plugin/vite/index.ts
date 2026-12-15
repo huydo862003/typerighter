@@ -245,7 +245,9 @@ ${lines.join('\n')}`,
 
     // Serve virtual modules - filter skips non-virtual IDs in Rolldown
     load: {
-      filter: { id: /^\0/ },
+      filter: {
+        id: /^\0/,
+      },
       async handler (id) {
         try {
           return await loadVirtualModule(id);

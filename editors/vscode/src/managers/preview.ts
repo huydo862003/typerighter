@@ -4,11 +4,15 @@ import {
 import {
   existsSync, readFileSync,
 } from 'node:fs';
-import path, { posix } from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import path, {
+  posix,
+} from 'node:path';
 import {
   createInterface,
 } from 'node:readline';
+import {
+  parse as parseYaml,
+} from 'yaml';
 import type {
   Disposable, WebviewPanel, Uri,
 } from 'vscode';
@@ -302,6 +306,31 @@ export class PreviewManager implements Disposable {
   }
 }
 
+// Read site.base_path from typedown.yaml, defaulting to "/"
+function readBasePath (cwd: string): string {
+  for (const name of [
+    'typedown.yaml',
+    'typedown.yml',
+  ]) {
+    const configPath = path.join(cwd, name);
+
+    if (!existsSync(configPath)) continue;
+
+    try {
+      const content = readFileSync(configPath, 'utf-8');
+      const config = parseYaml(content);
+
+      if (typeof config?.site?.base_path === 'string') {
+        return config.site.base_path;
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  return '/';
+}
+
 // Locate npx via which/where, falling back to bare npx
 function resolveNpx (): Promise<string> {
   const command = process.platform === 'win32' ? 'where' : 'which';
@@ -344,26 +373,4 @@ async function resolveTyperighter (cwd: string): Promise<{
     args: ['typerighter'],
     shell: true,
   };
-}
-
-// Read site.base_path from typedown.yaml, defaulting to "/"
-function readBasePath (cwd: string): string {
-  for (const name of ['typedown.yaml', 'typedown.yml']) {
-    const configPath = path.join(cwd, name);
-
-    if (!existsSync(configPath)) continue;
-
-    try {
-      const content = readFileSync(configPath, 'utf-8');
-      const config = parseYaml(content);
-
-      if (typeof config?.site?.base_path === 'string') {
-        return config.site.base_path;
-      }
-    } catch {
-      // ignore parse errors
-    }
-  }
-
-  return '/';
 }
