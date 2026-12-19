@@ -19,22 +19,30 @@ use crate::db::utils::{find_file_by_resource_name, resolve_fref_path, slugify};
 #[query_derived(TypedownDatabase)]
 pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> MaybeSymbol {
   let node = project_node.node.clone();
-  if let Some(ident) = IdentLit::cast(node.clone()) {
-    let name = ident.value().unwrap_or_default();
-    // null/bool bare values are not symbol references
-    if !matches!(name.as_str(), "null" | "true" | "false") {
-      return resolve_ident(db, project_node, name);
+  let node = match IdentLit::cast_or_recover(node) {
+    Either::Left(ident) => {
+      let name = ident.value().unwrap_or_default();
+      if !matches!(name.as_str(), "null" | "true" | "false") {
+        return resolve_ident(db, project_node, name);
+      }
+      ident.syntax().clone()
     }
-  }
-  if CallExpr::cast(node.clone()).is_some() {
-    return resolve_call(db, project_node);
-  }
-  if let Some(ref_link) = MdReferenceLink::cast(node.clone()) {
-    let label = ref_link.label();
-    if !label.is_empty() {
-      return resolve_ident(db, project_node, format!("@link_ref:{label}"));
+    Either::Right(node) => node,
+  };
+  let node = match CallExpr::cast_or_recover(node) {
+    Either::Left(_) => return resolve_call(db, project_node),
+    Either::Right(node) => node,
+  };
+  let node = match MdReferenceLink::cast_or_recover(node) {
+    Either::Left(ref_link) => {
+      let label = ref_link.label();
+      if !label.is_empty() {
+        return resolve_ident(db, project_node, format!("@link_ref:{label}"));
+      }
+      ref_link.syntax().clone()
     }
-  }
+    Either::Right(node) => node,
+  };
   match node.kind() {
     SyntaxKind::MdWikiLink => {
       if let Some(wiki_link) = MdWikiLink::cast(node) {

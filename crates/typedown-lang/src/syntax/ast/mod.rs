@@ -17,6 +17,15 @@ pub trait AstNode: Sized + Clone + Eq + Hash + Send + Sync {
   /// Returns None if the SyntaxKind doesn't match
   fn cast(syntax: RedNode) -> Option<Self>;
 
+  /// Try to cast a RedNode into this AST type
+  /// Returns the owned node back on failure
+  fn cast_or_recover(syntax: RedNode) -> Either<Self, RedNode> {
+    match Self::cast(syntax.clone()) {
+      Some(node) => Either::Left(node),
+      None => Either::Right(syntax),
+    }
+  }
+
   /// Access the underlying RedNode
   fn syntax(&self) -> &RedNode;
 }

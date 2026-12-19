@@ -20,6 +20,12 @@ pub fn ast_node_derive_impl(item: TokenStream) -> TokenStream {
             _ => None,
           }
         }
+      fn cast_or_recover(syntax: RedNode) -> ::typedown_types::either::Either<Self, RedNode> {
+          match syntax.kind() {
+            crate::syntax::syntax_kind::SyntaxKind::#name => ::typedown_types::either::Either::Left(Self(syntax)),
+            _ => ::typedown_types::either::Either::Right(syntax),
+          }
+        }
       fn syntax(&self) -> &RedNode {
         &self.0
       }
@@ -76,6 +82,13 @@ pub fn wrapper_ast_node_impl(attr: TokenStream, item: TokenStream) -> TokenStrea
     }
   });
 
+  // cast_or_recover() arms: SyntaxKind::X => Either::Left(Name::X(X(syntax)))
+  let cast_recover_arms = kinds.iter().map(|kind| {
+    quote! {
+      crate::syntax::syntax_kind::SyntaxKind::#kind => ::typedown_types::either::Either::Left(#name::#kind(#kind(syntax))),
+    }
+  });
+
   // syntax() arms: Name::X(n) => n.syntax()
   let syntax_arms = kinds.iter().map(|kind| {
     quote! { #name::#kind(node) => node.syntax(), }
@@ -112,6 +125,12 @@ pub fn wrapper_ast_node_impl(attr: TokenStream, item: TokenStream) -> TokenStrea
         match syntax.kind() {
           #(#cast_arms)*
           _ => None,
+        }
+      }
+      fn cast_or_recover(syntax: RedNode) -> ::typedown_types::either::Either<Self, RedNode> {
+        match syntax.kind() {
+          #(#cast_recover_arms)*
+          _ => ::typedown_types::either::Either::Right(syntax),
         }
       }
       fn syntax(&self) -> &RedNode {

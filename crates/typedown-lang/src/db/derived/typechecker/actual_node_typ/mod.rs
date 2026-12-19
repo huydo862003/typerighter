@@ -27,8 +27,8 @@ use crate::db::types::{File, Project};
 use crate::db::utils::is_typ_file;
 use crate::db::utils::resolve_fref_path;
 use crate::syntax::ast::{
-  AstNode, CallExpr, ClosureExpr, DictLit, Expr, IdentLit, IndexExpr, MathLit, NumberLit,
-  PostfixExpr, SourceFile, StringLit, YamlFrontmatter, YamlMapping, YamlOpKind,
+  AstNode, CallExpr, ClosureExpr, DictLit, Expr, IdentLit, IndexExpr, NumberLit, PostfixExpr,
+  SourceFile, StringLit, YamlFrontmatter, YamlMapping, YamlOpKind,
 };
 use crate::syntax::diagnostic::*;
 use crate::syntax::red::RedNode;
@@ -67,104 +67,119 @@ pub(super) fn actual_node_typ_content<'db>(
   let file = project_node.file;
 
   // SourceFile/YamlFrontmatter: delegate to the frontmatter mapping
-  if let Some(source_file) = SourceFile::cast(node.clone()) {
-    if let Some(frontmatter) = source_file.frontmatter()
-      && let Some(mapping) = frontmatter.mapping()
-    {
-      let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
-      return actual_node_typ(db, mapping_node).get();
+  let node = match SourceFile::cast_or_recover(node) {
+    Either::Left(source_file) => {
+      if let Some(frontmatter) = source_file.frontmatter()
+        && let Some(mapping) = frontmatter.mapping()
+      {
+        let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
+        return actual_node_typ(db, mapping_node).get();
+      }
+      return TypResult::new(db, None, vec![]);
     }
-    return TypResult::new(db, None, vec![]);
-  }
-  if let Some(frontmatter) = YamlFrontmatter::cast(node.clone()) {
-    if let Some(mapping) = frontmatter.mapping() {
-      let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
-      return actual_node_typ(db, mapping_node).get();
+    Either::Right(node) => node,
+  };
+  let node = match YamlFrontmatter::cast_or_recover(node) {
+    Either::Left(frontmatter) => {
+      if let Some(mapping) = frontmatter.mapping() {
+        let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
+        return actual_node_typ(db, mapping_node).get();
+      }
+      return TypResult::new(db, None, vec![]);
     }
-    return TypResult::new(db, None, vec![]);
-  }
+    Either::Right(node) => node,
+  };
 
   // IdentLit covers ident references plus YAML null/bool scalars
-  if let Some(ident) = IdentLit::cast(node.clone()) {
-    return match ident.value().as_deref() {
-      Some("null") => TypResult::new(db, Some(get_null_typ(db).get().into()), vec![]),
-      Some("true") => TypResult::new(
-        db,
-        Some(get_lit_typ(db, LitValue::Bool(true)).get().into()),
-        vec![],
-      ),
-      Some("false") => TypResult::new(
-        db,
-        Some(get_lit_typ(db, LitValue::Bool(false)).get().into()),
-        vec![],
-      ),
-      _ => {
-        let resolved = referee(db, project_node).get();
-        match resolved.value(db).value {
-          Some(symbol) => get_symbol_typ(db, symbol).get(),
-          None => TypResult::new(db, None, vec![]),
+  let node = match IdentLit::cast_or_recover(node) {
+    Either::Left(ident) => {
+      return match ident.value().as_deref() {
+        Some("null") => TypResult::new(db, Some(get_null_typ(db).get().into()), vec![]),
+        Some("true") => TypResult::new(
+          db,
+          Some(get_lit_typ(db, LitValue::Bool(true)).get().into()),
+          vec![],
+        ),
+        Some("false") => TypResult::new(
+          db,
+          Some(get_lit_typ(db, LitValue::Bool(false)).get().into()),
+          vec![],
+        ),
+        _ => {
+          let resolved = referee(db, project_node).get();
+          match resolved.value(db).value {
+            Some(symbol) => get_symbol_typ(db, symbol).get(),
+            None => TypResult::new(db, None, vec![]),
+          }
         }
-      }
-    };
-  }
-
-  if let Some(string_lit) = StringLit::cast(node.clone()) {
-    return if string_lit.is_interpolated() {
-      TypResult::new(db, Some(get_string_typ(db).get().into()), vec![])
-    } else {
-      // A string whose only content is a math literal (e.g. "$x^2$") has math type
-      let children: Vec<_> = node.children().collect();
-      let has_text = children.iter().any(|child| {
-        matches!(
-          child.kind(),
-          SyntaxKind::DqStrContent | SyntaxKind::SqStrContent
-        ) && !child.text().trim().is_empty()
-      });
-      if !has_text
-        && children
-          .iter()
-          .any(|child| child.kind() == SyntaxKind::MathLit)
-      {
-        return TypResult::new(db, Some(get_math_typ(db).get().into()), vec![]);
-      }
-      let value: String = string_lit
-        .fragments()
-        .filter_map(|fragment| match fragment {
-          Either::Left(string) => Some(string),
-          _ => None,
-        })
-        .collect::<Vec<_>>()
-        .concat();
-      let typ = if is_valid_iso_datetime(&value) {
-        get_datetime_typ(db).get().into()
-      } else if is_valid_iso_date(&value) {
-        get_date_typ(db).get().into()
-      } else if is_valid_iso_time(&value) {
-        get_time_typ(db).get().into()
-      } else {
-        get_lit_typ(db, LitValue::String(value)).get().into()
       };
-      TypResult::new(db, Some(typ), vec![])
-    };
-  }
+    }
+    Either::Right(node) => node,
+  };
 
-  if let Some(number) = NumberLit::cast(node.clone()) {
-    let value = number
-      .value()
-      .map(|value| value.to_string())
-      .unwrap_or_default();
-    return TypResult::new(
-      db,
-      Some(get_lit_typ(db, LitValue::Number(value)).get().into()),
-      vec![],
-    );
-  }
+  let node = match StringLit::cast_or_recover(node) {
+    Either::Left(string_lit) => {
+      return if string_lit.is_interpolated() {
+        TypResult::new(db, Some(get_string_typ(db).get().into()), vec![])
+      } else {
+        let syntax = string_lit.syntax();
+        let children: Vec<_> = syntax.children().collect();
+        let has_text = children.iter().any(|child| {
+          matches!(
+            child.kind(),
+            SyntaxKind::DqStrContent | SyntaxKind::SqStrContent
+          ) && !child.text().trim().is_empty()
+        });
+        if !has_text
+          && children
+            .iter()
+            .any(|child| child.kind() == SyntaxKind::MathLit)
+        {
+          return TypResult::new(db, Some(get_math_typ(db).get().into()), vec![]);
+        }
+        let value: String = string_lit
+          .fragments()
+          .filter_map(|fragment| match fragment {
+            Either::Left(string) => Some(string),
+            _ => None,
+          })
+          .collect::<Vec<_>>()
+          .concat();
+        let typ = if is_valid_iso_datetime(&value) {
+          get_datetime_typ(db).get().into()
+        } else if is_valid_iso_date(&value) {
+          get_date_typ(db).get().into()
+        } else if is_valid_iso_time(&value) {
+          get_time_typ(db).get().into()
+        } else {
+          get_lit_typ(db, LitValue::String(value)).get().into()
+        };
+        TypResult::new(db, Some(typ), vec![])
+      };
+    }
+    Either::Right(node) => node,
+  };
 
-  if MathLit::cast(node.clone()).is_some() {
+  let node = match NumberLit::cast_or_recover(node) {
+    Either::Left(number) => {
+      let value = number
+        .value()
+        .map(|value| value.to_string())
+        .unwrap_or_default();
+      return TypResult::new(
+        db,
+        Some(get_lit_typ(db, LitValue::Number(value)).get().into()),
+        vec![],
+      );
+    }
+    Either::Right(node) => node,
+  };
+
+  if node.kind() == SyntaxKind::MathLit {
     return TypResult::new(db, Some(get_math_typ(db).get().into()), vec![]);
   }
 
-  if let Some(expr) = Expr::cast(node.clone()) {
+  if let Some(expr) = Expr::cast(node) {
     return match expr {
       Expr::YamlMapping(_) | Expr::DictLit(_) => get_mapping_typ(db, project_node),
       Expr::YamlSequence(sequence) => get_sequence_typ(
@@ -246,31 +261,33 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   let file = project_node.file;
 
   // Collect entries from YamlMapping or DictLit
-  let entries: Vec<(String, ProjectRedNode)> =
-    if let Some(mapping) = YamlMapping::cast(node.clone()) {
-      mapping
-        .entries()
-        .map(|(key, value)| {
-          (
-            key,
-            ProjectRedNode::new(project, file, value.syntax().clone()),
-          )
-        })
-        .collect()
-    } else if let Some(dict) = DictLit::cast(node.clone()) {
-      dict
-        .entries()
-        .filter_map(|expr| {
-          let (key, value) = expr.entry()?;
-          Some((
-            key,
-            ProjectRedNode::new(project, file, value.syntax().clone()),
-          ))
-        })
-        .collect()
-    } else {
-      return TypResult::new(db, None, vec![]);
-    };
+  let entries: Vec<(String, ProjectRedNode)> = match YamlMapping::cast_or_recover(node) {
+    Either::Left(mapping) => mapping
+      .entries()
+      .map(|(key, value)| {
+        (
+          key,
+          ProjectRedNode::new(project, file, value.syntax().clone()),
+        )
+      })
+      .collect(),
+    Either::Right(node) => {
+      if let Some(dict) = DictLit::cast(node) {
+        dict
+          .entries()
+          .filter_map(|expr| {
+            let (key, value) = expr.entry()?;
+            Some((
+              key,
+              ProjectRedNode::new(project, file, value.syntax().clone()),
+            ))
+          })
+          .collect()
+      } else {
+        return TypResult::new(db, None, vec![]);
+      }
+    }
+  };
 
   // If _type is present, resolve the schema
   for (key, value_node) in &entries {

@@ -589,23 +589,32 @@ pub(crate) fn resolve_typ_lazy<'db>(
   }
 
   // Parenthesized expression: `(a + b)`
-  if let Some(paren) = ParenExpr::cast(node.clone())
-    && let Some(inner_expr) = paren.expr()
-  {
-    let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
-    return resolve_typ_lazy(db, inner_node, diagnostics);
-  }
+  let node = match ParenExpr::cast_or_recover(node) {
+    Either::Left(paren) => {
+      if let Some(inner_expr) = paren.expr() {
+        let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
+        return resolve_typ_lazy(db, inner_node, diagnostics);
+      }
+      paren.syntax().clone()
+    }
+    Either::Right(node) => node,
+  };
 
   // PrefixExpr with Tag op: `!type expr`
-  if let Some(prefix) = PrefixExpr::cast(node.clone())
-    && let Some(op) = prefix.op()
-    && let Some(YamlOpKind::Tag(ref tag_name)) = op.kind()
-    && tag_name == "type"
-    && let Some(inner_expr) = prefix.expr()
-  {
-    let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
-    return resolve_typ_lazy(db, inner_node, diagnostics);
-  }
+  let node = match PrefixExpr::cast_or_recover(node) {
+    Either::Left(prefix) => {
+      if let Some(op) = prefix.op()
+        && let Some(YamlOpKind::Tag(ref tag_name)) = op.kind()
+        && tag_name == "type"
+        && let Some(inner_expr) = prefix.expr()
+      {
+        let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
+        return resolve_typ_lazy(db, inner_node, diagnostics);
+      }
+      prefix.syntax().clone()
+    }
+    Either::Right(node) => node,
+  };
 
   let (trimmed_offset, trimmed_len) = node.trimmed_range();
   diagnostics.push(

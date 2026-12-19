@@ -19,10 +19,9 @@ use crate::db::types::{
 };
 use crate::db::utils::resolve_fref_path;
 use crate::syntax::ast::{
-  AstNode, BinaryExpr, CallExpr, ClosureExpr, CodeBlock, DictLit, Expr, IdentLit, IndexExpr,
-  InlineCode, InlineMath, InterpFragment, ListLit, MathBlock, MathLit, MdBody, NumberLit,
-  PostfixExpr, PrefixExpr, SourceFile, StringLit, YamlFrontmatter, YamlMapping, YamlOpKind,
-  YamlSequence,
+  AstNode, BinaryExpr, CallExpr, ClosureExpr, DictLit, Expr, IdentLit, IndexExpr, InterpFragment,
+  ListLit, MathLit, MdBody, NumberLit, PostfixExpr, PrefixExpr, SourceFile, StringLit,
+  YamlFrontmatter, YamlMapping, YamlOpKind, YamlSequence,
 };
 use crate::syntax::diagnostic::*;
 use crate::syntax::red::RedNode;
@@ -154,37 +153,43 @@ fn construct_from_non_expr<'db>(
   let node = project_node.node.clone();
 
   // SourceFile: descend to the frontmatter mapping, or return empty product for body-only files
-  if let Some(source_file) = SourceFile::cast(node.clone()) {
-    if let Some(frontmatter) = source_file.frontmatter()
-      && let Some(mapping) = frontmatter.mapping()
-    {
-      let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
-      let mut entries = mapping_entries_from_yaml_mapping(mapping, project, file);
-      if let Some(body) = source_file.body() {
-        let content_node = ProjectRedNode::new(project, file, body.syntax().clone());
-        entries.push(("_content".to_string(), content_node));
+  let node = match SourceFile::cast_or_recover(node) {
+    Either::Left(source_file) => {
+      if let Some(frontmatter) = source_file.frontmatter()
+        && let Some(mapping) = frontmatter.mapping()
+      {
+        let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
+        let mut entries = mapping_entries_from_yaml_mapping(mapping, project, file);
+        if let Some(body) = source_file.body() {
+          let content_node = ProjectRedNode::new(project, file, body.syntax().clone());
+          entries.push(("_content".to_string(), content_node));
+        }
+        return construct_from_mapping_expr(db, mapping_node, entries, diagnostics);
       }
-      return construct_from_mapping_expr(db, mapping_node, entries, diagnostics);
+      return Some(
+        TdProductObj::new(
+          db,
+          TdProductTyp::new(db, None, BTreeMap::new()).into(),
+          None,
+          BTreeMap::new(),
+          BTreeMap::new(),
+        )
+        .into(),
+      );
     }
-    return Some(
-      TdProductObj::new(
-        db,
-        TdProductTyp::new(db, None, BTreeMap::new()).into(),
-        None,
-        BTreeMap::new(),
-        BTreeMap::new(),
-      )
-      .into(),
-    );
-  }
+    Either::Right(node) => node,
+  };
   // MdBody: evaluate as a plain string (markdown body text)
-  if MdBody::cast(node.clone()).is_some() {
-    let text = evaluate_markdown_text(db, project_node.clone(), runtime_scope);
-    return Some(TdStringObj::new(db, text).into());
-  }
+  let node = match MdBody::cast_or_recover(node) {
+    Either::Left(_) => {
+      let text = evaluate_markdown_text(db, project_node.clone(), runtime_scope);
+      return Some(TdStringObj::new(db, text).into());
+    }
+    Either::Right(node) => node,
+  };
   // YamlFrontmatter: descend to the mapping
-  if let Some(fm) = YamlFrontmatter::cast(node.clone()) {
-    if let Some(mapping) = fm.mapping() {
+  if let Some(frontmatter) = YamlFrontmatter::cast(node) {
+    if let Some(mapping) = frontmatter.mapping() {
       let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
       return construct_from_mapping_expr(
         db,
@@ -915,11 +920,13 @@ fn evaluate_markdown_text<'db>(
       return;
     }
     // Math/code blocks/inlines: preserve as raw text
-    if MathBlock::cast(node.clone()).is_some()
-      || CodeBlock::cast(node.clone()).is_some()
-      || InlineMath::cast(node.clone()).is_some()
-      || InlineCode::cast(node.clone()).is_some()
-    {
+    if matches!(
+      node.kind(),
+      SyntaxKind::MathBlock
+        | SyntaxKind::CodeBlock
+        | SyntaxKind::InlineMath
+        | SyntaxKind::InlineCode
+    ) {
       out.push_str(&node.text());
       return;
     }
@@ -993,9 +1000,8 @@ fn evaluate_mapping<'db>(
       .iter()
       .find(|(key, _)| key == "properties")
       .and_then(|(_, props_node)| {
-        let node = props_node.node.clone();
-        let mapping = YamlMapping::cast(node.clone()).or_else(|| {
-          DictLit::cast(node.clone()).and_then(|_| {
+        let mapping = YamlMapping::cast(props_node.node.clone()).or_else(|| {
+          DictLit::cast(props_node.node.clone()).and_then(|_| {
             // DictLit can also act as a mapping
             None // handle below
           })

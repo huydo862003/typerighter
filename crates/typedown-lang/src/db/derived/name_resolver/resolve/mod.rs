@@ -31,24 +31,28 @@ fn collect_unresolved(
 ) {
   let project = project_node.project;
   let file = project_node.file;
-  let node = project_node.node.clone();
+  let node = project_node.node;
 
   // SourceFile: process frontmatter via mapping entries, then also walk the markdown body
-  if let Some(source_file) = SourceFile::cast(node.clone()) {
-    if let Some(frontmatter) = source_file.frontmatter() {
-      collect_unresolved(
-        db,
-        ProjectRedNode::new(project, file, frontmatter.syntax().clone()),
-        diagnostics,
-      );
+  let node = match SourceFile::cast_or_recover(node) {
+    Either::Left(source_file) => {
+      if let Some(frontmatter) = source_file.frontmatter() {
+        collect_unresolved(
+          db,
+          ProjectRedNode::new(project, file, frontmatter.syntax().clone()),
+          diagnostics,
+        );
+      }
+      if let Some(body) = source_file.body() {
+        collect_unresolved_in_md_body(db, project, file, body.syntax().clone(), diagnostics);
+      }
+      return;
     }
-    if let Some(body) = source_file.body() {
-      collect_unresolved_in_md_body(db, project, file, body.syntax().clone(), diagnostics);
-    }
-    return;
-  }
+    Either::Right(node) => node,
+  };
 
   // Mapping: recurse into each value
+  let project_node = ProjectRedNode::new(project, file, node);
   if let Some(entries) = project_node.mapping_entries() {
     for (key, value_node) in entries {
       if key == "_imports" {
@@ -68,48 +72,56 @@ fn collect_unresolved(
     return;
   }
 
+  let node = project_node.node;
+
   // Identifier: check if it resolves
-  if let Some(ident) = IdentLit::cast(node.clone()) {
-    let name = ident.value().unwrap_or_default();
-    // self, null, true, false are keywords, not free variables
-    if matches!(name.as_str(), "self" | "null" | "true" | "false") {
+  let node = match IdentLit::cast_or_recover(node) {
+    Either::Left(ident) => {
+      let name = ident.value().unwrap_or_default();
+      // self, null, true, false are keywords, not free variables
+      if !matches!(name.as_str(), "self" | "null" | "true" | "false") {
+        let project_node = ProjectRedNode::new(project, file, ident.syntax().clone());
+        if referee(db, project_node.clone())
+          .get()
+          .value(db)
+          .value
+          .is_none()
+        {
+          let (trimmed_offset, trimmed_len) = project_node.node.trimmed_range();
+          diagnostics.push(
+            TdDiagnosticKind::UnresolvedIdentifier {
+              name: project_node.node.text(),
+            }
+            .into_error(trimmed_offset, trimmed_offset + trimmed_len),
+          );
+        }
+      }
       return;
     }
-    if referee(db, project_node.clone())
-      .get()
-      .value(db)
-      .value
-      .is_none()
-    {
-      let (trimmed_offset, trimmed_len) = project_node.node.trimmed_range();
-      diagnostics.push(
-        TdDiagnosticKind::UnresolvedIdentifier {
-          name: project_node.node.text(),
-        }
-        .into_error(trimmed_offset, trimmed_offset + trimmed_len),
-      );
-    }
-    return;
-  }
+    Either::Right(node) => node,
+  };
 
   // Interpolated string: recurse into embedded expressions
-  if let Some(string_lit) = StringLit::cast(node.clone()) {
-    for fragment in string_lit.fragments() {
-      if let Either::Right(interp) = fragment
-        && let Some(expr) = interp.expr()
-      {
-        collect_unresolved(
-          db,
-          ProjectRedNode::new(project, file, expr.syntax().clone()),
-          diagnostics,
-        );
+  let node = match StringLit::cast_or_recover(node) {
+    Either::Left(string_lit) => {
+      for fragment in string_lit.fragments() {
+        if let Either::Right(interp) = fragment
+          && let Some(expr) = interp.expr()
+        {
+          collect_unresolved(
+            db,
+            ProjectRedNode::new(project, file, expr.syntax().clone()),
+            diagnostics,
+          );
+        }
       }
+      return;
     }
-    return;
-  }
+    Either::Right(node) => node,
+  };
 
   // Expr variants
-  let Some(expr) = Expr::cast(node.clone()) else {
+  let Some(expr) = Expr::cast(node) else {
     return;
   };
 
@@ -168,14 +180,16 @@ fn collect_unresolved(
           && let Some(path) = string_lit.plain_value()
           && !path.is_empty()
         {
-          let (trimmed_offset, trimmed_len) = project_node.node.trimmed_range();
+          let call_node = call.syntax().clone();
+          let (trimmed_offset, trimmed_len) = call_node.trimmed_range();
           if !path.starts_with('/') && !path.starts_with("./") && !path.starts_with("../") {
             diagnostics.push(
               TdDiagnosticKind::InvalidFrefPath { path }
                 .into_error(trimmed_offset, trimmed_offset + trimmed_len),
             );
           } else {
-            if referee(db, project_node.clone())
+            let call_project_node = ProjectRedNode::new(project, file, call_node);
+            if referee(db, call_project_node)
               .get()
               .value(db)
               .value
@@ -254,30 +268,36 @@ fn collect_unresolved_in_md_body(
   node: RedNode,
   diagnostics: &mut Vec<TdDiagnostic>,
 ) {
-  if let Some(interp) = InterpFragment::cast(node.clone()) {
-    if let Some(expr) = interp.expr() {
-      collect_unresolved(
-        db,
-        ProjectRedNode::new(project, file, expr.syntax().clone()),
-        diagnostics,
-      );
+  let node = match InterpFragment::cast_or_recover(node) {
+    Either::Left(interp) => {
+      if let Some(expr) = interp.expr() {
+        collect_unresolved(
+          db,
+          ProjectRedNode::new(project, file, expr.syntax().clone()),
+          diagnostics,
+        );
+      }
+      return;
     }
-    return;
-  }
+    Either::Right(node) => node,
+  };
   // Check that reference-style links ([text][label] / [label][]) resolve to a definition
-  if let Some(reference_link) = MdReferenceLink::cast(node.clone()) {
-    let project_node = ProjectRedNode::new(project, file, node.clone());
-    if referee(db, project_node).get().value(db).value.is_none() {
-      let (start, end) = node.trimmed_range();
-      diagnostics.push(
-        TdDiagnosticKind::UnresolvedLinkReference {
-          label: reference_link.label(),
-        }
-        .into_error(start, end),
-      );
+  let node = match MdReferenceLink::cast_or_recover(node) {
+    Either::Left(reference_link) => {
+      let project_node = ProjectRedNode::new(project, file, reference_link.syntax().clone());
+      if referee(db, project_node).get().value(db).value.is_none() {
+        let (start, end) = reference_link.syntax().trimmed_range();
+        diagnostics.push(
+          TdDiagnosticKind::UnresolvedLinkReference {
+            label: reference_link.label(),
+          }
+          .into_error(start, end),
+        );
+      }
+      return;
     }
-    return;
-  }
+    Either::Right(node) => node,
+  };
   // Flag duplicate [label]: url definitions (first definition wins in file scope)
   if node.kind() == SyntaxKind::MdLinkReferenceDefinition {
     check_duplicate_link_reference_definition(db, project, file, &node, diagnostics);

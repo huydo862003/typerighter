@@ -354,12 +354,11 @@ fn collect_references_in_md_link_url(
   node: &RedNode,
   map: &mut BTreeMap<String, Vec<Reference>>,
 ) {
-  let url_text = if let Some(link) = MdLink::cast(node.clone()) {
-    link.url().map(|text| text.value())
-  } else if let Some(media) = MdMedia::cast(node.clone()) {
-    media.url().map(|text| text.value())
-  } else {
-    None
+  let url_text = match MdLink::cast_or_recover(node.clone()) {
+    Either::Left(link) => link.url().map(|text| text.value()),
+    Either::Right(node) => {
+      MdMedia::cast(node).and_then(|media| media.url().map(|text| text.value()))
+    }
   };
   let url_text = match url_text {
     Some(text) => text,
