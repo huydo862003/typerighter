@@ -2,6 +2,7 @@
 //! Which gives green node identity and the child nodes now contain a back pointers to their
 //! parents
 
+use std::sync::Arc;
 use std::{
   fmt::{self, Debug},
   hash::{Hash, Hasher},
@@ -11,37 +12,30 @@ use std::{
 use crate::syntax::green::{GreenNode, node::SyntaxNode};
 use crate::syntax::syntax_kind::SyntaxKind;
 
-#[derive(Clone)]
-pub struct RedNodeData {
+struct RedNodeData {
   /// The start offset of this red node in the source code
   offset: usize,
   /// The parent pointer
-  parent: Option<Box<RedNode>>,
+  parent: Option<RedNode>,
   /// The underlying green child
   green: GreenNode,
 }
 
-impl PartialEq for RedNodeData {
+#[derive(Clone)]
+pub struct RedNode(Arc<RedNodeData>);
+
+impl PartialEq for RedNode {
   fn eq(&self, other: &Self) -> bool {
-    self.offset == other.offset && self.green == other.green
+    self.0.offset == other.0.offset && self.0.green == other.0.green
   }
 }
 
-impl Eq for RedNodeData {}
-
-impl Hash for RedNodeData {
-  fn hash<H: Hasher>(&self, state: &mut H) {
-    self.offset.hash(state);
-    self.green.hash(state);
-  }
-}
-
-#[derive(Clone, Eq, PartialEq)]
-pub struct RedNode(RedNodeData);
+impl Eq for RedNode {}
 
 impl Hash for RedNode {
   fn hash<H: Hasher>(&self, state: &mut H) {
-    self.0.hash(state);
+    self.0.offset.hash(state);
+    self.0.green.hash(state);
   }
 }
 
@@ -56,19 +50,19 @@ impl Debug for RedNode {
 
 impl RedNode {
   pub fn new_root(root: SyntaxNode) -> RedNode {
-    RedNode(RedNodeData {
+    RedNode(Arc::new(RedNodeData {
       offset: 0,
       parent: None,
       green: GreenNode::from_node(root),
-    })
+    }))
   }
 
   pub fn from_green(offset: usize, green: GreenNode) -> RedNode {
-    RedNode(RedNodeData {
+    RedNode(Arc::new(RedNodeData {
       offset,
       parent: None,
       green,
-    })
+    }))
   }
 
   /// Walk up the parent chain to find the root node
@@ -99,7 +93,7 @@ impl RedNode {
   }
 
   pub fn parent(&self) -> Option<RedNode> {
-    self.0.parent.as_deref().cloned()
+    self.0.parent.clone()
   }
 
   /// Collect all token text under this node into a String
@@ -156,13 +150,11 @@ impl RedNode {
   /// Offset and length excluding leading/trailing trivia tokens
   pub fn trimmed_range(&self) -> (usize, usize) {
     let children: Vec<_> = self.children().collect();
-    // Find first non-trivia children
     let start = children
       .iter()
       .find(|child| !child.kind().is_trivia())
       .map(|child| child.start_offset())
       .unwrap_or(self.start_offset());
-    // Find last non-trivia children
     let end = children
       .iter()
       .rfind(|child| !child.kind().is_trivia())
@@ -207,10 +199,10 @@ impl Iterator for RedNodeChildren {
     let child_offset = self.offset;
     self.offset += child.text_len();
     self.index += 1;
-    Some(RedNode(RedNodeData {
+    Some(RedNode(Arc::new(RedNodeData {
       offset: child_offset,
-      parent: Some(Box::new(self.parent.clone())),
+      parent: Some(self.parent.clone()),
       green: child.clone(),
-    }))
+    })))
   }
 }
