@@ -151,6 +151,7 @@ const isExternal = computed(() => resolved.value !== undefined && isUrlExternal(
   height: 100%;
   object-fit: cover;
   display: block;
+  margin: 0 !important;
 }
 
 .td-widget-file-link {
