@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.75.3"
+version = "0.75.4"
 
 [workspace.dependencies]
 crossbeam-channel = "0.5"

@@ -1,6 +1,11 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.75.4] - 2026-12-20
+
+- packages/typerighter
+  - Fix margin of image preview in frontmatter
+
 ## [0.75.3] - 2026-12-15
 
 - editors/vscode
