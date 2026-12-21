@@ -100,7 +100,7 @@ pub fn main() -> anyhow::Result<()> {
     hover_provider: Some(HoverProviderCapability::Simple(true)),
     completion_provider: Some(CompletionOptions {
       trigger_characters: Some(
-        [".", "(", ",", "$", "/", "_"]
+        [".", "(", ",", "$", "/", "_", ":"]
           .iter()
           .map(|char| char.to_string())
           .collect(),

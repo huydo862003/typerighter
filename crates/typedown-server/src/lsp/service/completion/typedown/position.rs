@@ -41,6 +41,8 @@ pub(super) enum CursorPosition {
   WikiLinkTarget,
   /// Inside `[^<cursor>]` footnote reference
   FootnoteLabel,
+  /// After `:` in markdown body for emoji shortcodes
+  Emoji,
 }
 
 /// `None` means there is nothing to complete here
@@ -62,6 +64,11 @@ pub(super) fn classify(ctx: &CursorContext) -> Option<CursorPosition> {
     SyntaxKind::InlineCode | SyntaxKind::InlineMath | SyntaxKind::MathBlock
   ) {
     return None;
+  }
+
+  // Emoji shortcode completion: on `:` symbol or partial `:name` in body
+  if is_emoji_position(node) {
+    return Some(CursorPosition::Emoji);
   }
 
   if find_ancestor(node, SyntaxKind::MdFootnoteRef).is_some() {
@@ -193,4 +200,36 @@ fn is_imports_value_position(node: &RedNode) -> bool {
     .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)
     .map(|key| key.text().trim() == "_imports")
     .unwrap_or(false)
+}
+
+// Cursor is in a markdown body position where `:` was typed (emoji trigger)
+fn is_emoji_position(node: &RedNode) -> bool {
+  // On an MdEmoji token (already valid shortcode)
+  if node.kind() == SyntaxKind::MdEmoji {
+    return true;
+  }
+  // On a `:` MdSymbol inside a markdown body context
+  if node.kind() == SyntaxKind::MdSymbol && node.text() == ":" {
+    return find_ancestor(node, SyntaxKind::MdBody).is_some()
+      || find_ancestor(node, SyntaxKind::MdParagraph).is_some()
+      || find_ancestor(node, SyntaxKind::MdHeading).is_some();
+  }
+  // On text/ident right after a `:` (user is typing the name)
+  if matches!(node.kind(), SyntaxKind::Ident | SyntaxKind::MdText)
+    && let Some(parent) = node.parent()
+  {
+    let mut previous_kind = None;
+    let mut previous_text = String::new();
+    for child in parent.children() {
+      if child.start_offset() == node.start_offset() {
+        if previous_kind == Some(SyntaxKind::MdSymbol) && previous_text == ":" {
+          return true;
+        }
+        break;
+      }
+      previous_kind = Some(child.kind());
+      previous_text = child.text();
+    }
+  }
+  false
 }

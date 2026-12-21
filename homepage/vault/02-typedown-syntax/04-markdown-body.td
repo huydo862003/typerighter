@@ -404,6 +404,20 @@ Wiki links connect pages using their note name instead of a file path:
 
 Go-to-definition, rename, and find-references all work on wiki links in the editor.
 
+## Emoji shortcodes
+
+Insert emoji inline using `:shortcode:` syntax. Known shortcodes are replaced with their Unicode character; unknown ones pass through as plain text:
+
+```markdown
+Shipped :rocket: the new API - :tada: it works!
+
+Unknown :nonexistent: stays as-is.
+```
+
+Renders as: Shipped :rocket: the new API - :tada: it works!
+
+Shortcodes use the same names as the [icon module](06-icons). Type `:` in the editor to trigger autocomplete with the full list of available shortcodes.
+
 ## Footnotes
 
 Footnotes let you add supplementary notes without interrupting the main flow of text:

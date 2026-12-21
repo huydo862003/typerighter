@@ -118,6 +118,11 @@ impl<S: Utf8Stream> LexCtx<S> {
         }
       }
 
+      /* Emoji shortcodes - only if followed by an alphanumeric/underscore char */
+      ':' if matches!(self.stream.peek_nth(1), Utf8Result::Char(next) if next.is_ascii_alphanumeric() || next == '_') => {
+        self.lex_markdown_emoji()
+      }
+
       /* HTML entities */
       '&' => self.lex_markdown_html_entity(),
 
@@ -237,6 +242,51 @@ impl<S: Utf8Stream> LexCtx<S> {
         }
       }
     }
+  }
+
+  /* Emoji shortcodes */
+
+  // Lex :name: where name is alphanumeric/underscore
+  // On failure (no closing : or empty name), emit just `:` as MdSymbol and queue name as Ident
+  pub(in crate::syntax::lex) fn lex_markdown_emoji(&mut self) -> LexResult {
+    // Consume opening `:`
+    self.advance_avoid_invalid_utf8();
+
+    // Read name chars into a local buffer (not text_buffer) so we can roll back on failure
+    let mut name = String::new();
+    loop {
+      match self.peek() {
+        Utf8Result::Char(char) if char.is_ascii_alphanumeric() || char == '_' => {
+          self.stream.advance();
+          name.push(char);
+        }
+        _ => break,
+      }
+    }
+
+    if !name.is_empty()
+      && let Utf8Result::Char(':') = self.peek()
+    {
+      // Valid emoji shortcode: commit name + closing `:` into text_buffer and emit
+      self.text_buffer.push_str(&name);
+      self.advance_avoid_invalid_utf8();
+      return self.emit(SyntaxKind::MdEmoji);
+    }
+
+    // Invalid shortcode: emit `:` as MdSymbol, queue name as MdText
+    let colon_token = self.emit(SyntaxKind::MdSymbol);
+    if !name.is_empty() {
+      let text_token = SyntaxToken::new(
+        &mut self.cache.borrow_mut(),
+        SyntaxKind::MdText,
+        name.as_bytes(),
+      );
+      self.pending_tokens.push(LexResult {
+        token: text_token,
+        diagnostic: None,
+      });
+    }
+    colon_token
   }
 
   /* HTML entities */

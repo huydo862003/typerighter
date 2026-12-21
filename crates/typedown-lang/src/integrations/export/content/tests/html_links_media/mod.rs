@@ -93,7 +93,11 @@ fn export_html_should_reference_links() {
         &mut db,
         FileHandle::Content(
           config_path,
-          "version: \"1\"\nvault:\n  root_dir: \".\"\n".to_string(),
+          r#"version: "1"
+vault:
+  root_dir: "."
+"#
+          .to_string(),
           FileMetadata::default(),
         ),
       ),

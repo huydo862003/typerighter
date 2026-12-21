@@ -18,7 +18,8 @@ use crate::tests::utils::typ::format_typ;
 // sum and never types have no runtime type while string literal nodes evaluate cleanly
 #[test]
 fn construct_from_node_should_evaluate_string_literal_without_diagnostics() {
-  let content = "\"hello\"\n";
+  let content = r#""hello"
+"#;
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };

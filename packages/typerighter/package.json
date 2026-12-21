@@ -66,7 +66,7 @@
     "@floating-ui/vue": "^2.0.1",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@lucide/vue": "^1.47.0",
+    "@lucide/vue": "^1.94.0",
     "@shikijs/transformers": "^4.6.0",
     "@tailwindcss/vite": "^4.3.5",
     "@typerighter/rpc-client": "workspace:*",

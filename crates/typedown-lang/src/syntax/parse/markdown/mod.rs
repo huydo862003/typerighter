@@ -213,7 +213,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
         let (fragment, early_exit) = self.parse_interp_fragment(0);
         (fragment, early_exit)
       }
-      SyntaxKind::InlineMath | SyntaxKind::InlineCode => {
+      SyntaxKind::InlineMath | SyntaxKind::InlineCode | SyntaxKind::MdEmoji => {
         let kind = next.token.kind();
         let mut children = vec![];
         self.advance_md(&mut children, SKIP_NONE);
@@ -2897,7 +2897,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     match next.token.kind() {
       SyntaxKind::LBracket => true,
       SyntaxKind::InterpStart => true,
-      SyntaxKind::InlineMath | SyntaxKind::InlineCode => true,
+      SyntaxKind::InlineMath | SyntaxKind::InlineCode | SyntaxKind::MdEmoji => true,
       SyntaxKind::MdSymbol => {
         let text: String = next.token.chars().collect();
         if matches!(text.as_str(), "*" | "_" | "**" | "***" | "~~" | "==" | "%%") {

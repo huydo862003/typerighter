@@ -2,6 +2,7 @@
 
 mod code_block;
 mod container;
+mod emoji;
 mod field_key;
 mod footnote;
 mod fref;
@@ -44,6 +45,7 @@ pub(super) fn complete(
     CursorPosition::ReferenceLinkDefinitionUrl => Some(imports::complete(ctx)),
     CursorPosition::FootnoteLabel => footnote::complete_label(ctx),
     CursorPosition::WikiLinkTarget => wiki_link::complete_target(ctx),
+    CursorPosition::Emoji => Some(emoji::complete(ctx)),
   }
 }
 

@@ -9,6 +9,7 @@ use crate::syntax::lex::ctx::{LexCtx, LexMode};
 use crate::syntax::syntax_kind::SyntaxKind;
 
 mod markdown_code_blocks;
+mod markdown_emoji;
 mod markdown_html_entities;
 mod markdown_math;
 mod markdown_strings;
