@@ -17,7 +17,12 @@ import {
   useRoute,
 } from '@/client/app';
 import {
-  ensureTrailingSlash, getParentUrl, parseNumericPrefix, contentPath, stripLeadingSlash, unslugify,
+  ensureTrailingSlash,
+  getParentUrl,
+  parseNumericPrefix,
+  contentPath,
+  stripLeadingSlash,
+  unslugify,
 } from '@/shared';
 import type {
   Resource,
@@ -60,7 +65,9 @@ function parseDeckField (raw: string | undefined): string[] {
       const parsed: unknown = JSON.parse(raw);
 
       if (Array.isArray(parsed)) {
-        return parsed.filter((item): item is string => typeof item === 'string');
+        return parsed.filter(
+          (item): item is string => typeof item === 'string',
+        );
       }
     } catch {
       // Not valid JSON, treat as plain string
@@ -116,15 +123,15 @@ const decks = computed((): Deck[] => {
       id: rawName,
       name: rawName ? unslugify(rawName) : name,
       cards,
-      dueCount: cards.filter((card) => isCardDue(cardStates.value.get(card.filepath))).length,
+      dueCount: cards.filter((card) =>
+        isCardDue(cardStates.value.get(card.filepath))).length,
     }));
 });
 
 const totalDue = computed(() =>
   decks.value.reduce((sum, deck) => sum + deck.dueCount, 0));
 
-const allCards = computed(() =>
-  decks.value.flatMap((deck) => deck.cards));
+const allCards = computed(() => decks.value.flatMap((deck) => deck.cards));
 
 // Study targets
 const studyCards = computed((): Resource[] => {
@@ -146,7 +153,9 @@ const studyDeckName = computed((): string => {
 async function closeStudy () {
   studying.value = false;
   // Refresh card states after study session
-  cardStates.value = await getCardStates(allCards.value.map((card) => card.filepath));
+  cardStates.value = await getCardStates(
+    allCards.value.map((card) => card.filepath),
+  );
 }
 
 function handleDeckClick (event: Event) {
@@ -156,7 +165,9 @@ function handleDeckClick (event: Event) {
 }
 
 async function loadStates () {
-  cardStates.value = await getCardStates(allCards.value.map((card) => card.filepath));
+  cardStates.value = await getCardStates(
+    allCards.value.map((card) => card.filepath),
+  );
 }
 
 function previewAll () {
