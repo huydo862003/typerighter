@@ -56,25 +56,14 @@ interface Deck {
   dueCount: number;
 }
 
-// Parse deck field: string -> single deck, JSON array -> multiple decks
-function parseDeckField (raw: string | undefined): string[] {
+// Parse deck field: string -> single deck, string[] -> multiple decks
+function parseDeckField (raw: unknown): string[] {
   if (!raw) return [''];
+  if (Array.isArray(raw))
+    return raw.filter((item): item is string => typeof item === 'string');
+  if (typeof raw === 'string') return [raw];
 
-  if (raw.startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-
-      if (Array.isArray(parsed)) {
-        return parsed.filter(
-          (item): item is string => typeof item === 'string',
-        );
-      }
-    } catch {
-      // Not valid JSON, treat as plain string
-    }
-  }
-
-  return [raw];
+  return [''];
 }
 
 function resolveFolder (): string {

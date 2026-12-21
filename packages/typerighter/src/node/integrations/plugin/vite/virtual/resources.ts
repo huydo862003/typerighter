@@ -42,7 +42,9 @@ if (import.meta.hot) {
 
     for (const resource of resources) {
       for (const key of Object.keys(resource.fields)) {
-        resource.fields[key] = renderMathBlocks(resource.fields[key]);
+        const value = resource.fields[key];
+
+        if (typeof value === 'string') resource.fields[key] = renderMathBlocks(value);
       }
     }
 
@@ -57,7 +59,9 @@ if (import.meta.hot) {
     // Render math in new resources
     for (const resource of newResources) {
       for (const key of Object.keys(resource.fields)) {
-        resource.fields[key] = renderMathBlocks(resource.fields[key]);
+        const value = resource.fields[key];
+
+        if (typeof value === 'string') resource.fields[key] = renderMathBlocks(value);
       }
     }
 

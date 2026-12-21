@@ -1,5 +1,6 @@
 use super::super::export_component_resources;
 use crate::tests::utils::fixture::load_local_vault;
+use serde_json::json;
 
 #[test]
 fn export_should_extracts_component_resources_from_flashcard_container() {
@@ -28,13 +29,18 @@ fn export_should_resource_slot_fields_contain_html() {
   let question = resource
     .fields
     .get("question")
-    .expect("should have question");
+    .and_then(|value| value.as_str())
+    .expect("should have question string");
   assert!(
     question.contains("<strong>"),
     "question should contain HTML bold tag, got: {question}"
   );
 
-  let answer = resource.fields.get("answer").expect("should have answer");
+  let answer = resource
+    .fields
+    .get("answer")
+    .and_then(|value| value.as_str())
+    .expect("should have answer string");
   assert!(
     answer.contains("<ul>") || answer.contains("<li>"),
     "answer should contain HTML list tags, got: {answer}"
@@ -55,14 +61,19 @@ fn export_should_resource_plain_text_fields_still_work() {
   let question = resource
     .fields
     .get("question")
-    .expect("should have question");
+    .and_then(|value| value.as_str())
+    .expect("should have question string");
   // Plain text should still work, just wrapped in <p>
   assert!(
     question.contains("capital of France"),
     "plain question should contain text, got: {question}"
   );
 
-  let answer = resource.fields.get("answer").expect("should have answer");
+  let answer = resource
+    .fields
+    .get("answer")
+    .and_then(|value| value.as_str())
+    .expect("should have answer string");
   assert!(
     answer.contains("Paris"),
     "plain answer should contain text, got: {answer}"
@@ -76,10 +87,24 @@ fn export_should_extracts_deck_prop_from_flashcard_container() {
   assert_eq!(resources.len(), 1);
   let resource = &resources[0];
   assert_eq!(
-    resource.fields.get("deck").map(String::as_str),
-    Some("Biology"),
+    resource.fields.get("deck"),
+    Some(&serde_json::Value::String("Biology".to_string())),
     "should extract deck prop value"
   );
   assert!(resource.fields.contains_key("question"));
   assert!(resource.fields.contains_key("answer"));
+}
+
+#[test]
+fn export_should_extract_array_deck_prop_as_json_array() {
+  let (db, project, file) =
+    load_local_vault(file!(), "fixture", "flashcard_with_array_deck.td");
+  let resources = export_component_resources(&db, project, file);
+  assert_eq!(resources.len(), 1);
+  let resource = &resources[0];
+  assert_eq!(
+    resource.fields.get("deck"),
+    Some(&json!(["Git", "CS"])),
+    "array deck prop should be a JSON array, not a JSON-encoded string"
+  );
 }

@@ -731,12 +731,14 @@ impl<'a> HtmlEmitter<'a> {
       match source.kind {
         ResourceFieldKind::Slot => {
           if let Some(html) = self.extract_slot_html(container, &source.name) {
-            extracted.insert(field_name.clone(), html);
+            extracted.insert(field_name.clone(), serde_json::Value::String(html));
           }
         }
         ResourceFieldKind::Prop => {
           if let Some(value) = prop_values.get(&source.name) {
-            extracted.insert(field_name.clone(), value.clone());
+            let typed = serde_json::from_str::<serde_json::Value>(value)
+              .unwrap_or_else(|_| serde_json::Value::String(value.clone()));
+            extracted.insert(field_name.clone(), typed);
           }
         }
       }

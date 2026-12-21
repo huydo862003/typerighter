@@ -21,7 +21,7 @@ export interface Resource {
   /** Source page filepath relative to vault root */
   filepath: string;
   /** Extracted field values */
-  fields: Record<string, string>;
+  fields: Record<string, unknown>;
 }
 
 export interface ResourceDeclaration {
