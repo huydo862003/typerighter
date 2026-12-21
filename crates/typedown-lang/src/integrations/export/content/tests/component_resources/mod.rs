@@ -97,8 +97,7 @@ fn export_should_extracts_deck_prop_from_flashcard_container() {
 
 #[test]
 fn export_should_extract_array_deck_prop_as_json_array() {
-  let (db, project, file) =
-    load_local_vault(file!(), "fixture", "flashcard_with_array_deck.td");
+  let (db, project, file) = load_local_vault(file!(), "fixture", "flashcard_with_array_deck.td");
   let resources = export_component_resources(&db, project, file);
   assert_eq!(resources.len(), 1);
   let resource = &resources[0];
