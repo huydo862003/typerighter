@@ -279,9 +279,9 @@ fn lookup_member_field_typ<'db>(
   key: &str,
 ) -> Option<TdTypEnum<'db>> {
   if let Some(schema) = container_typ.as_td_schema_typ()
-    && let Some(prop) = schema.value(db).fields.clone().get(key)
+    && let Some(property) = schema.value(db).fields.clone().get(key)
   {
-    return prop.field_typ.resolve(db);
+    return property.field_typ.resolve(db);
   }
   if let Some(field_typ) = container_typ.get_owned_field_typ(db, key) {
     return Some(field_typ);

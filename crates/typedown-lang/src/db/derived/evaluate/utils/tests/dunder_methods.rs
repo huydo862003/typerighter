@@ -51,26 +51,26 @@ fn dunder_methods_should_expose_call_and_index_signatures() {
   );
   let schema_enum: TdTypEnum = schema_typ.into();
 
-  let index_sig = schema_enum.index_typ(&db, &get_number_typ(&db).get().into());
+  let index_signature = schema_enum.index_typ(&db, &get_number_typ(&db).get().into());
   let call_result = schema_enum.call_typ(&db, vec![get_string_typ(&db).get().into()]);
-  let index_matches = index_sig == Some(signature);
+  let index_matches = index_signature == Some(signature);
   let call_matches = call_result.signature == Some(signature);
 
-  let index_desc = match index_sig {
-    Some(sig) => {
-      let func_typ: TdTypEnum = get_func_typ(&db, sig).get().into();
+  let index_descriptor = match index_signature {
+    Some(signature) => {
+      let func_typ: TdTypEnum = get_func_typ(&db, signature).get().into();
       func_typ.display_name(&db)
     }
     None => "none".to_string(),
   };
-  let call_desc = match call_result.signature {
-    Some(sig) => {
-      let func_typ: TdTypEnum = get_func_typ(&db, sig).get().into();
+  let call_descriptor = match call_result.signature {
+    Some(signature) => {
+      let func_typ: TdTypEnum = get_func_typ(&db, signature).get().into();
       func_typ.display_name(&db)
     }
     None => "none".to_string(),
   };
-  let call_diags: Vec<String> = call_result
+  let call_diagnostics: Vec<String> = call_result
     .diagnostics
     .iter()
     .map(|kind| format!("{kind:?}"))
@@ -78,11 +78,11 @@ fn dunder_methods_should_expose_call_and_index_signatures() {
 
   let output = format!(
     r#"index_matches: {index_matches}
-index_typ: {index_desc}
+index_typ: {index_descriptor}
 call_matches: {call_matches}
-call_typ: {call_desc}
+call_typ: {call_descriptor}
 call_diagnostics: [{}]"#,
-    call_diags.join(", ")
+    call_diagnostics.join(", ")
   );
 
   assert_eq!(

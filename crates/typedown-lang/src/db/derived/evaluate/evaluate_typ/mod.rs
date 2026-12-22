@@ -57,7 +57,7 @@ pub(crate) fn evaluate_typ_unvalidated<'db>(
         BuiltinSchemaKind::Math => get_math_typ(db).get().into(),
         BuiltinSchemaKind::Schema => get_schema_meta_typ(db).get().into(),
         BuiltinSchemaKind::TypTyp => get_typ_typ(db).get().into(),
-        BuiltinSchemaKind::SchemaProp => get_schema_prop_typ(db).get().into(),
+        BuiltinSchemaKind::SchemaProperty => get_schema_prop_typ(db).get().into(),
         BuiltinSchemaKind::Obj => get_obj_typ(db).get().into(),
         BuiltinSchemaKind::NodeSet => get_node_set_typ(db).get().into(),
       };
