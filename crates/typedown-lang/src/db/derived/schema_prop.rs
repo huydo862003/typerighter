@@ -16,7 +16,10 @@ use crate::db::types::{
 };
 
 fn get_schema_prop_symbol(db: &TypedownDatabase) -> Symbol {
-  Symbol::new(db, SymbolKind::BuiltinSchema(BuiltinSchemaKind::SchemaProperty))
+  Symbol::new(
+    db,
+    SymbolKind::BuiltinSchema(BuiltinSchemaKind::SchemaProperty),
+  )
 }
 
 #[query_derived(TypedownDatabase)]
