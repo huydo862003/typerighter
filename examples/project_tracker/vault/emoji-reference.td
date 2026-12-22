@@ -502,11 +502,6 @@ Full list of built-in emoji shortcodes. Use `:shortcode:` syntax in any Typedown
 
 | Shortcode | Emoji |
 |-----------|-------|
-| `:emdash:` | :emdash: |
-| `:endash:` | :endash: |
-| `:ellipsis:` | :ellipsis: |
-| `:bullet:` | :bullet: |
-| `:middot:` | :middot: |
 | `:copyright:` | :copyright: |
 | `:registered:` | :registered: |
 | `:trademark:` | :trademark: |

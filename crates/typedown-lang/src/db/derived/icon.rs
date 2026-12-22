@@ -1859,32 +1859,6 @@ pub static ICON_ENTRIES: &[IconEntry] = &[
     lucide_name: "landmark",
     emoji: "🏦",
   },
-  // Unicode symbols and typography
-  IconEntry {
-    name: "emdash",
-    lucide_name: "minus",
-    emoji: "—",
-  },
-  IconEntry {
-    name: "endash",
-    lucide_name: "minus",
-    emoji: "–",
-  },
-  IconEntry {
-    name: "ellipsis",
-    lucide_name: "more-horizontal",
-    emoji: "…",
-  },
-  IconEntry {
-    name: "bullet",
-    lucide_name: "circle",
-    emoji: "•",
-  },
-  IconEntry {
-    name: "middot",
-    lucide_name: "circle",
-    emoji: "·",
-  },
   IconEntry {
     name: "copyright",
     lucide_name: "circle",

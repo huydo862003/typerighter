@@ -500,11 +500,6 @@ Shipped :rocket: the new API - :tada: it works!
 
 ### Unicode symbols and typography
 
-[[[ icon-row {td="emdash" lucide="minus"} ]]]
-[[[ icon-row {td="endash" lucide="minus"} ]]]
-[[[ icon-row {td="ellipsis" lucide="more-horizontal"} ]]]
-[[[ icon-row {td="bullet" lucide="circle"} ]]]
-[[[ icon-row {td="middot" lucide="circle"} ]]]
 [[[ icon-row {td="copyright" lucide="circle"} ]]]
 [[[ icon-row {td="registered" lucide="circle"} ]]]
 [[[ icon-row {td="trademark" lucide="badge"} ]]]
