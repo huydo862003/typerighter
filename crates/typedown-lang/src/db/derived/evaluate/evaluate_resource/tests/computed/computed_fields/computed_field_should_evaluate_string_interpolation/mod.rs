@@ -16,7 +16,6 @@ fn computed_field_should_evaluate_string_interpolation() {
     output,
     r#"symbol_kind: resource
 value: ComputedValid {
-  _content: ""
   _type: type(ComputedValid)
   firstName: "Alice"
   fullName: "Alice Smith"

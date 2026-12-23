@@ -16,7 +16,6 @@ fn logical_operators_should_evaluate_boolean_operands() {
     output,
     r#"symbol_kind: resource
 value: product({ and_false: boolean, or_true: boolean }) {
-  _content: ""
   and_false: false
   or_true: true
 }

@@ -16,7 +16,6 @@ fn string_with_inline_math_should_concatenate_parts() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   name: "The judgment $\\vdash$ holds"

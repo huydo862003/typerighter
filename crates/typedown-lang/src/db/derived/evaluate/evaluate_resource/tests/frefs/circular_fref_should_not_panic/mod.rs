@@ -16,11 +16,9 @@ fn circular_fref_should_not_panic() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   friend: Person {
-    _content: ""
     _type: type(Person)
     age: 25
     friend: <cycle: Person>

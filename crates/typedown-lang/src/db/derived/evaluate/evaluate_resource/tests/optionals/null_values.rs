@@ -18,7 +18,6 @@ fn null_value_should_evaluate_to_null_obj() {
     output,
     r#"symbol_kind: resource
 value: product({ result: null }) {
-  _content: ""
   result: null
 }
 (no diagnostics)"#

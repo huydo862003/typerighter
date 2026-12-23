@@ -315,9 +315,9 @@ fn check_mapping_fields<'db>(
   let mut declared_fields = effective_typ.get_fields(db);
 
   // Collect builtin fields and insert to declared fields
-  // Skip _type/_extends (handled separately as schema references) and _content (body, not in frontmatter)
+  // Skip _type/_extends (handled separately as schema references)
   for (key, _) in entries {
-    if key == "_type" || key == "_extends" || key == "_content" {
+    if key == "_type" || key == "_extends" {
       continue;
     }
     if let Some(builtin_typ) = TdSchemaTyp::builtin_field_typ(db, key) {

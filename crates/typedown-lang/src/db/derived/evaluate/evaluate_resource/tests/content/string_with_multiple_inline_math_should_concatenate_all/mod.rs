@@ -16,7 +16,6 @@ fn string_with_multiple_inline_math_should_concatenate_all() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 25
   name: "If $\\Gamma \\vdash J$ and $\\Gamma \\vdash K$ then both hold"

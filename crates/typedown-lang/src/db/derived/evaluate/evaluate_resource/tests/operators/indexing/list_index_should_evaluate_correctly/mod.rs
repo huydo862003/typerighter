@@ -16,7 +16,6 @@ fn list_index_should_evaluate_correctly() {
     output,
     r#"symbol_kind: resource
 value: product({ result: 10 | 20 | 30 }) {
-  _content: ""
   result: 20
 }
 (no diagnostics)"#

@@ -159,11 +159,7 @@ fn construct_from_non_expr<'db>(
         && let Some(mapping) = frontmatter.mapping()
       {
         let mapping_node = ProjectRedNode::new(project, file, mapping.syntax().clone());
-        let mut entries = mapping_entries_from_yaml_mapping(mapping, project, file);
-        if let Some(body) = source_file.body() {
-          let content_node = ProjectRedNode::new(project, file, body.syntax().clone());
-          entries.push(("_content".to_string(), content_node));
-        }
+        let entries = mapping_entries_from_yaml_mapping(mapping, project, file);
         return construct_from_mapping_expr(db, mapping_node, entries, diagnostics);
       }
       return Some(

@@ -16,7 +16,6 @@ fn string_interpolation_should_evaluate_embedded_expressions() {
     output,
     r#"symbol_kind: resource
 value: product({ result: string }) {
-  _content: ""
   result: "hello 42"
 }
 (no diagnostics)"#

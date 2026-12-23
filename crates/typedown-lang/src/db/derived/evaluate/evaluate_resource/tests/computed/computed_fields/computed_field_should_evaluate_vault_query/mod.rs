@@ -17,7 +17,6 @@ fn computed_field_should_evaluate_vault_query() {
     output,
     r#"symbol_kind: resource
 value: ComputedVaultQuery {
-  _content: ""
   _type: type(ComputedVaultQuery)
   name: "Test"
   personCount: 2

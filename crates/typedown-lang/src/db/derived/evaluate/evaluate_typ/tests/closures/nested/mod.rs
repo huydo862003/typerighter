@@ -17,7 +17,6 @@ result: ((x) -> (y) -> x + y)(10)(20)
     output,
     r#"symbol_kind: resource
 value: product({ result: number }) {
-  _content: ""
   result: 30
 }
 (no diagnostics)"#

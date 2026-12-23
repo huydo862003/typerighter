@@ -16,7 +16,6 @@ fn comparison_operators_should_evaluate_numeric_operands() {
     output,
     r#"symbol_kind: resource
 value: product({ eq: boolean, ge: boolean, gt: boolean, le: boolean, lt: boolean, ne: boolean }) {
-  _content: ""
   eq: true
   ge: true
   gt: true
