@@ -16,8 +16,8 @@ crossbeam-utils = { workspace = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 stacker = "0.1"
 sharded-slab = "0.1.7"
-typedown-incremental-macros = { version = "0.75.5", path = "macros" }
-typedown-types = { version = "0.75.5", path = "../typedown-types" }
+typedown-incremental-macros = { version = "0.75.6", path = "macros" }
+typedown-types = { version = "0.75.6", path = "../typedown-types" }
 
 [dev-dependencies]
-typedown-macros = { version = "0.75.5", path = "../typedown-macros" }
+typedown-macros = { version = "0.75.6", path = "../typedown-macros" }
