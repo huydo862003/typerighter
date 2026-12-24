@@ -2271,4 +2271,42 @@ Then, $l_{i+1} = 3 + 3l_i + l_i^3$.
     let second = fmt(&format!("---\n---\n{result}"));
     assert_eq!(result, second, "formatting should be idempotent");
   }
+
+  /* extra indent normalization */
+
+  // Extra indent under ordered list is normalized to marker width
+  #[test]
+  fn format_extra_indent_under_ordered_list_should_normalize() {
+    let result = fmt(
+      r#"---
+---
+1. item
+      - nested
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"1. item
+   - nested
+"#
+    );
+  }
+
+  // Extra indent under bullet list is normalized to marker width
+  #[test]
+  fn format_extra_indent_under_bullet_list_should_normalize() {
+    let result = fmt(
+      r#"---
+---
+- item
+     - nested
+"#,
+    );
+    assert_eq!(
+      result,
+      r#"- item
+  - nested
+"#
+    );
+  }
 }
