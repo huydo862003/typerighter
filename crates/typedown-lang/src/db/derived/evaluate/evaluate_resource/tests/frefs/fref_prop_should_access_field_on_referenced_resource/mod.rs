@@ -16,7 +16,6 @@ fn fref_prop_should_access_field_on_referenced_resource() {
     output,
     r#"symbol_kind: resource
 value: product({ result: string }) {
-  _content: ""
   result: "Alice"
 }
 (no diagnostics)"#

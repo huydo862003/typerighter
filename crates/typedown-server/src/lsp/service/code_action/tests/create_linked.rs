@@ -5,7 +5,14 @@ use super::utils::*;
 // Schema-typed frontmatter field offers create linked resource action for that schema
 #[test]
 fn code_action_should_offer_create_linked_for_schema_typed_field() {
-  let (analysis, uri) = setup("---\n_type: Task\ntitle: \"hello\"\nassignee:\n---\n");
+  let (analysis, uri) = setup(
+    r#"---
+_type: Task
+title: "hello"
+assignee:
+---
+"#,
+  );
   let output = get_code_action_snapshot(&analysis, make_params_at(uri, 3, 5));
   assert_eq!(
     output,

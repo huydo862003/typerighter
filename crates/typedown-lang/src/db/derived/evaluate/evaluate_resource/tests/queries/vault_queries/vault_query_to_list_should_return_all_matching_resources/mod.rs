@@ -16,35 +16,28 @@ fn vault_query_to_list_should_return_all_matching_resources() {
     output,
     r#"symbol_kind: resource
 value: product({ result: list[Person] }) {
-  _content: ""
   result: [Person {
-    _content: ""
     _type: type(Person)
     age: 17
     employer: Company {
-      _content: ""
       _type: type(Company)
       country: "US"
       name: "Acme"
     }
     name: "Bob"
   }, Person {
-    _content: ""
     _type: type(Person)
     age: 25
     employer: Company {
-      _content: ""
       _type: type(Company)
       country: "UK"
       name: "Globex"
     }
     name: "Carol"
   }, Person {
-    _content: ""
     _type: type(Person)
     age: 30
     employer: Company {
-      _content: ""
       _type: type(Company)
       country: "US"
       name: "Acme"

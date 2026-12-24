@@ -84,7 +84,6 @@ age: 42
     output,
     r#"symbol_kind: resource
 value: product({ age: 42, name: "Alice" }) {
-  _content: ""
   age: 42
   name: "Alice"
 }

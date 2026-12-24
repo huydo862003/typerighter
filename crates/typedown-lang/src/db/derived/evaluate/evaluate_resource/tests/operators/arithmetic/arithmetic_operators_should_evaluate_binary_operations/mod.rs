@@ -16,7 +16,6 @@ fn arithmetic_operators_should_evaluate_binary_operations() {
     output,
     r#"symbol_kind: resource
 value: product({ div: number, mod: number, mul: number, pow: number, sub: number }) {
-  _content: ""
   div: 2.5
   mod: 1
   mul: 12

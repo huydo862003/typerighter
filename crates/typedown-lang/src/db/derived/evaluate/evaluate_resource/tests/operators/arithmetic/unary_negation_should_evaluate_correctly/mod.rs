@@ -16,7 +16,6 @@ fn unary_negation_should_evaluate_correctly() {
     output,
     r#"symbol_kind: resource
 value: product({ result: number }) {
-  _content: ""
   result: -42
 }
 (no diagnostics)"#

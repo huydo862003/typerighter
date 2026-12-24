@@ -16,7 +16,6 @@ fn string_comparison_should_evaluate_correctly() {
     output,
     r#"symbol_kind: resource
 value: product({ eq: boolean, lt: boolean, ne: boolean }) {
-  _content: ""
   eq: true
   lt: true
   ne: true

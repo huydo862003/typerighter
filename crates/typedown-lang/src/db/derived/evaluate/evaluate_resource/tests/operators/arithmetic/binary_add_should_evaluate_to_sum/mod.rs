@@ -16,7 +16,6 @@ fn binary_add_should_evaluate_to_sum() {
     output,
     r#"symbol_kind: resource
 value: product({ result: number }) {
-  _content: ""
   result: 3
 }
 (no diagnostics)"#

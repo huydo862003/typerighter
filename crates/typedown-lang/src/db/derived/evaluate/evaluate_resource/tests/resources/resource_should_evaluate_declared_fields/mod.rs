@@ -16,7 +16,6 @@ fn resource_should_evaluate_declared_fields() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   name: "Alice"

@@ -29,7 +29,6 @@ fn closure_self_ref_should_evaluate_using_defining_file_scope() {
   assert_eq!(
     output,
     r#"value: TwoNums {
-  _content: ""
   _type: type(TwoNums)
   a: 30
   b: 31

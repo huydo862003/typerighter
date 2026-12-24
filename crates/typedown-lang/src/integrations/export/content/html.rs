@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::db::derived::get_vault_config;
+use crate::db::derived::{get_vault_config, icon};
 use crate::integrations::export::content::image;
 
 use crate::db::TypedownDatabase;
@@ -731,12 +731,14 @@ impl<'a> HtmlEmitter<'a> {
       match source.kind {
         ResourceFieldKind::Slot => {
           if let Some(html) = self.extract_slot_html(container, &source.name) {
-            extracted.insert(field_name.clone(), html);
+            extracted.insert(field_name.clone(), serde_json::Value::String(html));
           }
         }
         ResourceFieldKind::Prop => {
           if let Some(value) = prop_values.get(&source.name) {
-            extracted.insert(field_name.clone(), value.clone());
+            let typed = serde_json::from_str::<serde_json::Value>(value)
+              .unwrap_or_else(|_| serde_json::Value::String(value.clone()));
+            extracted.insert(field_name.clone(), typed);
           }
         }
       }
@@ -893,6 +895,7 @@ impl<'a> HtmlEmitter<'a> {
       }
       SyntaxKind::MdText => self.write_escaped(&node.text()),
       SyntaxKind::MdHtmlEntity => self.write(&node.text()),
+      SyntaxKind::MdEmoji => self.emit_emoji(node),
       SyntaxKind::InlineCode => self.emit_inline_code(node),
       SyntaxKind::InlineMath => self.emit_inline_math(node),
       SyntaxKind::InterpFragment => self.emit_interp(node),
@@ -1219,6 +1222,17 @@ impl<'a> HtmlEmitter<'a> {
       self.write_escaped(caption);
       self.write("</figcaption>");
       self.write("</figure>\n");
+    }
+  }
+
+  fn emit_emoji(&mut self, node: &RedNode) {
+    let text = node.text();
+    // Strip the surrounding colons: :name: -> name
+    let name = &text[1..text.len() - 1];
+    match icon::lookup_emoji(name) {
+      Some(emoji) => self.write(emoji),
+      // Unknown shortcode - emit as plain text
+      None => self.write_escaped(&text),
     }
   }
 

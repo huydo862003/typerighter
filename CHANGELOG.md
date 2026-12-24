@@ -1,3 +1,14 @@
+## [0.75.6] - 2026-12-25
+
+- crates/typedown-lang
+  - Formatter and linter should flag extra indent
+  - Remove some shortcode
+
+## [0.75.5] - 2026-12-21
+
+- packages/typerighter
+  - Support :emoji: shortcodes for emojis
+
 ## [0.75.4] - 2026-12-20
 
 - packages/typerighter

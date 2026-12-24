@@ -28,7 +28,7 @@
     ["*", "*"]
   ],
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*([-*]\\s|>\\s|\\w+:\\s*$)",
+    "increaseIndentPattern": "^\\s*([-*]\\s|\\d+\\.\\s|>\\s|\\w+:\\s*$)",
     "decreaseIndentPattern": "^\\s*$"
   },
   "onEnterRules": []

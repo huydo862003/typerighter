@@ -16,7 +16,6 @@ fn vault_query_count_should_return_matching_resource_count() {
     output,
     r#"symbol_kind: resource
 value: product({ result: number }) {
-  _content: ""
   result: 3
 }
 (no diagnostics)"#

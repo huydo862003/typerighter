@@ -16,7 +16,6 @@ fn number_to_string_should_format_decimal_text() {
     output,
     r#"symbol_kind: resource
 value: product({ result: string }) {
-  _content: ""
   result: "42"
 }
 (no diagnostics)"#

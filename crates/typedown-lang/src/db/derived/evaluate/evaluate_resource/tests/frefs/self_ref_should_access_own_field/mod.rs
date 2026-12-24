@@ -16,7 +16,6 @@ fn self_ref_should_access_own_field() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   name: "Alice"

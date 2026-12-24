@@ -85,6 +85,20 @@ This paragraph has a footnote[^1] and another[^setup].
 > [!tip] Pro tip
 > You can add a custom title after the callout type
 
+## Emoji
+
+Use `:shortcode:` syntax to insert emoji inline. Known shortcodes render as Unicode; unknown ones are preserved as-is.
+
+- Status: :check: Done &nbsp; :alert: Blocked &nbsp; :loading: In progress &nbsp; :sparkles: New
+- People: :user: Alice &nbsp; :users: Team &nbsp; :crown: Lead
+- Priority: :star: High &nbsp; :bookmark: Normal &nbsp; :flag: Flagged
+
+Inline in text: "Shipped :rocket: the new API - :tada: it works!"
+
+Unknown shortcode passes through: `:nonexistent:` -> `:nonexistent:`
+
+See [Emoji Reference](emoji-reference) for the full list of shortcodes.
+
 ## Knowledge Graph
 
 [[[knowledge-graph]]]

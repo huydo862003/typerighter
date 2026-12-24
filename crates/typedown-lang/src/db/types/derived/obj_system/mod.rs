@@ -22,6 +22,8 @@ mod product;
 mod schema;
 mod string;
 mod sum;
+#[cfg(test)]
+mod tests;
 pub mod typecheck;
 mod variable;
 

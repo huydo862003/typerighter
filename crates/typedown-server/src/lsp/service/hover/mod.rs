@@ -348,24 +348,24 @@ Source: `{}`",
     entry.source
   ));
 
-  if let Some(props) = &entry.props
-    && !props.is_empty()
+  if let Some(properties) = &entry.props
+    && !properties.is_empty()
   {
     lines.push(
       "
 **Props:**"
         .to_string(),
     );
-    for prop in props {
-      let suffix = if prop.required { "" } else { "?" };
-      let description = prop
+    for property in properties {
+      let suffix = if property.required { "" } else { "?" };
+      let description = property
         .description
         .as_ref()
         .map(|description| format!(" - {description}"))
         .unwrap_or_default();
       lines.push(format!(
         "- `{}`: `{}{}`{}",
-        prop.name, prop.typ_name, suffix, description
+        property.name, property.typ_name, suffix, description
       ));
     }
   }

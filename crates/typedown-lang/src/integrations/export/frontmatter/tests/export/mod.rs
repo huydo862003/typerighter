@@ -31,10 +31,6 @@ fn export_header_fields_should_include_typed_schema_fields() {
   assert!(!fields.is_empty(), "fields should not be empty");
   assert_eq!(fields["name"], "Alice");
   assert_eq!(fields["age"], 30.0);
-  assert!(
-    !fields.contains_key("_content"),
-    "_content should be stripped from fields"
-  );
 }
 
 // Schema files return None from export

@@ -21,7 +21,6 @@ fn optional_field_should_accept_null() {
     output,
     r#"symbol_kind: resource
 value: WithOptional {
-  _content: ""
   _type: type(WithOptional)
   name: "Alice"
   nickname: null
@@ -44,7 +43,6 @@ fn optional_field_should_accept_value() {
     output,
     r#"symbol_kind: resource
 value: WithOptional {
-  _content: ""
   _type: type(WithOptional)
   name: "Bob"
   nickname: "Bobby"
@@ -67,7 +65,6 @@ fn optional_field_should_allow_omission() {
     output,
     r#"symbol_kind: resource
 value: WithOptional {
-  _content: ""
   _type: type(WithOptional)
   name: "Charlie"
 }
@@ -115,7 +112,6 @@ fn omitted_optional_field_should_evaluate_to_null() {
     output,
     r#"symbol_kind: resource
 value: WithOptional {
-  _content: ""
   _type: type(WithOptional)
   name: "Charlie"
 }

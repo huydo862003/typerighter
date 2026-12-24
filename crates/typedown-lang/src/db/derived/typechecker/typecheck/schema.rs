@@ -74,10 +74,6 @@ fn typecheck_schema_top_level<'db>(
   let mut diagnostics = vec![];
 
   for (key, value_node) in entries {
-    if key == "_content" {
-      continue;
-    }
-
     // 1. Validate _type/_extends resolve to schema symbols
     if key == "_type" || key == "_extends" {
       let resolved = referee(db, value_node.clone()).get();

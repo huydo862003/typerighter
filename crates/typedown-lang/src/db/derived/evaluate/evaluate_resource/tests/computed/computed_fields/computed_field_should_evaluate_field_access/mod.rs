@@ -17,7 +17,6 @@ fn computed_field_should_evaluate_field_access() {
     output,
     r#"symbol_kind: resource
 value: ComputedFieldAccess {
-  _content: ""
   _type: type(ComputedFieldAccess)
   firstName: "Alice"
   fullName: "Alice Smith"

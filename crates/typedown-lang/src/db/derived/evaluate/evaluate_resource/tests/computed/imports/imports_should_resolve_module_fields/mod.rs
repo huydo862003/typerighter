@@ -16,7 +16,6 @@ fn imports_should_resolve_module_fields() {
     output,
     r##"symbol_kind: resource
 value: product({ _imports: { colors: "./_partials/colors.td" }, brand: "#4F6BCA" }) {
-  _content: ""
   _imports: product({ colors: "./_partials/colors.td" }) {
     colors: "./_partials/colors.td"
   }

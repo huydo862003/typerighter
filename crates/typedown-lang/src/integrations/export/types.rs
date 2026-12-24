@@ -104,7 +104,7 @@ pub struct ExportedResourceHtml {
 pub struct ExportedComponentResource {
   #[serde(rename = "type")]
   pub component_type: String,
-  pub fields: BTreeMap<String, String>,
+  pub fields: BTreeMap<String, serde_json::Value>,
 }
 
 /// Content listing entry: includes header for filtering, no body

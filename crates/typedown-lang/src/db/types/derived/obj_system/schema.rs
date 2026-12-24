@@ -281,7 +281,6 @@ impl<'db> TdSchemaTyp<'db> {
         let icon_typ = LazyTyp::eager(get_icon_typ(db).get().into());
         Some(get_sum_typ(db, vec![icon_typ, null_typ]).get().into())
       }
-      "_content" => Some(get_string_typ(db).get().into()),
       "_type" => Some(get_schema_meta_typ(db).get().into()),
       "_extends" => Some(get_schema_meta_typ(db).get().into()),
       "_meta" => {

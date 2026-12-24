@@ -14,7 +14,6 @@ result: ((x) -> x + 1)(3)
     output,
     r#"symbol_kind: resource
 value: product({ result: number }) {
-  _content: ""
   result: 4
 }
 (no diagnostics)"#
@@ -33,7 +32,6 @@ result: ((x, y) -> x + y)(10, 20)
     output,
     r#"symbol_kind: resource
 value: product({ result: number }) {
-  _content: ""
   result: 30
 }
 (no diagnostics)"#
@@ -52,7 +50,6 @@ result: ((x) -> x)("hello")
     output,
     r#"symbol_kind: resource
 value: product({ result: "hello" }) {
-  _content: ""
   result: "hello"
 }
 (no diagnostics)"#
@@ -71,7 +68,6 @@ f: (x) -> x + 1
     output,
     r#"symbol_kind: resource
 value: product({ f: fn(T0) -> number }) {
-  _content: ""
   f: func(fn(T0) -> number)
 }
 [operand-typ-mismatch] Operand type mismatch for '+': expected number
@@ -91,7 +87,6 @@ result: ((x, y) -> x && y)(true, false)
     output,
     r#"symbol_kind: resource
 value: product({ result: boolean }) {
-  _content: ""
   result: false
 }
 (no diagnostics)"#
@@ -110,7 +105,6 @@ result: ((x) -> x > 5)(10)
     output,
     r#"symbol_kind: resource
 value: product({ result: boolean }) {
-  _content: ""
   result: true
 }
 (no diagnostics)"#

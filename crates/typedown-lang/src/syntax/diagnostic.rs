@@ -213,6 +213,14 @@ pub enum TdDiagnosticKind {
   NotConstructible { typ_name: String },
 
   /* Lint */
+  #[message(
+    "list content indented by {found} spaces, expected {expected} to match '{marker}' marker width"
+  )]
+  ListItemIndentation {
+    expected: usize,
+    found: usize,
+    marker: String,
+  },
   #[message("image is missing alt text")]
   MissingAltText,
   #[message("avoid generic link text \"{text}\"; use a descriptive phrase")]

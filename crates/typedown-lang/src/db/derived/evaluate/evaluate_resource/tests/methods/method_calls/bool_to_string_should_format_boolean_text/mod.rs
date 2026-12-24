@@ -16,7 +16,6 @@ fn bool_to_string_should_format_boolean_text() {
     output,
     r#"symbol_kind: resource
 value: product({ result: string }) {
-  _content: ""
   result: "true"
 }
 (no diagnostics)"#

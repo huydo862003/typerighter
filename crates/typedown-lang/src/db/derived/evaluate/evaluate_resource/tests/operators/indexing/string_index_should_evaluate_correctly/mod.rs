@@ -16,7 +16,6 @@ fn string_index_should_evaluate_correctly() {
     output,
     r#"symbol_kind: resource
 value: product({ result: string }) {
-  _content: ""
   result: "e"
 }
 (no diagnostics)"#

@@ -16,7 +16,6 @@ fn math_field_should_evaluate_to_math_obj() {
     output,
     r#"symbol_kind: resource
 value: Formula {
-  _content: ""
   _type: type(Formula)
   formula: math("E = mc^2")
 }

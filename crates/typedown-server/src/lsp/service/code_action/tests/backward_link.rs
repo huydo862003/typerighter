@@ -6,7 +6,11 @@ use super::utils::*;
 #[test]
 fn code_action_should_offer_backward_link_when_referencing_schema_exists() {
   let (analysis, uri) = setup_with_schemas(
-    "---\n_type: Person\nname: \"Alice\"\n---\n",
+    r#"---
+_type: Person
+name: "Alice"
+---
+"#,
     &[("Pet", SCHEMA_PET)],
   );
   let output = get_code_action_snapshot(&analysis, make_params_at(uri, 2, 0));
@@ -20,7 +24,13 @@ fn code_action_should_offer_backward_link_when_referencing_schema_exists() {
 // Resource whose schema is not referenced by any other schema omits backward link action
 #[test]
 fn code_action_should_omit_backward_link_when_no_schema_references_target() {
-  let (analysis, uri) = setup("---\n_type: Task\ntitle: \"hello\"\n---\n");
+  let (analysis, uri) = setup(
+    r#"---
+_type: Task
+title: "hello"
+---
+"#,
+  );
   let output = get_code_action_snapshot(&analysis, make_params_at(uri, 2, 0));
   assert_eq!(output, r#"NONE"#);
 }

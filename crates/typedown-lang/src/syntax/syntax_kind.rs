@@ -121,6 +121,7 @@ pub enum SyntaxKind {
   MdSymbol,     // a single special char (#, *, ~, -, :, ., etc.)
   MdNumber,     // integer only (for ordered list markers like `1.`, `23.`)
   MdHtmlEntity, // &name; or &#digits; or &#xhex; (e.g. &amp;, &#42;, &#x2A;)
+  MdEmoji,      // :name: emoji shortcode (e.g. :rocket:, :heart:)
 
   // Trivia
   Whitespace = 600,
@@ -178,6 +179,7 @@ impl SyntaxKind {
         | SyntaxKind::MdBlockId
         | SyntaxKind::MdText
         | SyntaxKind::MdHtmlEntity
+        | SyntaxKind::MdEmoji
         | SyntaxKind::InlineCode
         | SyntaxKind::InlineMath
         | SyntaxKind::CodeLit

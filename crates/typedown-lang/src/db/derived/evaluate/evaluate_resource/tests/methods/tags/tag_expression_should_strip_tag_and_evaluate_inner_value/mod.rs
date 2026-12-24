@@ -16,7 +16,6 @@ fn tag_expression_should_strip_tag_and_evaluate_inner_value() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   name: "Alice"

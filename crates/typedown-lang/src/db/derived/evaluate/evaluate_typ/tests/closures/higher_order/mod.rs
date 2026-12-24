@@ -14,7 +14,6 @@ result: ((f, x) -> f(x))((x) -> x + 10, 5)
     output,
     r#"symbol_kind: resource
 value: product({}) {
-  _content: ""
   result: 15
 }
 (no diagnostics)"#

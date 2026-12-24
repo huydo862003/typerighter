@@ -16,7 +16,6 @@ fn resource_should_produce_diagnostics_for_wrong_field_type() {
     output,
     r#"symbol_kind: resource
 value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   name: 42

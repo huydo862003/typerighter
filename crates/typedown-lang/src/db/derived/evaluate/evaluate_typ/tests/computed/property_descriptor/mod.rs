@@ -19,13 +19,13 @@ fn render_property_descriptor(content: &str, property_name: &str) -> String {
     .unwrap();
   let descriptor = resolve_property_descriptor(&db, prop_node.clone(), &mut diagnostics);
   let descriptor_str = match descriptor {
-    Some(desc) => {
-      let typ_name = desc
+    Some(descriptor) => {
+      let typ_name = descriptor
         .field_typ
         .resolve(&db)
         .map(|typ| typ.display_name(&db))
         .unwrap_or_else(|| "<unresolved>".to_string());
-      let default_str = match desc.default_value {
+      let default_str = match descriptor.default_value {
         Some(obj) => format!(
           "Some({})",
           render_obj(&db, &obj, &mut HashSet::new(), false)
@@ -34,7 +34,7 @@ fn render_property_descriptor(content: &str, property_name: &str) -> String {
       };
       format!(
         "Some(type={typ_name}, default={default_str}, computed={})",
-        desc.computed_func.is_some()
+        descriptor.computed_func.is_some()
       )
     }
     None => "None".to_string(),

@@ -35,7 +35,6 @@ fn product_typ_should_construct_from_mapping_node() {
   assert_eq!(
     output,
     r#"value: Person {
-  _content: ""
   _type: type(Person)
   age: 30
   name: "Alice"

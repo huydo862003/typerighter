@@ -16,7 +16,6 @@ fn string_to_string_should_produce_same_value() {
     output,
     r#"symbol_kind: resource
 value: product({ result: string }) {
-  _content: ""
   result: "hello"
 }
 (no diagnostics)"#

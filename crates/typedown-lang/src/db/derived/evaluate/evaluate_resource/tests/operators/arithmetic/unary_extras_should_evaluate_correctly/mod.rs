@@ -16,7 +16,6 @@ fn unary_extras_should_evaluate_correctly() {
     output,
     r#"symbol_kind: resource
 value: product({ logical_not_false: boolean, logical_not_num: boolean, logical_not_true: boolean, pos: number }) {
-  _content: ""
   logical_not_false: true
   logical_not_num: false
   logical_not_true: false

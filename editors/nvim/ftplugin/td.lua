@@ -2,6 +2,32 @@ vim.bo.tabstop = 2
 vim.bo.shiftwidth = 2
 vim.bo.expandtab = true
 
+-- Indent nested list content by marker width (2 for `- `, 3 for `1. `, 4 for `10. `)
+vim.bo.indentexpr = 'v:lua.typedown_indent()'
+function _G.typedown_indent()
+  local lnum = vim.v.lnum
+  if lnum <= 1 then return 0 end
+  local prev = vim.fn.getline(lnum - 1)
+  -- Ordered list: indent = digits + ". " = len(number) + 2
+  local num = prev:match('^(%s*)(%d+)%. ')
+  if num then
+    local leading = prev:match('^(%s*)') or ''
+    local digits = prev:match('^%s*(%d+)')
+    return #leading + #digits + 2
+  end
+  -- Bullet list: indent = leading whitespace + 2
+  local bullet_indent = prev:match('^(%s*)[-*+] ')
+  if bullet_indent then
+    return #bullet_indent + 2
+  end
+  -- Blockquote
+  local bq_indent = prev:match('^(%s*>%s*)')
+  if bq_indent then
+    return #bq_indent
+  end
+  return vim.fn.indent(lnum - 1)
+end
+
 -- List continuation: same settings as the built-in markdown ftplugin
 vim.bo.comments = "fb:*,fb:-,fb:+,n:>"
 vim.bo.formatlistpat = table.concat({

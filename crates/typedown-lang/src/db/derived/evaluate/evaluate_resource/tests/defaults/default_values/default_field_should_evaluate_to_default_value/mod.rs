@@ -16,7 +16,6 @@ fn default_field_should_evaluate_to_default_value() {
     output,
     r#"symbol_kind: resource
 value: DefaultValid {
-  _content: ""
   _type: type(DefaultValid)
   count: 0
   status: "draft"

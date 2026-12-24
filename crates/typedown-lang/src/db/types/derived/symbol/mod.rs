@@ -150,7 +150,7 @@ pub enum BuiltinSchemaKind {
   List = 8,
   Dict = 9,
   Math = 10,
-  SchemaProp = 11,
+  SchemaProperty = 11,
   Obj = 12,
   NodeSet = 13,
 }
@@ -169,7 +169,7 @@ impl BuiltinSchemaKind {
       BuiltinSchemaKind::List => "list",
       BuiltinSchemaKind::Dict => "dict",
       BuiltinSchemaKind::Math => "math",
-      BuiltinSchemaKind::SchemaProp => "schema_prop",
+      BuiltinSchemaKind::SchemaProperty => "schema_prop",
       BuiltinSchemaKind::Obj => "obj",
       BuiltinSchemaKind::NodeSet => "node_set",
     }
