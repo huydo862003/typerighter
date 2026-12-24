@@ -141,7 +141,7 @@
       "[typedown]": {
         "editor.wordWrap": "on",
         "editor.wordWrapColumn": 100,
-        "editor.tabSize": 3,
+        "editor.tabSize": 2,
         "editor.insertSpaces": true,
         "editor.unicodeHighlight.ambiguousCharacters": false
       },
