@@ -1,3 +1,8 @@
+## [0.76.0] - 2026-12-27
+
+- crates/typedown-lang, packages/typerighter
+  - Support review mode for glossary index
+
 ## [0.75.6] - 2026-12-25
 
 - crates/typedown-lang
