@@ -5,6 +5,10 @@ import {
 import {
   ChevronLeft,
 } from '@lucide/vue';
+import TdKbdShortcut from '@/client/theme-default/components/TdKbdShortcut.vue';
+import {
+  TdKeyName,
+} from '@/client/theme-default/utils/keys';
 import {
   useFlashcardStore,
 } from '@/client/theme-default/composables/flashcard';
@@ -13,8 +17,8 @@ import type {
   StudyMode,
 } from '@/client/theme-default/composables/flashcard';
 import {
-  previewIntervals,
-} from '@/client/theme-default/composables/flashcard/sm2';
+  getPreviewIntervals,
+} from '@/client/theme-default/composables/sm2';
 import type {
   Resource,
 } from '@/shared';
@@ -84,7 +88,7 @@ const intervals = computed(() => {
   const state = currentEntry.value
     ? cardStates.value.get(currentEntry.value.filepath)
     : undefined;
-  const preview = previewIntervals(state);
+  const preview = getPreviewIntervals(state);
 
   return {
     again: formatInterval(preview.again),
@@ -149,6 +153,13 @@ function handleKeydown (event: KeyboardEvent) {
   event.stopPropagation();
 
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  if (event.key === ' ' && event.shiftKey) {
+    event.preventDefault();
+    previousCard();
+
+    return;
+  }
 
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -305,7 +316,7 @@ watch(() => cards, start);
             aria-hidden="true"
           />
           Back to note
-          <kbd>Esc</kbd>
+          <TdKbdShortcut :keys="[TdKeyName.Escape]" />
         </button>
         <span class="td-study-where">Flashcards · {{ deckName }}</span>
         <span
@@ -407,7 +418,7 @@ watch(() => cards, start);
           @click="reveal"
         >
           Show answer
-          <kbd>Space</kbd>
+          <TdKbdShortcut :keys="[TdKeyName.Space]" />
         </button>
 
         <!-- Preview: Next button -->
@@ -419,7 +430,12 @@ watch(() => cards, start);
               :disabled="history.length === 0"
               @click="previousCard"
             >
-              <kbd>&#x2190;</kbd>
+              <TdKbdShortcut
+                :keys="[
+                  TdKeyName.Shift,
+                  TdKeyName.Space,
+                ]"
+              />
               Previous
             </button>
             <button
@@ -428,7 +444,7 @@ watch(() => cards, start);
               @click="nextCard"
             >
               Next
-              <kbd>&#x2192;</kbd>
+              <TdKbdShortcut :keys="[TdKeyName.Space]" />
             </button>
           </div>
         </template>
@@ -483,6 +499,8 @@ watch(() => cards, start);
   position: fixed;
   inset: 0;
   z-index: 9999;
+  container-type: inline-size;
+  container-name: td-study;
   display: flex;
   flex-direction: column;
   background: var(--color-td-bg);
@@ -817,7 +835,7 @@ watch(() => cards, start);
 }
 
 /* Mobile */
-@container td-main (width < 40rem) {
+@container td-study (width < 40rem) {
   .td-study-main {
     padding: 40px 20px 24px;
   }

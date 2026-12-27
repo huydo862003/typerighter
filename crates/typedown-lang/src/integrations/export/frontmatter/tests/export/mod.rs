@@ -205,6 +205,29 @@ fn export_absolute_fref_in_header_should_serialize_as_ref() {
   }
 }
 
+/* excerpt extraction */
+
+// Parentheses in body text are preserved
+#[test]
+fn export_excerpt_should_preserve_parentheses_in_body_text() {
+  let (db, project, file) = load_local_vault(file!(), "fixture", "excerpt_with_parens.td");
+  let exported = export_page_resource_summary(&db, project, file).expect("should export");
+  let excerpt = exported.excerpt.expect("should have excerpt");
+  assert_eq!(
+    excerpt,
+    "A function (also called a map) specifies a transformation."
+  );
+}
+
+// Interpolation expressions are omitted so raw syntax does not leak into excerpts
+#[test]
+fn export_excerpt_should_suppress_interpolation_expressions() {
+  let (db, project, file) = load_local_vault(file!(), "fixture", "excerpt_with_interp.td");
+  let exported = export_page_resource_summary(&db, project, file).expect("should export");
+  let excerpt = exported.excerpt.expect("should have excerpt");
+  assert_eq!(excerpt, "See for more details.");
+}
+
 /* SEO metadata */
 
 // Files with _meta field export SEO title, description, and image

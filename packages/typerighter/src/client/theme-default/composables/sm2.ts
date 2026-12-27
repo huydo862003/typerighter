@@ -17,11 +17,7 @@ export type Grade = 'again' | 'hard' | 'good' | 'easy';
 
 export const SCHEMA_VERSION = 1;
 
-export function isCardDue (state: CardState | undefined): boolean {
-  return !state || state.nextReview <= Date.now();
-}
-
-export function newCardState (): CardState {
+export function getNewCardState (): CardState {
   return {
     version: SCHEMA_VERSION,
     easeFactor: INITIAL_EASE,
@@ -29,6 +25,10 @@ export function newCardState (): CardState {
     repetitions: 0,
     nextReview: 0,
   };
+}
+
+export function isCardDue (state: CardState | undefined): boolean {
+  return !state || state.nextReview <= Date.now();
 }
 
 const GRADE_NAMES: Grade[] = [
@@ -48,7 +48,7 @@ const QUALITY_SCORES = [
 ];
 
 // quality: 0=again 1=hard 2=good 3=easy
-export function nextState (current: CardState, quality: number): CardState {
+export function getNextState (current: CardState, quality: number): CardState {
   const gradeName = GRADE_NAMES[quality] ?? 'again';
   const score = QUALITY_SCORES[quality] ?? 0;
   const nextEase = Math.max(
@@ -96,7 +96,7 @@ export function nextState (current: CardState, quality: number): CardState {
 
 // Returns predicted next intervals (in days) for each grade given a card state
 // 0 means sub-day (e.g. 60s retry for "again")
-export function previewIntervals (state: CardState | undefined): {
+export function getPreviewIntervals (state: CardState | undefined): {
   again: number;
   hard: number;
   good: number;
@@ -111,7 +111,8 @@ export function previewIntervals (state: CardState | undefined): {
     };
   }
 
-  const baseInterval = state.repetitions === 1 ? 6 : Math.round(state.interval * state.easeFactor);
+  const baseInterval =
+    state.repetitions === 1 ? 6 : Math.round(state.interval * state.easeFactor);
 
   return {
     again: 0,

@@ -2,8 +2,11 @@ import {
   useIndexedStore,
 } from '../useIndexedDb';
 import {
-  type CardState, isCardDue, newCardState, nextState,
-} from './sm2';
+  type CardState,
+  isCardDue,
+  getNewCardState,
+  getNextState,
+} from '../sm2';
 
 export type {
   CardState,
@@ -34,8 +37,8 @@ export function useFlashcardStore () {
     cardId: string,
     quality: number,
   ): Promise<CardState> {
-    const current = (await store.get(cardId)) ?? newCardState();
-    const next = nextState(current, quality);
+    const current = (await store.get(cardId)) ?? getNewCardState();
+    const next = getNextState(current, quality);
 
     await store.set(cardId, next);
 

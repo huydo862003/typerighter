@@ -70,12 +70,16 @@ pub fn resolve_vault_url(url: &str, base_path: &str, file_dir: &Path) -> String 
 pub fn extract_plain_text(node: &RedNode) -> String {
   let mut text = String::new();
   collect_plain_text(node, &mut text);
-  text.trim().to_string()
+  // Collapse whitespace runs left by skipped nodes (e.g. interpolations)
+  let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+  collapsed.trim().to_string()
 }
 
 fn collect_plain_text(node: &RedNode, buf: &mut String) {
-  if node.kind() == SyntaxKind::MdComment {
-    return;
+  match node.kind() {
+    // skip comments and raw interpolation expressions
+    SyntaxKind::MdComment | SyntaxKind::InterpFragment => return,
+    _ => {}
   }
   if let Some(token) = node.as_token() {
     let text = token.text().unwrap_or("");
@@ -92,7 +96,7 @@ fn collect_plain_text(node: &RedNode, buf: &mut String) {
 fn is_delimiter(text: &str) -> bool {
   matches!(
     text,
-    "**" | "*" | "_" | "~~" | "==" | "%%" | "***" | "[" | "]" | "(" | ")" | "!"
+    "**" | "*" | "_" | "~~" | "==" | "%%" | "***" | "[" | "]" | "!"
   )
 }
 

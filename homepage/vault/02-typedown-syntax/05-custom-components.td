@@ -30,6 +30,7 @@ These components are available without any configuration:
 | `toc` | Table of contents for the current page | `[[[toc]]]` |
 | `directory-index` | Index listing of the current directory's children | `[[[directory-index]]]` |
 | `glossary-index` | Alphabetical glossary of all pages | `[[[glossary-index]]]` |
+| `glossary-study` | Full-screen review overlay for glossary entries | used by `glossary-index` |
 | `note` | Note callout | `::: note ... :::` |
 | `tip` | Tip callout | `::: tip ... :::` |
 | `warning` | Warning callout | `::: warning ... :::` |
@@ -138,6 +139,24 @@ Props:
 | `folder` | string | Folder to scan. Same format as fref paths: `/abs`, `./rel`, `../rel`. Defaults to current directory |
 
 See [Setting up flashcards](../01-getting-started/index#flashcards-and-spaced-repetition) for a walkthrough.
+
+### Glossary index
+
+Lists all pages in the current folder alphabetically, grouped by first letter.
+
+You can add `show-review` to show a "Review all" button that opens each entry as a full-screen study overlay with progress tracking stored.
+
+```markdown
+[[[glossary-index]]]
+[[[glossary-index {show-review}]]]
+```
+
+Props:
+
+| Prop | Type | Description |
+| ---- | ---- | ----------- |
+| `mode` | `"informative" | "dense"` | Display mode: rows with excerpt and tags, or compact multi-column links |
+| `show-review` | boolean | Show a "Review all" button that opens the study overlay |
 
 ### Knowledge graph
 

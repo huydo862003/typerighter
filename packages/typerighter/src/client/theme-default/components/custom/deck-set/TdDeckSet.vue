@@ -5,7 +5,7 @@ import {
 import {
   resources,
 } from '@typedown/resources?type=flashcard';
-import TdStudy from './TdStudy.vue';
+import TdFlashcardStudy from './TdFlashcardStudy.vue';
 import type {
   StudyMode,
   CardState,
@@ -259,7 +259,7 @@ onMounted(async () => {
     </p>
 
     <!-- Study overlay -->
-    <TdStudy
+    <TdFlashcardStudy
       v-if="studying"
       :deck-name="studyDeckName"
       :cards="studyCards"

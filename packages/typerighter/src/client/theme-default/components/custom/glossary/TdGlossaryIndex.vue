@@ -7,6 +7,7 @@ import {
   Search,
 } from '@lucide/vue';
 import TdGlossaryRow from './TdGlossaryRow.vue';
+import TdGlossaryStudy from './TdGlossaryStudy.vue';
 import {
   useSiteData, useRoute, useSiteConfig,
 } from '@/client/app';
@@ -17,10 +18,23 @@ import {
 
 const {
   mode = 'informative',
+  showReview = false,
 } = defineProps<{
   /** Informative (rows with excerpt/tags/time) or dense (multi-column links) */
   mode?: 'informative' | 'dense';
+  /** Show the "Review all" button to open the glossary study overlay */
+  showReview?: boolean;
 }>();
+
+const reviewing = ref(false);
+
+function closeReview () {
+  reviewing.value = false;
+}
+
+function openReview () {
+  reviewing.value = true;
+}
 
 const route = useRoute();
 const siteData = useSiteData();
@@ -146,18 +160,34 @@ function groupAlphabetically (items: DirectoryEntry[]): AlphaGroup[] {
 
 <template>
   <div>
-    <div class="td-glossary-filter">
-      <Search
-        :size="14"
-        class="td-glossary-filter-icon"
-      />
-      <input
-        v-model="filterQuery"
-        type="text"
-        class="td-glossary-filter-input"
-        :placeholder="`Filter ${totalCount} entries`"
+    <div class="td-glossary-toolbar">
+      <div class="td-glossary-filter">
+        <Search
+          :size="14"
+          class="td-glossary-filter-icon"
+        />
+        <input
+          v-model="filterQuery"
+          type="text"
+          class="td-glossary-filter-input"
+          :placeholder="`Filter ${totalCount} entries`"
+        >
+      </div>
+      <button
+        v-if="showReview"
+        type="button"
+        class="td-glossary-review-btn"
+        @click="openReview"
       >
+        Review all
+      </button>
     </div>
+
+    <TdGlossaryStudy
+      v-if="reviewing"
+      :items="allItems"
+      @close="closeReview"
+    />
 
     <!-- Filtered results (flat, ranked by relevance) -->
     <template v-if="isFiltering">
@@ -238,17 +268,47 @@ function groupAlphabetically (items: DirectoryEntry[]): AlphaGroup[] {
 </template>
 
 <style scoped>
+/* Toolbar */
+
+.td-glossary-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  margin-bottom: 28px;
+}
+
 /* Filter input */
 
 .td-glossary-filter {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: 8px;
   border: 1px solid var(--color-td-line-soft);
   border-radius: 7px;
   background: var(--color-td-bg);
   padding: 8px 12px;
-  margin-bottom: 20px;
+}
+
+.td-glossary-review-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 7px;
+  border: none;
+  background: var(--color-td-accent);
+  color: #fff;
+  font: inherit;
+  font-size: var(--font-size-td-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.td-glossary-review-btn:hover {
+  opacity: 0.9;
 }
 
 .td-glossary-filter-icon {
@@ -283,11 +343,8 @@ function groupAlphabetically (items: DirectoryEntry[]): AlphaGroup[] {
   align-items: center;
   gap: 10px;
   margin-top: 24px;
+  margin-bottom: 8px;
   padding-bottom: 4px;
-}
-
-.td-glossary-letter-row:first-child {
-  margin-top: 0;
 }
 
 .td-glossary-letter {
@@ -349,6 +406,18 @@ function groupAlphabetically (items: DirectoryEntry[]): AlphaGroup[] {
 @container td-main (width < 56.25rem) {
   .td-glossary-columns {
     column-count: 1;
+  }
+}
+
+@container td-main (width < 40rem) {
+  .td-glossary-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .td-glossary-review-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>
