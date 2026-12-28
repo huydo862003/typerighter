@@ -22,6 +22,11 @@ pub const METHOD_LINK_GRAPH: &str = "typedown_build.link_graph";
 pub const METHOD_CHECK_VAULT: &str = "typedown_build.check_vault";
 pub const METHOD_FORMAT_FILE: &str = "typedown_build.format_file";
 
+/* Benchmark-only methods */
+
+/// Build every content file in the vault (benchmark only)
+pub const METHOD_BENCHMARK_BUILD_ALL: &str = "typedown_benchmark.build_all";
+
 /* JSON-RPC notification names (server -> client) */
 
 pub const NOTIF_CONTENT_BODY_CHANGED: &str = "typedown_build.content_body_changed";

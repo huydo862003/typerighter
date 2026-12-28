@@ -1,3 +1,4 @@
+mod benchmark_build_all;
 mod build_file;
 mod check_vault;
 mod format_file;
@@ -93,6 +94,9 @@ pub(super) fn dispatch_request(
     METHOD_FORMAT_FILE => {
       let params: FilePathParams = parse_params(params)?;
       Ok(serde_json::to_value(format_file::format_file(analysis, &params.file_path)?).unwrap())
+    }
+    METHOD_BENCHMARK_BUILD_ALL => {
+      Ok(serde_json::to_value(benchmark_build_all::benchmark_build_all(analysis)?).unwrap())
     }
     _ => Err(RpcError {
       code: lsp_server::ErrorCode::MethodNotFound as i32,

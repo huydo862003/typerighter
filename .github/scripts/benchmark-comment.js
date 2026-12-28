@@ -95,13 +95,21 @@ function formatComment (current, base, context) {
   // UX: SSG runtime and output sizes (what end users experience)
   const uxRows = [
     renderRow({
-      label: 'Build speed',
-      current: current.ssg_ms_per_page,
-      base: base.ssg_ms_per_page,
-      unit: 'ms/page',
+      label: 'Compiler throughput',
+      current: current.compiler_pages_per_s,
+      base: base.compiler_pages_per_s,
+      unit: 'pages/s',
+      lowerIsBetter: false,
     }),
     renderRow({
-      label: `Build time (${current.pages} pages)`,
+      label: 'SSG throughput',
+      current: current.ssg_pages_per_s,
+      base: base.ssg_pages_per_s,
+      unit: 'pages/s',
+      lowerIsBetter: false,
+    }),
+    renderRow({
+      label: `SSG time (${current.pages} pages)`,
       current: current.ssg_build_s,
       base: base.ssg_build_s,
       unit: 's',

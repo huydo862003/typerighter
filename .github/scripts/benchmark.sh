@@ -67,7 +67,7 @@ strip "$stripped" 2>/dev/null || true
 pnpm --filter typerighter --filter @typerighter/rpc-client --filter @typerighter/rpc-server run build
 
 #
-# 3. SSG build (real-world vault, median of 3 runs)
+# 3. Benchmark vault setup (shared between compiler and SSG steps)
 #
 
 repo_root="$(pwd)"
@@ -76,6 +76,23 @@ cd "$benchmark_vault"
 pnpm --ignore-workspace install --no-frozen-lockfile --allow-build @typerighter/rpc-server --trust-lockfile
 # Override the published typerighter with the locally-built version
 pnpm --ignore-workspace --config.trustLockfile=true link ../../packages/typerighter || true
+
+#
+# 4. Compiler-only build (typedown-rpc, no Vite SSG)
+#    Starts the RPC server, calls benchmark.build_all to exercise the full compiler
+#    pipeline (parse, typecheck, evaluate, HTML export), then shuts down
+#
+
+compiler_result=$(node "$repo_root/.github/scripts/benchmark-compiler.mjs" \
+  "$repo_root/target/release/typedown-rpc" \
+  "$(pwd)")
+
+compiler_build_ms=$(echo "$compiler_result" | jq -r '.ms')
+compiler_file_count=$(echo "$compiler_result" | jq -r '.fileCount')
+
+#
+# 5. SSG build (compiler + Vite rendering, real-world vault)
+#
 
 times=()
 for iteration in 1; do
@@ -93,7 +110,7 @@ ssg_build_ms="${sorted[0]}"
 [ -d dist ] || pnpm build -- --fresh
 
 #
-# 4. Output sizes
+# 6. Output sizes
 #
 
 js_bytes=$(glob_size dist '*.js')
@@ -117,14 +134,16 @@ rpc_server_js=$(file_bytes packages/rpc-server/install.js 2>/dev/null) || rpc_se
 install_bytes=$(( stripped_bytes + typerighter_dist + rpc_client_dist + rpc_server_js ))
 
 #
-# 5. Write GITHUB_OUTPUT
+# 7. Write GITHUB_OUTPUT
 #
 
-output lib_build_s        "$(to_seconds "$lib_build_ms")"
-output binary_kb          "$(to_kb "$(file_bytes "$binary")")"
-output binary_stripped_kb  "$(to_kb "$(file_bytes "$stripped")")"
-output ssg_build_s        "$(to_seconds "$ssg_build_ms")"
-output ssg_ms_per_page    "$(echo "scale=1; $ssg_build_ms / $page_count" | bc)"
+output lib_build_s            "$(to_seconds "$lib_build_ms")"
+output binary_kb              "$(to_kb "$(file_bytes "$binary")")"
+output binary_stripped_kb     "$(to_kb "$(file_bytes "$stripped")")"
+output compiler_build_s       "$(to_seconds "$compiler_build_ms")"
+output compiler_pages_per_s   "$(echo "scale=0; $compiler_file_count * 1000 / $compiler_build_ms" | bc)"
+output ssg_build_s            "$(to_seconds "$ssg_build_ms")"
+output ssg_pages_per_s        "$(echo "scale=0; $page_count * 1000 / $ssg_build_ms" | bc)"
 output total_size_kb      "$(to_kb "$total_bytes")"
 output js_kb              "$(to_kb "$js_bytes")"
 output js_gz_kb           "$(to_kb "$js_gz_bytes")"

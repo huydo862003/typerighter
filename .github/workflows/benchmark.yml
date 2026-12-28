@@ -43,8 +43,10 @@ jobs:
             --arg binary_kb "${{ steps.bench.outputs.binary_kb }}" \
             --arg binary_stripped_kb "${{ steps.bench.outputs.binary_stripped_kb }}" \
             --arg install_kb "${{ steps.bench.outputs.install_kb }}" \
+            --arg compiler_build_s "${{ steps.bench.outputs.compiler_build_s }}" \
+            --arg compiler_pages_per_s "${{ steps.bench.outputs.compiler_pages_per_s }}" \
             --arg ssg_build_s "${{ steps.bench.outputs.ssg_build_s }}" \
-            --arg ssg_ms_per_page "${{ steps.bench.outputs.ssg_ms_per_page }}" \
+            --arg ssg_pages_per_s "${{ steps.bench.outputs.ssg_pages_per_s }}" \
             --arg total_size_kb "${{ steps.bench.outputs.total_size_kb }}" \
             --arg js_kb "${{ steps.bench.outputs.js_kb }}" \
             --arg js_gz_kb "${{ steps.bench.outputs.js_gz_kb }}" \
@@ -90,8 +92,10 @@ jobs:
             --arg binary_kb "${{ steps.bench.outputs.binary_kb }}" \
             --arg binary_stripped_kb "${{ steps.bench.outputs.binary_stripped_kb }}" \
             --arg install_kb "${{ steps.bench.outputs.install_kb }}" \
+            --arg compiler_build_s "${{ steps.bench.outputs.compiler_build_s }}" \
+            --arg compiler_pages_per_s "${{ steps.bench.outputs.compiler_pages_per_s }}" \
             --arg ssg_build_s "${{ steps.bench.outputs.ssg_build_s }}" \
-            --arg ssg_ms_per_page "${{ steps.bench.outputs.ssg_ms_per_page }}" \
+            --arg ssg_pages_per_s "${{ steps.bench.outputs.ssg_pages_per_s }}" \
             --arg total_size_kb "${{ steps.bench.outputs.total_size_kb }}" \
             --arg js_kb "${{ steps.bench.outputs.js_kb }}" \
             --arg js_gz_kb "${{ steps.bench.outputs.js_gz_kb }}" \
@@ -165,7 +169,10 @@ jobs:
           make_badge "size" "${TOTAL_KB} KB (binary + JS gzip)" "blue" \
             > .github/badges/total-size.json
 
-          make_badge "build" "$(echo "$DATA" | jq -r '.ssg_ms_per_page') ms/page" "green" \
+          make_badge "typedown" "$(echo "$DATA" | jq -r '.compiler_pages_per_s') pages/s" "green" \
+            > .github/badges/compiler-speed.json
+
+          make_badge "ssg" "$(echo "$DATA" | jq -r '.ssg_pages_per_s') pages/s" "green" \
             > .github/badges/build-speed.json
 
           # Detailed badges for package READMEs

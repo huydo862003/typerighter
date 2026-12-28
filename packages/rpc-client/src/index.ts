@@ -192,6 +192,12 @@ export interface TdComponentResourceEntry {
   fields: Record<string, string>;
 }
 
+/** Result of typedown_benchmark.build_all - benchmark use only */
+export interface TdBenchmarkBuildAllResult {
+  fileCount: number;
+  resources: TdBuiltResource[];
+}
+
 export interface TdLinkGraph {
   nodes: TdLinkGraphNode[];
   edges: TdLinkGraphEdge[];
@@ -229,6 +235,10 @@ const METHOD_GET_CONFIG = 'typedown_build.get_config';
 const METHOD_LINK_GRAPH = 'typedown_build.link_graph';
 const METHOD_CHECK_VAULT = 'typedown_build.check_vault';
 const METHOD_FORMAT_FILE = 'typedown_build.format_file';
+
+/* Benchmark-only method names */
+
+const METHOD_BENCHMARK_BUILD_ALL = 'typedown_benchmark.build_all';
 
 const NOTIF_CONTENT_BODY_CHANGED = 'typedown_build.content_body_changed';
 const NOTIF_CONTENT_METADATA_CHANGED = 'typedown_build.content_metadata_changed';
@@ -324,6 +334,11 @@ export class RpcClient {
 
   formatFile (path: string): Promise<TdFormatResult> {
     return this.rpc.sendRequest(METHOD_FORMAT_FILE, { filePath: path });
+  }
+
+  /** Build every content file in the vault. Benchmark use only - not for production. */
+  benchmarkBuildAll (): Promise<TdBenchmarkBuildAllResult> {
+    return this.rpc.sendRequest(METHOD_BENCHMARK_BUILD_ALL, {});
   }
 
   /* Notification handlers, server pushes these when FS changes are detected */
