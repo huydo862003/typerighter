@@ -1,6 +1,15 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.76.1] - 2026-12-29
+
+### Performance
+
+- crates/typedown-lang, packages/typerighter
+  - Optimize ssg rendering
+  - Intern short strings, avoid interning long strings
+  - Cache nodes/tokens' hashes
+
 ## [0.76.0] - 2026-12-27
 
 - crates/typedown-lang, packages/typerighter

@@ -1,9 +1,22 @@
+## [0.76.1] - 2026-12-29
+
+### Performance
+
+- crates/typedown-lang, packages/typerighter
+  - Optimize ssg rendering
+  - Intern short strings, avoid interning long strings
+  - Cache nodes/tokens' hashes
+
 ## [0.76.0] - 2026-12-27
+
+### Added
 
 - crates/typedown-lang, packages/typerighter
   - Support review mode for glossary index
 
 ## [0.75.6] - 2026-12-25
+
+### Fixed
 
 - crates/typedown-lang
   - Formatter and linter should flag extra indent
@@ -11,20 +24,28 @@
 
 ## [0.75.5] - 2026-12-21
 
+### Added
+
 - packages/typerighter
   - Support :emoji: shortcodes for emojis
 
 ## [0.75.4] - 2026-12-20
+
+### Fixed
 
 - packages/typerighter
   - Fix margin of image preview in frontmatter
 
 ## [0.75.3] - 2026-12-15
 
+### Fixed
+
 - editors/vscode
   - Preview panel not respecting project root
 
 ## [0.75.2] - 2026-12-15
+
+### Fixed
 
 - editors/vscode
   - Preview panel not respecting base path
@@ -72,10 +93,14 @@
 
 ## [0.74.0] - 2026-12-08
 
+### Added
+
 - packages/typerighter, crates/typedown-lang
   - Allow deep links to pdf
 
 ## [0.73.3] - 2026-12-08
+
+### Fixed
 
 - packages/typerighter
   - Text selection should cover full text in pdf viewer
