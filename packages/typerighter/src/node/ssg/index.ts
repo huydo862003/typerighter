@@ -228,6 +228,8 @@ export async function buildSite (
           outDir: ssrOutDirectory,
           ssr: ssrEntryPath,
           emptyOutDir: true,
+          minify: false,
+          sourcemap: false,
         },
       }),
     ]);
