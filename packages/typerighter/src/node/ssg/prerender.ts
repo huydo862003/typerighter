@@ -101,6 +101,28 @@ export async function prerenderHtmlPages (
   }
 }
 
+// Pre-create all unique output directories so individual writes can skip mkdir
+async function ensureOutputDirectories (
+  outDirectory: string,
+  pageRoutes: string[],
+): Promise<void> {
+  const directories = new Set<string>();
+
+  for (const route of pageRoutes) {
+    const fileName =
+      route === '/' ? 'index.html' : `${stripLeadingSlash(route)}.html`;
+
+    directories.add(path.dirname(path.join(outDirectory, fileName)));
+  }
+
+  await Promise.all(
+    [...directories].map((directory) =>
+      fs.mkdir(directory, {
+        recursive: true,
+      })),
+  );
+}
+
 // Single-threaded rendering for small vaults
 async function prerenderSingleThread (
   context: PrerenderContext,
@@ -111,6 +133,8 @@ async function prerenderSingleThread (
   const render = await ssrModule.createRenderer();
   const totalPages = context.pageRoutes.length;
   let rendered = 0;
+
+  await ensureOutputDirectories(context.outDir, context.pageRoutes);
 
   for (const pageRoute of context.pageRoutes) {
     const result = await render(pageRoute);
@@ -143,9 +167,6 @@ async function prerenderSingleThread (
       : `${stripLeadingSlash(pageRoute)}.html`;
     const filepath = path.join(context.outDir, fileName);
 
-    await fs.mkdir(path.dirname(filepath), {
-      recursive: true,
-    });
     await fs.writeFile(filepath, html);
 
     rendered++;
@@ -180,14 +201,13 @@ async function prerenderWithWorkers (
   const totalPages = context.pageRoutes.length;
 
   try {
+    await ensureOutputDirectories(context.outDir, context.pageRoutes);
+
     await Promise.all(
       context.pageRoutes.map(async (pageRoute) => {
         const result = await pool.run(pageRoute);
         const filepath = path.join(context.outDir, result.fileName);
 
-        await fs.mkdir(path.dirname(filepath), {
-          recursive: true,
-        });
         await fs.writeFile(filepath, result.html);
 
         rendered++;
