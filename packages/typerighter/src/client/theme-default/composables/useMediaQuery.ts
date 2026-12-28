@@ -2,9 +2,9 @@ import {
   ref, onMounted, onUnmounted,
 } from 'vue';
 
-// returns false on SSR - only reflects actual match after mount
+// returns false on SSR - reads real value synchronously on client to avoid flash
 export function useMediaQuery (query: string) {
-  const matches = ref(false);
+  const matches = ref(typeof window === 'undefined' ? false : window.matchMedia(query).matches);
   let mediaQuery: MediaQueryList | undefined = undefined;
 
   function handleChange (event: MediaQueryListEvent): void {

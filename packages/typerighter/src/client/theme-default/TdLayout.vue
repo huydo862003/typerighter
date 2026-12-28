@@ -21,6 +21,7 @@ import {
 import {
   Content,
 } from '../app/components/Content';
+import ClientOnly from './components/utils/ClientOnly.vue';
 import TdBrandIcon from './components/TdBrandIcon.vue';
 import TdButton from './components/TdButton.vue';
 import TdContentNav from './components/TdContentNav.vue';
@@ -552,17 +553,19 @@ useGlobalHotkey([
               v-model:active="menuSearchActive"
               @select="closeMenu"
             />
-            <nav
-              v-if="!menuSearchActive"
-              class="pt-4"
-              aria-label="Site navigation"
-            >
-              <TdSkeleton v-if="!siteDataReady" />
-              <TdContentNav
-                v-else
-                :tree="siteData.contentTree"
-              />
-            </nav>
+            <ClientOnly>
+              <nav
+                v-if="!menuSearchActive"
+                class="pt-4"
+                aria-label="Site navigation"
+              >
+                <TdSkeleton v-if="!siteDataReady" />
+                <TdContentNav
+                  v-else
+                  :tree="siteData.contentTree"
+                />
+              </nav>
+            </ClientOnly>
           </aside>
         </Transition>
 
@@ -590,11 +593,16 @@ useGlobalHotkey([
                 class="td-sidebar-search"
                 @open-palette="openPalette"
               />
-              <TdSidebarNav
-                :tree="siteData.contentTree"
-                :search-active="sidebarSearchActive"
-                :ready="siteDataReady"
-              />
+              <ClientOnly>
+                <TdSidebarNav
+                  :tree="siteData.contentTree"
+                  :search-active="sidebarSearchActive"
+                  :ready="siteDataReady"
+                />
+                <template #fallback>
+                  <TdSkeleton />
+                </template>
+              </ClientOnly>
               <slot name="sidebar-bottom" />
             </div>
             <!-- Do not use v-if-else to avoid flashes on first render -->
@@ -602,10 +610,12 @@ useGlobalHotkey([
               :style="collapsedSidebarVisibilityStyle"
               class="flex-1"
             >
-              <TdSidebarIcons
-                :tree="siteData.contentTree"
-                @search="expandAndFocusSearch"
-              />
+              <ClientOnly>
+                <TdSidebarIcons
+                  :tree="siteData.contentTree"
+                  @search="expandAndFocusSearch"
+                />
+              </ClientOnly>
             </div>
             <button
               class="td-sidebar-collapse-btn"
@@ -712,7 +722,7 @@ useGlobalHotkey([
                 </div>
                 <slot name="doc-content-after" />
                 <div class="td-content-footer">
-                  <TdPreviousNext />
+                  <ClientOnly><TdPreviousNext /></ClientOnly>
                   <a
                     v-if="siteConfig.repo && page.filepath"
                     :href="editPageUrl(page.filepath)"
@@ -969,10 +979,16 @@ useGlobalHotkey([
   color: var(--color-td-accent);
 }
 
-/* Menu button: hidden above 900px */
+/* Menu button: only visible below the drawer breakpoint */
 
-.td-menu-button {
+:deep(.td-menu-button) {
   display: none;
+}
+
+@media (width < 64rem) {
+  :deep(.td-menu-button) {
+    display: inline-flex;
+  }
 }
 
 /* Sidebar: static column above 900px */
@@ -1174,10 +1190,6 @@ useGlobalHotkey([
 @container td-main (width < 64rem) {
   .td-header {
     padding: 0 16px;
-  }
-
-  .td-menu-button {
-    display: inline-flex;
   }
 
   .td-sidebar-left {
