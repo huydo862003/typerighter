@@ -5,7 +5,6 @@ pub(super) use crate::tests::utils::typecheck::{
 };
 
 use std::collections::HashMap;
-use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_obj_typ;

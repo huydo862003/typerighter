@@ -16,7 +16,6 @@ use typedown_lang::db::utils::get_mapping_schema_name;
 use typedown_lang::syntax::ast::{AstNode, Expr, SourceFile};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
-use typedown_types::istr::IStr;
 
 use crate::core::analysis::Analysis;
 use crate::core::utils::ast::{find_ancestor, is_in_mapping_value_position, node_at_offset};

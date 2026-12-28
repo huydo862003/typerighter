@@ -48,11 +48,7 @@ impl<'db> TdStaticTyp<'db> for TdFreeVariableTyp<'db> {
       .unwrap_or_default()
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.resolve_bound(db)?.lookup_field_typ(db, name)
   }
 

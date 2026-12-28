@@ -6,7 +6,6 @@
 use std::collections::BTreeMap;
 
 use ambassador::delegatable_trait;
-use typedown_types::istr::IStr;
 
 use super::func::TdFuncObj;
 use super::typecheck::validate_typ_params;
@@ -106,19 +105,11 @@ pub trait TdStaticTyp<'x0> {
     BTreeMap::new()
   }
 
-  fn get_owned_field_typ(
-    &self,
-    db: &'x0 TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'x0>> {
+  fn get_owned_field_typ(&self, db: &'x0 TypedownDatabase, name: &str) -> Option<TdTypEnum<'x0>> {
     self.get_fields(db).get(name)?.resolve(db)
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'x0 TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'x0>> {
+  fn lookup_field_typ(&self, db: &'x0 TypedownDatabase, name: &str) -> Option<TdTypEnum<'x0>> {
     if let Some(field) = self.get_owned_field_typ(db, name) {
       return Some(field);
     }
@@ -134,8 +125,7 @@ pub trait TdStaticTyp<'x0> {
     db: &'x0 TypedownDatabase,
     _key_typ: &TdTypEnum<'x0>,
   ) -> Option<FuncSignature<'x0>> {
-    if let Some(TdTypEnum::TdFuncTyp(func)) = self.lookup_field_typ(db, PROTOCOL_INDEX)
-    {
+    if let Some(TdTypEnum::TdFuncTyp(func)) = self.lookup_field_typ(db, PROTOCOL_INDEX) {
       return Some(func.value(db).signature);
     }
     None

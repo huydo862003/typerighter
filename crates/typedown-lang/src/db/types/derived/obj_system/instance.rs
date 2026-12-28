@@ -56,11 +56,7 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
     }
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.resolve_to_typ(db)?.lookup_field_typ(db, name)
   }
 

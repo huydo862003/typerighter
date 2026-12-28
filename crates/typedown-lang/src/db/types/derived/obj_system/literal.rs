@@ -51,11 +51,7 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
     self.underlying_typ(db).get_fields(db)
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.underlying_typ(db).lookup_field_typ(db, name)
   }
 

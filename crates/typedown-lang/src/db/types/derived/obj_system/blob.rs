@@ -31,11 +31,7 @@ impl<'db> TdStaticTyp<'db> for TdBlobTyp<'db> {
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }
-  fn get_owned_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn get_owned_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     match name {
       "format" => Some(get_string_typ(db).get().into()),
       _ => None,

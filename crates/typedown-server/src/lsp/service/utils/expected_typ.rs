@@ -14,7 +14,6 @@ use typedown_lang::db::utils::get_mapping_schema_name;
 use typedown_lang::syntax::ast::{AstNode, Expr, YamlMappingEntry};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
-use typedown_types::istr::IStr;
 
 use crate::core::utils::ast::{
   find_ancestor, get_last_child_ending_before, get_nearest_expr_ancestor,

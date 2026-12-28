@@ -91,9 +91,7 @@ mod tests {
     let db = make_db();
     let obj_typ = get_obj_typ(&db).get();
 
-    let to_string_typ = obj_typ
-      .lookup_field_typ(&db, "to_string")
-      .unwrap();
+    let to_string_typ = obj_typ.lookup_field_typ(&db, "to_string").unwrap();
     let expected_signature = FuncSignature::new(
       &db,
       None,

@@ -25,11 +25,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     parts.join(" | ")
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     let mut field_types = vec![];
     for member in self.value(db).members.clone() {
       let resolved = member.resolve(db)?;

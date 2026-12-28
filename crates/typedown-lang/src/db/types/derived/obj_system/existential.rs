@@ -73,11 +73,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .unwrap_or_default()
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self
       .value(db)
       .body
@@ -173,11 +169,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
       .unwrap_or_default()
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.resolve_bound(db)?.lookup_field_typ(db, name)
   }
 
@@ -254,10 +246,7 @@ mod tests {
       existential_typ.lookup_field_typ(&db, "title"),
       Some(string_typ.clone())
     );
-    assert_eq!(
-      existential_typ.lookup_field_typ(&db, "nonexistent"),
-      None
-    );
+    assert_eq!(existential_typ.lookup_field_typ(&db, "nonexistent"), None);
 
     let fields_map = existential_typ.get_fields(&db);
     assert!(fields_map.contains_key(&IStr::new("title")));

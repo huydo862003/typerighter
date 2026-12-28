@@ -36,10 +36,7 @@ fn free_variable_should_delegate_field_lookup_to_upper_bound() {
     free_variable.lookup_field_typ(&db, "name"),
     Some(string_typ)
   );
-  assert_eq!(
-    free_variable.lookup_field_typ(&db, "nonexistent"),
-    None
-  );
+  assert_eq!(free_variable.lookup_field_typ(&db, "nonexistent"), None);
 }
 
 /* instantiation site identity */

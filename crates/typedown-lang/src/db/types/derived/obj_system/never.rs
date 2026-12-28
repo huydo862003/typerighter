@@ -29,11 +29,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
     "never".to_string()
   }
 
-  fn lookup_field_typ(
-    &self,
-    db: &'db TypedownDatabase,
-    _name: &str,
-  ) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: &str) -> Option<TdTypEnum<'db>> {
     Some(get_never_typ(db).get().into())
   }
 
@@ -78,7 +74,6 @@ mod tests {
   use super::*;
   use crate::db::derived::get_builtin_typs::get_number_typ;
   use crate::db::{QueryStorage, TypedownDatabase};
-  use typedown_types::istr::IStr;
 
   fn make_db() -> TypedownDatabase {
     TypedownDatabase {
