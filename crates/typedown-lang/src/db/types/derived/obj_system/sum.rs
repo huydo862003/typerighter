@@ -25,7 +25,11 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     parts.join(" | ")
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(
+    &self,
+    db: &'db TypedownDatabase,
+    name: &str,
+  ) -> Option<TdTypEnum<'db>> {
     let mut field_types = vec![];
     for member in self.value(db).members.clone() {
       let resolved = member.resolve(db)?;
@@ -126,6 +130,7 @@ mod tests {
   use crate::db::types::derived::obj_system::TdProductTyp;
   use crate::db::{QueryStorage, TypedownDatabase};
   use std::collections::BTreeMap;
+  use typedown_types::istr::IStr;
 
   fn make_db() -> TypedownDatabase {
     TypedownDatabase {
@@ -143,11 +148,11 @@ mod tests {
     let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let mut fields1 = BTreeMap::new();
-    fields1.insert("val".to_string(), LazyTyp::eager(string_typ.clone()));
+    fields1.insert(IStr::new("val"), LazyTyp::eager(string_typ.clone()));
     let struct1: TdTypEnum = TdProductTyp::new(&db, None, fields1).into();
 
     let mut fields2 = BTreeMap::new();
-    fields2.insert("val".to_string(), LazyTyp::eager(number_typ.clone()));
+    fields2.insert(IStr::new("val"), LazyTyp::eager(number_typ.clone()));
     let struct2: TdTypEnum = TdProductTyp::new(&db, None, fields2).into();
 
     let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]).get();
@@ -172,11 +177,11 @@ mod tests {
     let number_typ: TdTypEnum = get_number_typ(&db).get().into();
 
     let mut fields1 = BTreeMap::new();
-    fields1.insert("val".to_string(), LazyTyp::eager(string_typ));
+    fields1.insert(IStr::new("val"), LazyTyp::eager(string_typ));
     let struct1: TdTypEnum = TdProductTyp::new(&db, None, fields1).into();
 
     let mut fields2 = BTreeMap::new();
-    fields2.insert("other".to_string(), LazyTyp::eager(number_typ));
+    fields2.insert(IStr::new("other"), LazyTyp::eager(number_typ));
     let struct2: TdTypEnum = TdProductTyp::new(&db, None, fields2).into();
 
     let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]).get();

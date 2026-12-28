@@ -55,12 +55,12 @@ impl SyntaxToken {
 
   #[inline(always)]
   pub fn bytes(&self) -> &[u8] {
-    unsafe { (*self.0).text.as_bytes() }
+    unsafe { (&*self.0).text.as_bytes() }
   }
 
   #[inline(always)]
   pub fn text_len(&self) -> usize {
-    unsafe { (&(*self.0).text).len() }
+    unsafe { (&*self.0).text.len() }
   }
 }
 

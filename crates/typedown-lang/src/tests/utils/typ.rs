@@ -4,6 +4,7 @@ use crate::db::TypedownDatabase;
 use crate::db::types::derived::obj_system::TdStaticTyp;
 use crate::db::types::{LitValue, TdTypEnum, TypFn, TypResult};
 use crate::tests::utils::diagnostic::format_diagnostics;
+use typedown_types::istr::IStr;
 
 pub fn format_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
   fn format_typ_inner(db: &TypedownDatabase, typ: &TdTypEnum, depth: usize) -> String {
@@ -121,7 +122,7 @@ pub fn format_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
       TdTypEnum::TdSchemaTyp(schema) => {
         let name = schema.value(db).name.clone();
         if name == "node_set"
-          && let Some(to_list) = schema.value(db).vtable.get("to_list")
+          && let Some(to_list) = schema.value(db).vtable.get(&IStr::new("to_list"))
           && let Some(ret) = to_list
             .value(db)
             .signature

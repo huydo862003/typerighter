@@ -679,6 +679,7 @@ mod tests {
   use crate::db::{QueryStorage, TypedownDatabase};
   use crate::tests::utils::fixture::load_local_vault;
   use std::collections::BTreeMap;
+  use typedown_types::istr::IStr;
 
   fn make_db() -> TypedownDatabase {
     TypedownDatabase {
@@ -1369,7 +1370,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )
@@ -1378,7 +1379,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )
@@ -1393,7 +1394,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )
@@ -1415,7 +1416,7 @@ mod tests {
     let expected_typ: TdTypEnum = TdProductTyp::new(
       &db,
       None,
-      BTreeMap::from([("name".to_string(), LazyTyp::eager(nullable_string))]),
+      BTreeMap::from([(IStr::new("name"), LazyTyp::eager(nullable_string))]),
     )
     .into();
     let actual_typ: TdTypEnum = TdProductTyp::new(&db, None, BTreeMap::new()).into();
@@ -1429,7 +1430,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )
@@ -1438,7 +1439,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_number_typ(&db).get().into()),
       )]),
     )
@@ -1454,7 +1455,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )
@@ -1464,11 +1465,11 @@ mod tests {
       None,
       BTreeMap::from([
         (
-          "name".to_string(),
+          IStr::new("name"),
           LazyTyp::eager(get_string_typ(&db).get().into()),
         ),
         (
-          "age".to_string(),
+          IStr::new("age"),
           LazyTyp::eager(get_number_typ(&db).get().into()),
         ),
       ]),
@@ -1490,7 +1491,7 @@ mod tests {
       make_property_descriptors(
         &db,
         BTreeMap::from([(
-          "name".to_string(),
+          IStr::new("name"),
           LazyTyp::eager(get_string_typ(&db).get().into()),
         )]),
       ),
@@ -1503,7 +1504,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )
@@ -1525,7 +1526,7 @@ mod tests {
       make_property_descriptors(
         &db,
         BTreeMap::from([(
-          "name".to_string(),
+          IStr::new("name"),
           LazyTyp::eager(get_string_typ(&db).get().into()),
         )]),
       ),
@@ -1538,7 +1539,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        "name".to_string(),
+        IStr::new("name"),
         LazyTyp::eager(get_string_typ(&db).get().into()),
       )]),
     )

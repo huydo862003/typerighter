@@ -107,9 +107,7 @@ pub struct YamlMappingEntry(RedNode);
 impl YamlMappingEntry {
   /// Return the key of this mapping entry
   pub fn key(&self) -> Option<String> {
-    self
-      .key_node()
-      .map(|value| value.text())
+    self.key_node().map(|value| value.text())
   }
 
   /// Return the key CST node of this mapping entry

@@ -11,3 +11,4 @@ authors = ["Huy-DNA <huydo862003@gmail.com>"]
 unescaper = "0.2"
 html-escape = "0.3"
 num_enum = "0.7"
+lasso = { version = "0.7", features = ["multi-threaded"] }

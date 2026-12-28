@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use typedown_incremental::query_derived;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::typecheck::validate_typ_params;
@@ -101,7 +102,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
       let key_obj = pair.get(db, 0)?;
       let key_string = key_obj.as_td_string_obj()?.value(db).value.clone();
       let value = pair.get(db, 1)?;
-      entries.insert(key_string, Either::Right(value));
+      entries.insert(IStr::new(&key_string), Either::Right(value));
     }
     Some(TdDictObj::new(db, entries).into())
   }
@@ -230,7 +231,7 @@ impl<'db> TdDictTyp<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct TdDictObj<'db> {
-  pub entries: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
+  pub entries: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
 }
 
 // Hash entry count + keys only, skip values to avoid deep recursion

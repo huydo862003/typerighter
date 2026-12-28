@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use super::super::utils::{create_test_mapping, format_typ, generalize_free_variables};
 use crate::db::derived::get_builtin_typs::{get_number_typ, get_obj_typ};
@@ -21,7 +22,7 @@ fn generalize_product_should_replace_free_variable_with_bound() {
   let product: TdTypEnum = TdProductTyp::new(
     &db,
     None,
-    BTreeMap::from([("name".to_string(), LazyTyp::eager(free_variables[0].into()))]),
+    BTreeMap::from([(IStr::new("name"), LazyTyp::eager(free_variables[0].into()))]),
   )
   .into();
 
@@ -104,10 +105,10 @@ fn generalize_should_skip_unmapped_free_variable() {
     None,
     BTreeMap::from([
       (
-        "mapped".to_string(),
+        IStr::new("mapped"),
         LazyTyp::eager(free_variables[0].into()),
       ),
-      ("unmapped".to_string(), LazyTyp::eager(other_free.into())),
+      (IStr::new("unmapped"), LazyTyp::eager(other_free.into())),
     ]),
   )
   .into();
@@ -129,8 +130,8 @@ fn generalize_mixed_product_should_replace_only_free_variables() {
     &db,
     None,
     BTreeMap::from([
-      ("name".to_string(), LazyTyp::eager(free_variables[0].into())),
-      ("age".to_string(), LazyTyp::eager(number_typ)),
+      (IStr::new("name"), LazyTyp::eager(free_variables[0].into())),
+      (IStr::new("age"), LazyTyp::eager(number_typ)),
     ]),
   )
   .into();

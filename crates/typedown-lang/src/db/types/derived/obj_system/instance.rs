@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -55,25 +56,29 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
     }
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(
+    &self,
+    db: &'db TypedownDatabase,
+    name: &str,
+  ) -> Option<TdTypEnum<'db>> {
     self.resolve_to_typ(db)?.lookup_field_typ(db, name)
   }
 
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .resolve_to_typ(db)
       .map(|typ| typ.get_fields(db))
       .unwrap_or_default()
   }
 
-  fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdFuncObj<'db>> {
+  fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     self
       .resolve_to_typ(db)
       .map(|typ| typ.runtime_vtable(db))
       .unwrap_or_default()
   }
 
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .resolve_to_typ(db)
       .map(|typ| typ.static_vtable(db))

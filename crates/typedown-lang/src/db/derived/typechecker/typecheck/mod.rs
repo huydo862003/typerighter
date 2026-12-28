@@ -25,6 +25,7 @@ use crate::syntax::ast::{
 };
 use crate::syntax::red::RedNode;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 mod schema;
 
@@ -322,7 +323,7 @@ fn check_mapping_fields<'db>(
     }
     if let Some(builtin_typ) = TdSchemaTyp::builtin_field_typ(db, key) {
       declared_fields
-        .entry(key.clone())
+        .entry(IStr::new(key))
         .or_insert_with(|| LazyTyp::eager(builtin_typ));
     }
   }
@@ -347,7 +348,7 @@ fn check_mapping_fields<'db>(
       continue;
     }
 
-    if let Some(field_lazy) = declared_fields.get(key) {
+    if let Some(field_lazy) = declared_fields.get(key.as_str()) {
       if let Some(field_typ) = field_lazy.resolve(db) {
         // Recursively typecheck the field value
         let typecheck_result = typecheck(db, value_node.clone()).get();
@@ -424,11 +425,11 @@ fn check_mapping_fields<'db>(
     .unwrap_or_default();
 
   // Fields with defaults or computed values can be omitted
-  let optional_fields: HashSet<String> = schema_descriptors
+  let optional_fields: HashSet<&str> = schema_descriptors
     .iter()
     .filter_map(|(key, descriptor)| {
       if descriptor.default_value.is_some() || descriptor.computed_func.is_some() {
-        Some(key.clone())
+        Some(key.as_str())
       } else {
         None
       }
@@ -436,14 +437,17 @@ fn check_mapping_fields<'db>(
     .collect();
 
   for (field_name, field_lazy) in declared_fields {
+    let field_str = field_name.as_str();
     let is_optional = field_lazy
       .resolve(db)
       .is_some_and(|typ| is_nullable(db, &typ))
-      || optional_fields.contains(&field_name);
-    if !is_optional && !present_keys.contains(field_name.as_str()) {
+      || optional_fields.contains(field_str);
+    if !is_optional && !present_keys.contains(field_str) {
       diagnostics.push(
-        TdDiagnosticKind::MissingRequiredField { field: field_name }
-          .into_error(trimmed_offset, trimmed_offset + trimmed_len),
+        TdDiagnosticKind::MissingRequiredField {
+          field: field_name.as_str().to_string(),
+        }
+        .into_error(trimmed_offset, trimmed_offset + trimmed_len),
       );
     }
   }

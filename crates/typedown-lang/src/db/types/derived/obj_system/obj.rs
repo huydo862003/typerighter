@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -23,7 +24,7 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
     None
   }
 
-  fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdFuncObj<'db>> {
+  fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     let mut result = BTreeMap::new();
     let signature = FuncSignature::new(
       db,
@@ -37,11 +38,11 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
       signature,
       FuncKind::Native(NativeFuncKind::ToStringMethod),
     );
-    result.insert(BUILTIN_TO_STRING.to_string(), to_string_fn);
+    result.insert(IStr::new(BUILTIN_TO_STRING), to_string_fn);
     result
   }
 
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     let mut result = BTreeMap::new();
     let signature = FuncSignature::new(
       db,
@@ -50,7 +51,7 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
       LazyTyp::eager(get_string_typ(db).get().into()),
     );
     let func_type = get_func_typ(db, signature).get().into();
-    result.insert(BUILTIN_TO_STRING.to_string(), func_type);
+    result.insert(IStr::new(BUILTIN_TO_STRING), func_type);
     result
   }
 }
@@ -90,7 +91,9 @@ mod tests {
     let db = make_db();
     let obj_typ = get_obj_typ(&db).get();
 
-    let to_string_typ = obj_typ.lookup_field_typ(&db, "to_string").unwrap();
+    let to_string_typ = obj_typ
+      .lookup_field_typ(&db, "to_string")
+      .unwrap();
     let expected_signature = FuncSignature::new(
       &db,
       None,

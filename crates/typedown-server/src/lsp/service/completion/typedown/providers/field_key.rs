@@ -157,13 +157,13 @@ fn collect_field_completions_from_typ(
   let fields = typ.get_fields(db);
   let mut items: Vec<CompletionItem> = fields
     .iter()
-    .filter(|(field, _)| !existing.iter().any(|key| key == *field))
+    .filter(|(field, _)| !existing.iter().any(|key| *field == key.as_str()))
     .map(|(field, lazy)| {
       let optional = lazy.resolve(db).is_some_and(|typ| is_nullable(db, &typ));
       let detail = if optional { "optional" } else { "required" };
 
       CompletionItem {
-        label: field.clone(),
+        label: field.to_string(),
         kind: Some(CompletionItemKind::FIELD),
         detail: Some(detail.to_string()),
         sort_text: Some(format!("{}{}", if optional { "1" } else { "0" }, field)),

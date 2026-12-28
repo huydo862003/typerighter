@@ -1,6 +1,7 @@
 //! Type inference primitives: binding inference and bound variable substitution
 
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use hashbrown::HashMap;
 
@@ -146,7 +147,7 @@ pub(crate) fn substitute_bound_variables<'db>(
       get_sum_typ(db, new_members).get().into()
     }
     TdTypEnum::TdProductTyp(product) => {
-      let new_fields: BTreeMap<String, LazyTyp<'db>> = product
+      let new_fields: BTreeMap<IStr, LazyTyp<'db>> = product
         .value(db)
         .fields
         .clone()
@@ -185,7 +186,7 @@ pub(crate) fn substitute_bound_variables<'db>(
       if !has_variables {
         return typ.clone();
       }
-      let new_vtable: BTreeMap<String, TdFuncObj<'db>> = vtable
+      let new_vtable: BTreeMap<IStr, TdFuncObj<'db>> = vtable
         .into_iter()
         .map(|(name, func)| {
           let signature = func.value(db).signature;
@@ -218,8 +219,12 @@ pub(crate) fn substitute_bound_variables<'db>(
             .unwrap_or(signature.value(db).ret.clone());
           let new_signature =
             FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret);
-          let new_func =
-            TdFuncObj::new(db, name.clone(), new_signature, func.value(db).func.clone());
+          let new_func = TdFuncObj::new(
+            db,
+            name.as_str().to_string(),
+            new_signature,
+            func.value(db).func.clone(),
+          );
           (name, new_func)
         })
         .collect();
@@ -433,7 +438,7 @@ pub fn substitute_variables<'db>(
       get_sum_typ(db, new_members).get().into()
     }
     TdTypEnum::TdProductTyp(product) => {
-      let new_fields: BTreeMap<String, LazyTyp<'db>> = product
+      let new_fields: BTreeMap<IStr, LazyTyp<'db>> = product
         .value(db)
         .fields
         .clone()
@@ -472,7 +477,7 @@ pub fn substitute_variables<'db>(
       if !has_variables {
         return typ.clone();
       }
-      let new_vtable: BTreeMap<String, TdFuncObj<'db>> = vtable
+      let new_vtable: BTreeMap<IStr, TdFuncObj<'db>> = vtable
         .into_iter()
         .map(|(name, func)| {
           let signature = func.value(db).signature;
@@ -495,8 +500,12 @@ pub fn substitute_variables<'db>(
             .unwrap_or(signature.value(db).ret.clone());
           let new_signature =
             FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret);
-          let new_func =
-            TdFuncObj::new(db, name.clone(), new_signature, func.value(db).func.clone());
+          let new_func = TdFuncObj::new(
+            db,
+            name.as_str().to_string(),
+            new_signature,
+            func.value(db).func.clone(),
+          );
           (name, new_func)
         })
         .collect();

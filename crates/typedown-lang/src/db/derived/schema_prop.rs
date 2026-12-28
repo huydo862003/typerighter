@@ -1,3 +1,4 @@
+use typedown_types::istr::IStr;
 // A property descriptor inside a schema's `properties` field
 // Has a required `type` field and an optional `default` field
 
@@ -136,7 +137,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
 
   let fields = BTreeMap::from([
     (
-      "type".to_string(),
+      IStr::new("type"),
       PropertyDescriptor {
         field_typ: typ_field_typ,
         default_value: None,
@@ -144,7 +145,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       },
     ),
     (
-      "default".to_string(),
+      IStr::new("default"),
       PropertyDescriptor {
         field_typ: nullable_obj.clone(),
         default_value: None,
@@ -152,7 +153,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       },
     ),
     (
-      "computed".to_string(),
+      IStr::new("computed"),
       PropertyDescriptor {
         field_typ: computed_func_typ,
         default_value: None,

@@ -25,11 +25,11 @@ pub(super) fn complete(ctx: &CursorContext, binary: &BinaryExpr) -> Option<Vec<C
 
   for (name, _) in lhs_typ.get_fields(ctx.db) {
     // Skip internal fields
-    if name.starts_with('_') {
+    if name.as_str().starts_with('_') {
       continue;
     }
     items.push(CompletionItem {
-      label: name,
+      label: name.to_string(),
       kind: Some(CompletionItemKind::FIELD),
       ..Default::default()
     });
@@ -37,7 +37,7 @@ pub(super) fn complete(ctx: &CursorContext, binary: &BinaryExpr) -> Option<Vec<C
 
   for (name, _) in lhs_typ.static_vtable(ctx.db) {
     items.push(CompletionItem {
-      label: name,
+      label: name.to_string(),
       kind: Some(CompletionItemKind::METHOD),
       ..Default::default()
     });

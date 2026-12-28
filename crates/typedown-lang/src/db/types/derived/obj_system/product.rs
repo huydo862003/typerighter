@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::null::TdNullObj;
@@ -24,7 +25,7 @@ pub struct PropertyDescriptor<'db> {
 #[query_derived(TypedownDatabase)]
 pub struct TdProductTyp<'db> {
   pub name: Option<String>,
-  pub fields: BTreeMap<String, LazyTyp<'db>>,
+  pub fields: BTreeMap<IStr, LazyTyp<'db>>,
 }
 
 // Hash name + field keys (not field type values)
@@ -57,7 +58,7 @@ impl<'db> TdStaticTyp<'db> for TdProductTyp<'db> {
   fn parent_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some(get_obj_typ(db).get().into())
   }
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self.value(db).fields.clone()
   }
 }
@@ -67,8 +68,8 @@ impl<'db> TdStaticTyp<'db> for TdProductTyp<'db> {
 pub struct TdProductObj<'db> {
   pub product_typ: TdTypEnum<'db>,
   pub file_symbol: Option<Symbol>,
-  pub builtins: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
-  pub fields: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
+  pub builtins: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
+  pub fields: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
 }
 
 // If file_symbol is present, hash only (product_type, file_symbol) for O(1)
@@ -114,8 +115,8 @@ impl<'db> TdRuntimeObj<'db> for TdProductObj<'db> {
 // Check if expected fields are compatible with actual fields
 pub fn fields_compatible<'db>(
   db: &'db TypedownDatabase,
-  expected_fields: &BTreeMap<String, LazyTyp<'db>>,
-  actual_fields: &BTreeMap<String, LazyTyp<'db>>,
+  expected_fields: &BTreeMap<IStr, LazyTyp<'db>>,
+  actual_fields: &BTreeMap<IStr, LazyTyp<'db>>,
 ) -> bool {
   expected_fields.iter().all(|(name, expected_lazy)| {
     let optional = expected_lazy
@@ -138,8 +139,8 @@ pub fn fields_compatible<'db>(
 
 pub fn make_property_descriptors<'db>(
   _db: &'db TypedownDatabase,
-  fields: BTreeMap<String, LazyTyp<'db>>,
-) -> BTreeMap<String, PropertyDescriptor<'db>> {
+  fields: BTreeMap<IStr, LazyTyp<'db>>,
+) -> BTreeMap<IStr, PropertyDescriptor<'db>> {
   fields
     .into_iter()
     .map(|(key, value)| {

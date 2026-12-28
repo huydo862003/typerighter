@@ -146,8 +146,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       });
       if is_closed {
         let peek = self.lex_ctx.peek(self.formula_expr_skip_flags(), mode);
-        let is_arrow =
-          peek.token.kind() == SyntaxKind::YamlOp && peek.token.text() == Some("->");
+        let is_arrow = peek.token.kind() == SyntaxKind::YamlOp && peek.token.text() == Some("->");
         if !is_arrow {
           self.diagnostics.push(
             TdDiagnosticKind::DanglingParamList {}

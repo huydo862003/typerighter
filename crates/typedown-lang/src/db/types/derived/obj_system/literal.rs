@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -42,15 +43,19 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
     Some(self.underlying_typ(db))
   }
 
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self.underlying_typ(db).static_vtable(db)
   }
 
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self.underlying_typ(db).get_fields(db)
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(
+    &self,
+    db: &'db TypedownDatabase,
+    name: &str,
+  ) -> Option<TdTypEnum<'db>> {
     self.underlying_typ(db).lookup_field_typ(db, name)
   }
 

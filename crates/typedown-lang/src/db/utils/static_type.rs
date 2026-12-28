@@ -2,12 +2,14 @@
 
 use std::collections::BTreeMap;
 
+use typedown_types::istr::IStr;
+
 use crate::db::TypedownDatabase;
 use crate::db::types::LazyTyp;
 use crate::db::types::derived::obj_system::TdStaticTyp;
 
 // Format a field map as "{ name: type, ... }"
-pub fn format_field_map(db: &TypedownDatabase, fields: &BTreeMap<String, LazyTyp>) -> String {
+pub fn format_field_map(db: &TypedownDatabase, fields: &BTreeMap<IStr, LazyTyp>) -> String {
   if fields.is_empty() {
     return "{}".to_string();
   }

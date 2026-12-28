@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use crate::db::derived::get_builtin_typs::{
   get_dict_typ, get_list_typ, get_number_typ, get_string_typ, get_sum_typ,
@@ -35,7 +36,7 @@ fn product_typ_should_display_as_brace_wrapped_fields() {
     &db,
     None,
     BTreeMap::from([(
-      "name".to_string(),
+      IStr::new("name"),
       LazyTyp::eager(get_string_typ(&db).get().into()),
     )]),
   )
@@ -77,7 +78,7 @@ fn anonymous_product_typ_should_display_as_brace_wrapped_fields() {
     &db,
     None,
     BTreeMap::from([(
-      "name".to_string(),
+      IStr::new("name"),
       LazyTyp::eager(get_string_typ(&db).get().into()),
     )]),
   )

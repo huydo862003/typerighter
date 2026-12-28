@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::hash::Hash;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_interned;
 
@@ -45,21 +46,25 @@ impl<'db> TdStaticTyp<'db> for TdBoundVariableTyp<'db> {
     }
   }
 
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .resolve_bound(db)
       .map(|upper| upper.static_vtable(db))
       .unwrap_or_default()
   }
 
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .resolve_bound(db)
       .map(|upper| upper.get_fields(db))
       .unwrap_or_default()
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(
+    &self,
+    db: &'db TypedownDatabase,
+    name: &str,
+  ) -> Option<TdTypEnum<'db>> {
     self.resolve_bound(db)?.lookup_field_typ(db, name)
   }
 

@@ -10,6 +10,7 @@ use crate::db::types::{
 };
 use crate::db::{QueryStorage, TypedownDatabase};
 use crate::syntax::diagnostic::*;
+use typedown_types::istr::IStr;
 
 fn make_db() -> TypedownDatabase {
   TypedownDatabase {
@@ -215,11 +216,14 @@ fn config_typ_has_expected_fields() {
   let config = get_config_typ(&db).get();
   let fields = &config.value(&db).fields;
 
-  assert!(fields.contains_key("version"), "missing version");
-  assert!(fields.contains_key("vault"), "missing vault");
-  assert!(fields.contains_key("repo"), "missing repo");
-  assert!(fields.contains_key("theme"), "missing theme");
-  assert!(fields.contains_key("site"), "missing site");
+  assert!(
+    fields.contains_key(&IStr::new("version")),
+    "missing version"
+  );
+  assert!(fields.contains_key(&IStr::new("vault")), "missing vault");
+  assert!(fields.contains_key(&IStr::new("repo")), "missing repo");
+  assert!(fields.contains_key(&IStr::new("theme")), "missing theme");
+  assert!(fields.contains_key(&IStr::new("site")), "missing site");
   assert_eq!(fields.len(), 5, "unexpected field count");
 }
 
@@ -229,7 +233,7 @@ fn config_version_is_required() {
   let config_typ = get_config_typ(&db).get();
   let fields = &config_typ.value(&db).fields;
 
-  let version_typ = fields["version"].resolve(&db).unwrap();
+  let version_typ = fields[&IStr::new("version")].resolve(&db).unwrap();
   assert!(
     !is_nullable(&db, &version_typ),
     "version should not be nullable"
@@ -242,7 +246,7 @@ fn config_site_has_expected_fields() {
   let config = get_config_typ(&db).get();
   let fields = &config.value(&db).fields;
 
-  let site_typ = fields["site"].resolve(&db).unwrap();
+  let site_typ = fields[&IStr::new("site")].resolve(&db).unwrap();
   // site is nullable, unwrap the sum to get the product
   let site_product = if let TdTypEnum::TdSumTyp(sum) = &site_typ {
     sum
@@ -259,14 +263,29 @@ fn config_site_has_expected_fields() {
   };
 
   let site_fields = &site_product.value(&db).fields;
-  assert!(site_fields.contains_key("title"), "missing title");
   assert!(
-    site_fields.contains_key("description"),
+    site_fields.contains_key(&IStr::new("title")),
+    "missing title"
+  );
+  assert!(
+    site_fields.contains_key(&IStr::new("description")),
     "missing description"
   );
-  assert!(site_fields.contains_key("base_path"), "missing base_path");
-  assert!(site_fields.contains_key("author"), "missing author");
-  assert!(site_fields.contains_key("license"), "missing license");
-  assert!(site_fields.contains_key("public_dir"), "missing public_dir");
-  assert!(site_fields.contains_key("nav"), "missing nav");
+  assert!(
+    site_fields.contains_key(&IStr::new("base_path")),
+    "missing base_path"
+  );
+  assert!(
+    site_fields.contains_key(&IStr::new("author")),
+    "missing author"
+  );
+  assert!(
+    site_fields.contains_key(&IStr::new("license")),
+    "missing license"
+  );
+  assert!(
+    site_fields.contains_key(&IStr::new("public_dir")),
+    "missing public_dir"
+  );
+  assert!(site_fields.contains_key(&IStr::new("nav")), "missing nav");
 }

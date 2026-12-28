@@ -1,6 +1,7 @@
 use hashbrown::HashMap;
 use std::collections::BTreeMap;
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::base::{
   BUILTIN_TO_STRING, PROTOCOL_CALL, PROTOCOL_INDEX, TdRuntimeObj, TdStaticTyp, TdTypTyp,
@@ -57,7 +58,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
     Some(TdTypTyp::get(db).into())
   }
 
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     let properties_type = get_sum_typ(
       db,
       vec![
@@ -80,7 +81,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
     )
     .get();
     BTreeMap::from([(
-      "properties".to_string(),
+      IStr::new("properties"),
       LazyTyp::eager(TdTypEnum::TdSumTyp(properties_type)),
     )])
   }
@@ -99,9 +100,9 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
 #[query_derived(TypedownDatabase)]
 pub struct TdSchemaTyp<'db> {
   pub name: String,
-  pub builtins: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
-  pub fields: BTreeMap<String, PropertyDescriptor<'db>>,
-  pub vtable: BTreeMap<String, TdFuncObj<'db>>,
+  pub builtins: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
+  pub fields: BTreeMap<IStr, PropertyDescriptor<'db>>,
+  pub vtable: BTreeMap<IStr, TdFuncObj<'db>>,
   pub parent: Option<TdTypEnum<'db>>,
   pub schema_typ_params: Option<TypParams<'db>>,
 }
@@ -161,7 +162,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     let fields = product.value(db).fields.clone();
     Some(TdSchemaObj::new(db, (*self).into(), project, None, builtins, fields).into())
   }
-  fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdFuncObj<'db>> {
+  fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     let mut result = self
       .parent_typ(db)
       .map(|parent| parent.runtime_vtable(db))
@@ -179,12 +180,12 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
       FuncKind::Native(NativeFuncKind::ToStringMethod),
     );
     result
-      .entry(BUILTIN_TO_STRING.to_string())
+      .entry(IStr::new(BUILTIN_TO_STRING))
       .or_insert(to_string_func);
     result.extend(self.value(db).vtable.clone());
     result
   }
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     let mut result = self
       .parent_typ(db)
       .map(|parent| parent.static_vtable(db))
@@ -197,7 +198,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     );
     let func_typ = get_func_typ(db, signature).get().into();
     result
-      .entry(BUILTIN_TO_STRING.to_string())
+      .entry(IStr::new(BUILTIN_TO_STRING))
       .or_insert(func_typ);
     for (name, func_obj) in self.value(db).vtable.clone() {
       result.insert(
@@ -207,7 +208,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     }
     result
   }
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     // Include inherited fields from parent schema
     let mut result = self
       .value(db)
@@ -302,10 +303,10 @@ pub struct TdSchemaObj<'db> {
   pub schema: TdTypEnum<'db>,
   pub project: Project,
   pub file_symbol: Option<Symbol>,
-  pub builtins: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
+  pub builtins: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
   // WARNING: only contains explicitly set fields, not computed fields or defaults
   // Use get_owned_field() to access fields with computed/default fallback
-  pub fields: BTreeMap<String, Either<ProjectRedNode, TdObjEnum<'db>>>,
+  pub fields: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
 }
 
 // If file_symbol is present, hash only (schema, file_symbol) for O(1)
@@ -407,7 +408,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
 // Memoized wrapper so computed closures (which may do vault queries) are evaluated once per object
 #[query_derived(TypedownDatabase)]
 struct ResolvedFields<'db> {
-  fields: BTreeMap<String, TdObjEnum<'db>>,
+  fields: BTreeMap<IStr, TdObjEnum<'db>>,
 }
 
 #[query_derived(TypedownDatabase)]
@@ -432,7 +433,7 @@ fn resolve_all_fields<'db>(
     for (key, descriptor) in schema_typ.value(db).fields.iter() {
       if !result.contains_key(key)
         && (descriptor.computed_func.is_some() || descriptor.default_value.is_some())
-        && let Some(value) = schema_obj.get_owned_field(db, key)
+        && let Some(value) = schema_obj.get_owned_field(db, key.as_ref())
       {
         result.insert(key.clone(), value);
       }
@@ -443,7 +444,7 @@ fn resolve_all_fields<'db>(
 
 impl<'db> TdSchemaObj<'db> {
   // Instance fields + computed/default fields from the schema's property descriptors
-  pub fn all_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdObjEnum<'db>> {
+  pub fn all_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdObjEnum<'db>> {
     resolve_all_fields(db, *self).get().value(db).fields.clone()
   }
 }

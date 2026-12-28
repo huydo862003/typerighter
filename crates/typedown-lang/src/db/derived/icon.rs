@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -2144,7 +2145,7 @@ pub fn get_icon_module_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> 
   let icon_type = get_icon_typ(db).get();
   let mut fields = BTreeMap::new();
   for entry in ICON_ENTRIES {
-    fields.insert(entry.name.to_string(), LazyTyp::eager(icon_type.into()));
+    fields.insert(IStr::new(entry.name), LazyTyp::eager(icon_type.into()));
   }
   TdProductTyp::new(db, None, fields)
 }

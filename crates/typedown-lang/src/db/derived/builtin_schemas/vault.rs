@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::builtin_schemas::node_set::get_node_set_typ;
@@ -88,8 +89,8 @@ pub fn get_vault_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   );
 
   let vtable = BTreeMap::from([
-    ("from_nodes".to_string(), from_nodes_func),
-    ("from_node".to_string(), from_node_func),
+    (IStr::new("from_nodes"), from_nodes_func),
+    (IStr::new("from_node"), from_node_func),
   ]);
 
   TdSchemaTyp::new(

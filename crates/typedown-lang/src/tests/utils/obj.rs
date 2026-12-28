@@ -88,11 +88,11 @@ pub fn render_obj(
       let mut lines = Vec::new();
       for (key, entry) in &product.value(db).builtins {
         let rendered = render_either_obj(db, entry.clone(), visiting, sort_lists);
-        lines.push(indent_field(key, &rendered));
+        lines.push(indent_field(key.as_str(), &rendered));
       }
       for (key, entry) in &product.value(db).fields {
         let rendered = render_either_obj(db, entry.clone(), visiting, sort_lists);
-        lines.push(indent_field(key, &rendered));
+        lines.push(indent_field(key.as_str(), &rendered));
       }
       visiting.remove(&object_id);
       if lines.is_empty() {
@@ -117,14 +117,14 @@ pub fn render_obj(
       }
       let mut lines = Vec::new();
       for key in schema_obj.value(db).builtins.clone().keys() {
-        if let Some(builtin_value) = schema_obj.get_builtin_field(db, key) {
+        if let Some(builtin_value) = schema_obj.get_builtin_field(db, key.as_str()) {
           let rendered = render_obj(db, &builtin_value, visiting, sort_lists);
-          lines.push(indent_field(key, &rendered));
+          lines.push(indent_field(key.as_str(), &rendered));
         }
       }
       for (key, field_value) in schema_obj.all_fields(db) {
         let rendered = render_obj(db, &field_value, visiting, sort_lists);
-        lines.push(indent_field(&key, &rendered));
+        lines.push(indent_field(key.as_str(), &rendered));
       }
       visiting.remove(&object_id);
       if lines.is_empty() {

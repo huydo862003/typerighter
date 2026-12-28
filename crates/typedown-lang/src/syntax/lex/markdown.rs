@@ -276,11 +276,7 @@ impl<S: Utf8Stream> LexCtx<S> {
     // Invalid shortcode: emit `:` as MdSymbol, queue name as MdText
     let colon_token = self.emit(SyntaxKind::MdSymbol);
     if !name.is_empty() {
-      let text_token = SyntaxToken::new(
-        &mut self.cache.borrow_mut(),
-        SyntaxKind::MdText,
-        &name,
-      );
+      let text_token = SyntaxToken::new(&mut self.cache.borrow_mut(), SyntaxKind::MdText, &name);
       self.pending_tokens.push(LexResult {
         token: text_token,
         diagnostic: None,
@@ -360,11 +356,8 @@ impl<S: Utf8Stream> LexCtx<S> {
         // Invalid entity (no `;`): emit `&` as MdSymbol, queue name as Ident
         let ampersand_token = self.emit(SyntaxKind::MdSymbol);
         if !name.is_empty() {
-          let ident_token = SyntaxToken::new(
-            &mut self.cache.borrow_mut(),
-            SyntaxKind::Ident,
-            &name,
-          );
+          let ident_token =
+            SyntaxToken::new(&mut self.cache.borrow_mut(), SyntaxKind::Ident, &name);
           self.pending_tokens.push(LexResult {
             token: ident_token,
             diagnostic: None,
@@ -726,19 +719,13 @@ impl<S: Utf8Stream> LexCtx<S> {
                 .push(InterpContext::Interpolation);
 
               let interp_start = LexResult {
-                token: self
-                  .cache
-                  .borrow_mut()
-                  .token(SyntaxKind::InterpStart, "${"),
+                token: self.cache.borrow_mut().token(SyntaxKind::InterpStart, "${"),
                 diagnostic: None,
               };
 
               if !string_text.is_empty() {
                 let content = LexResult {
-                  token: self
-                    .cache
-                    .borrow_mut()
-                    .token(content_kind, &string_text),
+                  token: self.cache.borrow_mut().token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(interp_start);
@@ -757,10 +744,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
               if !string_text.is_empty() {
                 let content = LexResult {
-                  token: self
-                    .cache
-                    .borrow_mut()
-                    .token(content_kind, &string_text),
+                  token: self.cache.borrow_mut().token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(math_token);

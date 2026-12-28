@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
@@ -62,10 +63,10 @@ pub fn deserialize_value<'db>(
       }
 
       // Plain object -> TdDictObj
-      let entries: BTreeMap<String, _> = map
+      let entries: BTreeMap<IStr, _> = map
         .into_iter()
         .map(|(key, value)| {
-          deserialize_value(db, project, value).map(|obj| (key, Either::Right(obj)))
+          deserialize_value(db, project, value).map(|obj| (IStr::new(&key), Either::Right(obj)))
         })
         .collect::<Option<Vec<_>>>()?
         .into_iter()
@@ -177,10 +178,11 @@ fn deserialize_tagged<'db>(
     // Schema and product: deserialize fields as a dict
     "schema" | "product" => {
       let fields_map = map.get("fields")?.as_object()?;
-      let entries: BTreeMap<String, _> = fields_map
+      let entries: BTreeMap<IStr, _> = fields_map
         .iter()
         .map(|(key, value)| {
-          deserialize_value(db, project, value.clone()).map(|obj| (key.clone(), Either::Right(obj)))
+          deserialize_value(db, project, value.clone())
+            .map(|obj| (IStr::new(key), Either::Right(obj)))
         })
         .collect::<Option<Vec<_>>>()?
         .into_iter()
@@ -195,17 +197,17 @@ fn deserialize_tagged<'db>(
         if let Some(value) = map.get(key)
           && let Some(obj) = deserialize_value(db, project, value.clone())
         {
-          entries.insert(key.to_string(), Either::Right(obj));
+          entries.insert(IStr::new(key), Either::Right(obj));
         }
       }
       Some(TdDictObj::new(db, entries).into())
     }
 
     _ => {
-      let entries: BTreeMap<String, _> = map
+      let entries: BTreeMap<IStr, _> = map
         .into_iter()
         .map(|(key, value)| {
-          deserialize_value(db, project, value).map(|obj| (key, Either::Right(obj)))
+          deserialize_value(db, project, value).map(|obj| (IStr::new(&key), Either::Right(obj)))
         })
         .collect::<Option<Vec<_>>>()?
         .into_iter()

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use crate::db::derived::get_builtin_typs::{get_func_typ, get_number_typ, get_string_typ};
 use crate::db::types::derived::obj_system::TdFuncObj;
@@ -37,8 +38,8 @@ fn dunder_methods_should_expose_call_and_index_signatures() {
   );
 
   let mut vtable = BTreeMap::new();
-  vtable.insert(PROTOCOL_INDEX.to_string(), index_func);
-  vtable.insert(PROTOCOL_CALL.to_string(), call_func);
+  vtable.insert(IStr::new(PROTOCOL_INDEX), index_func);
+  vtable.insert(IStr::new(PROTOCOL_CALL), call_func);
 
   let schema_typ = TdSchemaTyp::new(
     &db,

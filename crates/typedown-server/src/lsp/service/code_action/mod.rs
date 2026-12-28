@@ -16,6 +16,7 @@ use typedown_lang::db::utils::get_mapping_schema_name;
 use typedown_lang::syntax::ast::{AstNode, Expr, SourceFile};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 use crate::core::analysis::Analysis;
 use crate::core::utils::ast::{find_ancestor, is_in_mapping_value_position, node_at_offset};
@@ -393,7 +394,7 @@ fn resolve_entry_type<'db>(
     .get(&schema_name)?;
   let typ = evaluate_typ(db, symbol).get().value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
-  let prop = schema.value(db).fields.get(&key_text)?.clone();
+  let prop = schema.value(db).fields.get(key_text.as_str())?.clone();
   prop.field_typ.resolve(db)
 }
 
@@ -478,7 +479,7 @@ fn find_schemas_with_field_typed_as(
         .resolve(db)
         .is_some_and(|field_typ| references_schema(db, &field_typ, source_schema));
       if field_references_source {
-        results.push((name.clone(), field_name.clone()));
+        results.push((name.clone(), field_name.to_string()));
       }
     }
   }

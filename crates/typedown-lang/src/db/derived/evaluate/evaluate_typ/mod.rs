@@ -1,6 +1,7 @@
 //! Evaluate a schema symbol to extract the type it defines
 
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use crate::db::derived::builtin_schemas::node_set::get_node_set_typ;
 use crate::syntax::diagnostic::*;
@@ -97,10 +98,10 @@ fn evaluate_user_defined_schema<'db>(
   let (inherited_fields, parent_typ) =
     resolve_parent_schema(db, &schema_name, &child_entries, &mut diagnostics);
 
-  let child_builtins: BTreeMap<String, Either<ProjectRedNode, TdObjEnum>> = child_entries
+  let child_builtins: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum>> = child_entries
     .iter()
     .filter(|(key, _)| key.starts_with('_'))
-    .map(|(key, value)| (key.clone(), Either::Left(value.clone())))
+    .map(|(key, value)| (IStr::new(key), Either::Left(value.clone())))
     .collect();
 
   // Find the "properties" entry
@@ -160,7 +161,7 @@ fn evaluate_user_defined_schema<'db>(
     if let Some(child_descriptor) =
       resolve_property_descriptor(db, prop_node.clone(), &mut diagnostics)
     {
-      child_fields.insert(prop_name.clone(), child_descriptor);
+      child_fields.insert(IStr::new(prop_name), child_descriptor);
     }
   }
 
@@ -228,11 +229,12 @@ pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -
   for (prop_name, prop_node) in &prop_entries {
     let (trimmed_offset, trimmed_len) = prop_node.node.trimmed_range();
 
-    let Some(parent_descriptor) = parent_fields.get(prop_name) else {
+    let prop_istr = IStr::new(prop_name);
+    let Some(parent_descriptor) = parent_fields.get(&prop_istr) else {
       continue;
     };
     let child_fields = schema.value(db).fields.clone();
-    let Some(child_descriptor) = child_fields.get(prop_name) else {
+    let Some(child_descriptor) = child_fields.get(&prop_istr) else {
       continue;
     };
 
@@ -263,8 +265,8 @@ fn resolve_parent_schema<'db>(
   child_entries: &[(String, ProjectRedNode)],
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> (
-  BTreeMap<String, PropertyDescriptor<'db>>, // Inherited fields
-  Option<TdTypEnum<'db>>,                    // The parent schema
+  BTreeMap<IStr, PropertyDescriptor<'db>>, // Inherited fields
+  Option<TdTypEnum<'db>>,                  // The parent schema
 ) {
   let Some((_, extends_node)) = child_entries.iter().find(|(key, _)| key == "_extends") else {
     return (BTreeMap::new(), None);
@@ -563,7 +565,7 @@ pub(crate) fn resolve_typ_lazy<'db>(
     let mut fields = BTreeMap::new();
     for (key, value_node) in entries {
       if let Some(descriptor) = resolve_property_descriptor(db, value_node, diagnostics) {
-        fields.insert(key.clone(), descriptor.field_typ);
+        fields.insert(IStr::new(&key), descriptor.field_typ);
       }
     }
     return Some(LazyTyp::eager(TdProductTyp::new(db, None, fields).into()));

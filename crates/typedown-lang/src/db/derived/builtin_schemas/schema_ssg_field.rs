@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -13,7 +14,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
 
   let fields = BTreeMap::from([
     (
-      "show_in_sidebar".to_string(),
+      IStr::new("show_in_sidebar"),
       PropertyDescriptor {
         field_typ: bool_typ.clone(),
         default_value: Some(default_true.clone()),
@@ -21,7 +22,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
       },
     ),
     (
-      "show_in_search".to_string(),
+      IStr::new("show_in_search"),
       PropertyDescriptor {
         field_typ: bool_typ.clone(),
         default_value: Some(default_true.clone()),
@@ -29,7 +30,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
       },
     ),
     (
-      "crawlable".to_string(),
+      IStr::new("crawlable"),
       PropertyDescriptor {
         field_typ: bool_typ,
         default_value: Some(default_true),

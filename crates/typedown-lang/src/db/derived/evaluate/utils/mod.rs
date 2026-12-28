@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_node::evaluate_node;
@@ -230,7 +231,7 @@ fn construct_from_ident<'db>(
             let mut fields = BTreeMap::new();
             for entry in ICON_ENTRIES {
               let obj = TdIconObj::new(db, entry.name.to_string(), entry.lucide_name.to_string());
-              fields.insert(entry.name.to_string(), Either::Right(obj.into()));
+              fields.insert(IStr::new(entry.name), Either::Right(obj.into()));
             }
             let module_typ = get_icon_module_typ(db).get().into();
             Some(TdProductObj::new(db, module_typ, None, BTreeMap::new(), fields).into())
@@ -397,9 +398,9 @@ fn construct_from_mapping_expr<'db>(
     let mut fields = BTreeMap::new();
     for (key, value_node) in entries {
       if key.starts_with('_') {
-        builtins.insert(key, Either::Left(value_node));
+        builtins.insert(IStr::new(&key), Either::Left(value_node));
       } else {
-        fields.insert(key, Either::Left(value_node));
+        fields.insert(IStr::new(&key), Either::Left(value_node));
       }
     }
     let product_typ = typ_result.value(db).typ.clone().unwrap();
@@ -1013,7 +1014,7 @@ fn evaluate_mapping<'db>(
     for (prop_name, prop_node) in prop_entries {
       if prop_name.starts_with('_') && TdSchemaTyp::builtin_field_typ(db, &prop_name).is_none() {
         fields.insert(
-          prop_name,
+          IStr::new(&prop_name),
           PropertyDescriptor {
             field_typ: LazyTyp::eager(get_never_typ(db).get().into()),
             default_value: None,
@@ -1023,7 +1024,7 @@ fn evaluate_mapping<'db>(
         continue;
       }
       if let Some(descriptor) = resolve_property_descriptor(db, prop_node, &mut vec![]) {
-        fields.insert(prop_name, descriptor);
+        fields.insert(IStr::new(&prop_name), descriptor);
       }
     }
     return Some(
@@ -1046,9 +1047,9 @@ fn evaluate_mapping<'db>(
     let mut fields = BTreeMap::new();
     for (key, value_node) in &entries {
       if key.starts_with('_') {
-        builtins.insert(key.clone(), Either::Left(value_node.clone()));
+        builtins.insert(IStr::new(key), Either::Left(value_node.clone()));
       } else {
-        fields.insert(key.clone(), Either::Left(value_node.clone()));
+        fields.insert(IStr::new(key), Either::Left(value_node.clone()));
       }
     }
     let project = entries.first().map(|(_, node)| node.project)?;
@@ -1063,9 +1064,9 @@ fn evaluate_mapping<'db>(
     let mut fields = BTreeMap::new();
     for (key, value_node) in entries {
       if key.starts_with('_') {
-        builtins.insert(key, Either::Left(value_node));
+        builtins.insert(IStr::new(&key), Either::Left(value_node));
       } else {
-        fields.insert(key, Either::Left(value_node));
+        fields.insert(IStr::new(&key), Either::Left(value_node));
       }
     }
     return Some(TdProductObj::new(db, (*product_typ).into(), None, builtins, fields).into());
@@ -1073,7 +1074,7 @@ fn evaluate_mapping<'db>(
 
   let dict_entries: BTreeMap<_, _> = entries
     .into_iter()
-    .map(|(key, value_node)| (key, Either::Left(value_node)))
+    .map(|(key, value_node)| (IStr::new(&key), Either::Left(value_node)))
     .collect();
   Some(TdDictObj::new(db, dict_entries).into())
 }

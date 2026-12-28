@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{
@@ -56,7 +57,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   let mut vtable = BTreeMap::new();
 
   vtable.insert(
-    "to_list".to_string(),
+    IStr::new("to_list"),
     TdFuncObj::new(
       db,
       "to_list".to_string(),
@@ -66,7 +67,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   );
 
   vtable.insert(
-    "first".to_string(),
+    IStr::new("first"),
     TdFuncObj::new(
       db,
       "first".to_string(),
@@ -76,7 +77,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   );
 
   vtable.insert(
-    "count".to_string(),
+    IStr::new("count"),
     TdFuncObj::new(
       db,
       "count".to_string(),
@@ -86,7 +87,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   );
 
   vtable.insert(
-    "contains".to_string(),
+    IStr::new("contains"),
     TdFuncObj::new(
       db,
       "contains".to_string(),
@@ -126,7 +127,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   .into();
 
   vtable.insert(
-    "filter".to_string(),
+    IStr::new("filter"),
     TdFuncObj::new(
       db,
       "filter".to_string(),
@@ -167,7 +168,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     .clone();
   let follow_params = TypParams::new(db, vec![follow_key_variable], vec![]);
   vtable.insert(
-    "follow".to_string(),
+    IStr::new("follow"),
     TdFuncObj::new(
       db,
       "follow".to_string(),
@@ -199,7 +200,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     .clone();
   let follow_back_params = TypParams::new(db, vec![follow_back_source_variable], vec![]);
   vtable.insert(
-    "follow_back".to_string(),
+    IStr::new("follow_back"),
     TdFuncObj::new(
       db,
       "follow_back".to_string(),

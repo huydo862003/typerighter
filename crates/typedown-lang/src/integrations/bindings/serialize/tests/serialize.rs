@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use typedown_incremental::query_derived;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 #[query_derived(TypedownDatabase)]
 fn make_product_obj<'db>(
@@ -19,7 +20,10 @@ fn make_product_obj<'db>(
     product_typ,
     file_symbol,
     BTreeMap::new(),
-    fields.into_iter().collect(),
+    fields
+      .into_iter()
+      .map(|(k, v)| (IStr::new(&k), v))
+      .collect(),
   )
 }
 

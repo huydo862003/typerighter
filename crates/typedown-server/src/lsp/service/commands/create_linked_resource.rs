@@ -302,7 +302,7 @@ fn resolve_backward_link_field(
       .resolve(db)
       .is_some_and(|field_typ| field_typ.display_name(db).contains(source_schema));
     if matches {
-      return Some(field_name);
+      return Some(field_name.to_string());
     }
   }
   None

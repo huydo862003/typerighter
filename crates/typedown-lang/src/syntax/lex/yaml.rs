@@ -358,19 +358,13 @@ impl<S: Utf8Stream> LexCtx<S> {
                 .push(InterpContext::Interpolation);
 
               let interp_start = LexResult {
-                token: self
-                  .cache
-                  .borrow_mut()
-                  .token(SyntaxKind::InterpStart, "${"),
+                token: self.cache.borrow_mut().token(SyntaxKind::InterpStart, "${"),
                 diagnostic: None,
               };
 
               if !string_text.is_empty() {
                 let content = LexResult {
-                  token: self
-                    .cache
-                    .borrow_mut()
-                    .token(content_kind, &string_text),
+                  token: self.cache.borrow_mut().token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(interp_start);
@@ -388,10 +382,7 @@ impl<S: Utf8Stream> LexCtx<S> {
 
               if !string_text.is_empty() {
                 let content = LexResult {
-                  token: self
-                    .cache
-                    .borrow_mut()
-                    .token(content_kind, &string_text),
+                  token: self.cache.borrow_mut().token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(math_token);

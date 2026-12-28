@@ -4,6 +4,7 @@ use typedown_incremental::query_derived;
 
 use crate::db::TypedownDatabase;
 use std::collections::{BTreeMap, HashSet};
+use typedown_types::istr::IStr;
 
 use crate::db::types::typecheck::make_nullable;
 use crate::db::types::{
@@ -214,7 +215,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   let optional_string = make_nullable(db, string_typ.clone());
 
   let vault_fields = BTreeMap::from([(
-    "root_dir".to_string(),
+    IStr::new("root_dir"),
     LazyTyp::eager(optional_string.clone()),
   )]);
   let vault_typ: TdTypEnum = TdProductTyp::new(db, Some("vault".to_string()), vault_fields).into();
@@ -223,42 +224,36 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   let optional_icon = make_nullable(db, icon_typ);
 
   let nav_item_fields = BTreeMap::from([
-    ("title".to_string(), LazyTyp::eager(string_typ.clone())),
-    ("link".to_string(), LazyTyp::eager(string_typ.clone())),
-    ("icon".to_string(), LazyTyp::eager(optional_icon)),
+    (IStr::new("title"), LazyTyp::eager(string_typ.clone())),
+    (IStr::new("link"), LazyTyp::eager(string_typ.clone())),
+    (IStr::new("icon"), LazyTyp::eager(optional_icon)),
   ]);
   let nav_item_typ: TdTypEnum = TdProductTyp::new(db, None, nav_item_fields).into();
   let nav_list_typ: TdTypEnum = TdListTyp::new(db, Some(LazyTyp::eager(nav_item_typ))).into();
   let optional_nav = make_nullable(db, nav_list_typ);
 
   let site_fields = BTreeMap::from([
-    ("title".to_string(), LazyTyp::eager(optional_string.clone())),
+    (IStr::new("title"), LazyTyp::eager(optional_string.clone())),
     (
-      "description".to_string(),
+      IStr::new("description"),
+      LazyTyp::eager(optional_string.clone()),
+    ),
+    (IStr::new("origin"), LazyTyp::eager(optional_string.clone())),
+    (IStr::new("lang"), LazyTyp::eager(optional_string.clone())),
+    (
+      IStr::new("base_path"),
+      LazyTyp::eager(optional_string.clone()),
+    ),
+    (IStr::new("author"), LazyTyp::eager(optional_string.clone())),
+    (
+      IStr::new("license"),
       LazyTyp::eager(optional_string.clone()),
     ),
     (
-      "origin".to_string(),
+      IStr::new("public_dir"),
       LazyTyp::eager(optional_string.clone()),
     ),
-    ("lang".to_string(), LazyTyp::eager(optional_string.clone())),
-    (
-      "base_path".to_string(),
-      LazyTyp::eager(optional_string.clone()),
-    ),
-    (
-      "author".to_string(),
-      LazyTyp::eager(optional_string.clone()),
-    ),
-    (
-      "license".to_string(),
-      LazyTyp::eager(optional_string.clone()),
-    ),
-    (
-      "public_dir".to_string(),
-      LazyTyp::eager(optional_string.clone()),
-    ),
-    ("nav".to_string(), LazyTyp::eager(optional_nav)),
+    (IStr::new("nav"), LazyTyp::eager(optional_nav)),
   ]);
   let site_typ: TdTypEnum = TdProductTyp::new(db, Some("site".to_string()), site_fields).into();
 
@@ -283,7 +278,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   // theme.layout: string (component path) or { slots: dict[string, string] }
 
   let layout_slots_fields = BTreeMap::from([(
-    "slots".to_string(),
+    IStr::new("slots"),
     LazyTyp::eager(make_nullable(
       db,
       TdDictTyp::new(
@@ -309,24 +304,24 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
 
   let theme_fields = BTreeMap::from([
     (
-      "components".to_string(),
+      IStr::new("components"),
       LazyTyp::eager(make_nullable(db, components_typ)),
     ),
-    ("layout".to_string(), LazyTyp::eager(layout_typ)),
+    (IStr::new("layout"), LazyTyp::eager(layout_typ)),
   ]);
   let theme_typ: TdTypEnum = TdProductTyp::new(db, Some("theme".to_string()), theme_fields).into();
 
   let config_fields = BTreeMap::from([
-    ("version".to_string(), LazyTyp::eager(string_typ.clone())),
+    (IStr::new("version"), LazyTyp::eager(string_typ.clone())),
     (
-      "vault".to_string(),
+      IStr::new("vault"),
       LazyTyp::eager(make_nullable(db, vault_typ)),
     ),
     // repo accepts string shorthand or { url, root? } object
-    ("repo".to_string(), {
+    (IStr::new("repo"), {
       let repo_fields = BTreeMap::from([
-        ("url".to_string(), LazyTyp::eager(string_typ.clone())),
-        ("root".to_string(), LazyTyp::eager(optional_string.clone())),
+        (IStr::new("url"), LazyTyp::eager(string_typ.clone())),
+        (IStr::new("root"), LazyTyp::eager(optional_string.clone())),
       ]);
       let repo_obj_typ: TdTypEnum =
         TdProductTyp::new(db, Some("repo".to_string()), repo_fields).into();
@@ -339,11 +334,11 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
       LazyTyp::eager(TdSumTyp::new(db, members).into())
     }),
     (
-      "theme".to_string(),
+      IStr::new("theme"),
       LazyTyp::eager(make_nullable(db, theme_typ)),
     ),
     (
-      "site".to_string(),
+      IStr::new("site"),
       LazyTyp::eager(make_nullable(db, site_typ)),
     ),
   ]);

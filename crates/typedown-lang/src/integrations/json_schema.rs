@@ -1,6 +1,7 @@
 //! Translate JSON Schema (from the component contract) into typedown types
 
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{
@@ -234,7 +235,7 @@ fn parse_typ_string<'db>(
         let mut fields = BTreeMap::new();
         for (key, prop_schema) in props {
           let prop_typ = parse_json_schema(db, prop_schema)?;
-          fields.insert(key.clone(), LazyTyp::eager(prop_typ));
+          fields.insert(IStr::new(key), LazyTyp::eager(prop_typ));
         }
         Some(TdProductTyp::new(db, None, fields).into())
       } else {

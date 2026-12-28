@@ -128,7 +128,10 @@ fn serialize(
       let mut map = serde_json::Map::new();
       for (key, entry) in &dict.value(db).entries {
         if let Some(item) = evaluate_lazy_field(db, entry.clone()) {
-          map.insert(key.clone(), serialize(db, project, &item, visiting, true));
+          map.insert(
+            key.as_str().to_string(),
+            serialize(db, project, &item, visiting, true),
+          );
         }
       }
       serde_json::Value::Object(map)
@@ -170,7 +173,10 @@ fn serialize(
         visiting,
       );
       for (key, value) in schema_obj.all_fields(db) {
-        fields.insert(key, serialize(db, project, &value, visiting, true));
+        fields.insert(
+          key.as_str().to_string(),
+          serialize(db, project, &value, visiting, true),
+        );
       }
       visiting.remove(&id);
       serde_json::json!({
@@ -248,17 +254,20 @@ fn serialize(
 }
 
 /// Serialize builtins and fields from a schema or product object into a JSON map
-fn serialize_object_fields<'db>(
+fn serialize_object_fields<'db, K: AsRef<str>>(
   db: &'db TypedownDatabase,
   project: Project,
-  builtins: impl IntoIterator<Item = (String, Either<ProjectRedNode, TdObjEnum<'db>>)>,
-  fields: impl IntoIterator<Item = (String, Either<ProjectRedNode, TdObjEnum<'db>>)>,
+  builtins: impl IntoIterator<Item = (K, Either<ProjectRedNode, TdObjEnum<'db>>)>,
+  fields: impl IntoIterator<Item = (K, Either<ProjectRedNode, TdObjEnum<'db>>)>,
   visiting: &mut HashSet<DependencyId>,
 ) -> serde_json::Map<String, serde_json::Value> {
   let mut map = serde_json::Map::new();
   for (key, entry) in builtins.into_iter().chain(fields) {
     if let Some(item) = evaluate_lazy_field(db, entry) {
-      map.insert(key, serialize(db, project, &item, visiting, true));
+      map.insert(
+        key.as_ref().to_string(),
+        serialize(db, project, &item, visiting, true),
+      );
     }
   }
   map
@@ -318,7 +327,10 @@ pub fn serialize_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> serde_json::Valu
       TdTypEnum::TdProductTyp(product) => {
         let mut properties = serde_json::Map::new();
         for (name, lazy) in product.value(db).fields.clone() {
-          properties.insert(name, serialize_lazy_typ(db, &lazy, visiting));
+          properties.insert(
+            name.as_str().to_string(),
+            serialize_lazy_typ(db, &lazy, visiting),
+          );
         }
         let mut obj = serde_json::Map::new();
         obj.insert("$kind".into(), serde_json::json!("type"));

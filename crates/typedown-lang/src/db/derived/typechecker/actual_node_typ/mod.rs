@@ -35,6 +35,7 @@ use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
 use typedown_incremental::query_derived;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 mod schema;
 
@@ -335,7 +336,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
     let schema_fields = schema.get_fields(db);
     let all_keys_known = entry_keys
       .iter()
-      .all(|key| key.starts_with('_') || schema_fields.contains_key(*key));
+      .all(|key| key.starts_with('_') || schema_fields.contains_key(&IStr::new(key)));
     if all_keys_known {
       return TypResult::new(db, Some((*schema).into()), vec![]);
     }
@@ -348,7 +349,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
     let field_result = actual_node_typ(db, value_node).get();
     diagnostics.extend(field_result.value(db).diagnostics.iter().cloned());
     if let Some(typ) = field_result.value(db).typ.clone() {
-      fields.insert(key, LazyTyp::eager(typ));
+      fields.insert(IStr::new(&key), LazyTyp::eager(typ));
     }
   }
   TypResult::new(
@@ -778,7 +779,7 @@ fn generalize_free_variables<'db>(
       typ.clone()
     }
     TdTypEnum::TdProductTyp(product) => {
-      let new_fields: BTreeMap<String, LazyTyp<'db>> = product
+      let new_fields: BTreeMap<IStr, LazyTyp<'db>> = product
         .value(db)
         .fields
         .clone()

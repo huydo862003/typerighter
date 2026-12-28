@@ -73,7 +73,7 @@ pub fn evaluate_resource<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> Reso
       let mut builtins = BTreeMap::new();
       let mut fields = BTreeMap::new();
       for (key, entry) in &dict.value(db).entries {
-        if key.starts_with('_') {
+        if key.as_str().starts_with('_') {
           builtins.insert(key.clone(), entry.clone());
         } else {
           fields.insert(key.clone(), entry.clone());

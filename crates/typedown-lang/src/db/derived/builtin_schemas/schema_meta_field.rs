@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -14,7 +15,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
 
   let fields = BTreeMap::from([
     (
-      "title".to_string(),
+      IStr::new("title"),
       PropertyDescriptor {
         field_typ: optional_string.clone(),
         default_value: None,
@@ -22,7 +23,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
       },
     ),
     (
-      "description".to_string(),
+      IStr::new("description"),
       PropertyDescriptor {
         field_typ: optional_string.clone(),
         default_value: None,
@@ -30,7 +31,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
       },
     ),
     (
-      "image".to_string(),
+      IStr::new("image"),
       PropertyDescriptor {
         field_typ: optional_string.clone(),
         default_value: None,
@@ -38,7 +39,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
       },
     ),
     (
-      "lang".to_string(),
+      IStr::new("lang"),
       PropertyDescriptor {
         field_typ: optional_string,
         default_value: None,

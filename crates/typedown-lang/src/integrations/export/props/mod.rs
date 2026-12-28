@@ -46,7 +46,7 @@ pub fn export_prop_descriptors(
       let definition_json = serialize_value(db, project, definition_obj);
       map.insert("default".to_string(), definition_json);
     }
-    props.insert(name, prop_json);
+    props.insert(name.as_str().to_string(), prop_json);
   }
 
   Some(serde_json::Value::Object(props))

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use crate::db::derived::get_builtin_typs::{get_obj_typ, get_string_typ};
 use crate::db::derived::parse_file::parse_file;
@@ -19,7 +20,7 @@ fn free_variable_should_delegate_field_lookup_to_upper_bound() {
 
   let string_typ: TdTypEnum = get_string_typ(&db).get().into();
   let mut fields = BTreeMap::new();
-  fields.insert("name".to_string(), LazyTyp::eager(string_typ.clone()));
+  fields.insert(IStr::new("name"), LazyTyp::eager(string_typ.clone()));
   let struct_typ: TdTypEnum = TdProductTyp::new(&db, None, fields).into();
 
   let bound = TdBoundVariableTyp::new(
@@ -35,7 +36,10 @@ fn free_variable_should_delegate_field_lookup_to_upper_bound() {
     free_variable.lookup_field_typ(&db, "name"),
     Some(string_typ)
   );
-  assert_eq!(free_variable.lookup_field_typ(&db, "nonexistent"), None);
+  assert_eq!(
+    free_variable.lookup_field_typ(&db, "nonexistent"),
+    None
+  );
 }
 
 /* instantiation site identity */

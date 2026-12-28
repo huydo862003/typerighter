@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use typedown_incremental::{query_derived, query_interned};
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -52,7 +53,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
     }
   }
 
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .value(db)
       .body
@@ -62,7 +63,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .unwrap_or_default()
   }
 
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .value(db)
       .body
@@ -72,7 +73,11 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .unwrap_or_default()
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(
+    &self,
+    db: &'db TypedownDatabase,
+    name: &str,
+  ) -> Option<TdTypEnum<'db>> {
     self
       .value(db)
       .body
@@ -154,21 +159,25 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
     }
   }
 
-  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<String, TdTypEnum<'db>> {
+  fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .resolve_bound(db)
       .map(|upper| upper.static_vtable(db))
       .unwrap_or_default()
   }
 
-  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<String, LazyTyp<'db>> {
+  fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .resolve_bound(db)
       .map(|upper| upper.get_fields(db))
       .unwrap_or_default()
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(
+    &self,
+    db: &'db TypedownDatabase,
+    name: &str,
+  ) -> Option<TdTypEnum<'db>> {
     self.resolve_bound(db)?.lookup_field_typ(db, name)
   }
 
@@ -234,7 +243,7 @@ mod tests {
     let string_typ: TdTypEnum = get_string_typ(&db).get().into();
 
     let mut fields = BTreeMap::new();
-    fields.insert("title".to_string(), LazyTyp::eager(string_typ.clone()));
+    fields.insert(IStr::new("title"), LazyTyp::eager(string_typ.clone()));
     let body_struct: TdTypEnum = TdProductTyp::new(&db, None, fields).into();
 
     let existential_params = TypParams::new(&db, vec![], vec![]);
@@ -245,10 +254,13 @@ mod tests {
       existential_typ.lookup_field_typ(&db, "title"),
       Some(string_typ.clone())
     );
-    assert_eq!(existential_typ.lookup_field_typ(&db, "nonexistent"), None);
+    assert_eq!(
+      existential_typ.lookup_field_typ(&db, "nonexistent"),
+      None
+    );
 
     let fields_map = existential_typ.get_fields(&db);
-    assert!(fields_map.contains_key("title"));
+    assert!(fields_map.contains_key(&IStr::new("title")));
   }
 
   // existential typ forwards index_typ to its body

@@ -2,6 +2,7 @@
 
 pub mod either;
 pub mod file_stream;
+pub mod istr;
 pub mod path;
 pub mod stream;
 pub mod string;

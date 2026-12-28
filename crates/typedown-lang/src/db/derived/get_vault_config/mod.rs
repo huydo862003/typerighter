@@ -245,9 +245,9 @@ fn extract_theme_components<'db>(
     // Mapping item: single {name: source} entry
     if let Some(product) = item.as_td_product_obj() {
       for key in product.value(db).fields.keys() {
-        if let Some(source) = get_string_field(db, &item, key) {
+        if let Some(source) = get_string_field(db, &item, key.as_str()) {
           entries.push(CustomComponentEntry::Explicit {
-            name: key.clone(),
+            name: key.as_str().to_string(),
             source,
           });
         }
@@ -288,9 +288,19 @@ fn extract_theme_layout<'db>(
   if let Some(slots_obj) = get_field(db, &layout, "slots") {
     // Try as dict first (dynamic keys), then as product (typed fields)
     let keys: Vec<String> = if let Some(dict) = slots_obj.as_td_dict_obj() {
-      dict.value(db).entries.keys().cloned().collect()
+      dict
+        .value(db)
+        .entries
+        .keys()
+        .map(|key| key.as_str().to_string())
+        .collect()
     } else if let Some(product) = slots_obj.as_td_product_obj() {
-      product.value(db).fields.keys().cloned().collect()
+      product
+        .value(db)
+        .fields
+        .keys()
+        .map(|key| key.as_str().to_string())
+        .collect()
     } else {
       Vec::new()
     };
