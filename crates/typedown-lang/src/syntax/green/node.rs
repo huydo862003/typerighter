@@ -1,8 +1,6 @@
 use std::alloc::{Layout, alloc, dealloc};
 use std::fmt::{self, Debug};
 use std::hash::{Hash, Hasher};
-
-use smallvec::SmallVec;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::GreenNode;
@@ -11,6 +9,7 @@ use crate::syntax::syntax_kind::SyntaxKind;
 pub(super) struct NodeHeader {
   pub(super) ref_count: AtomicUsize,
   pub(super) kind: SyntaxKind,
+  pub(super) cached_hash: u64,
   pub(super) text_length: usize,
   pub(super) n_children: u32,
 }
@@ -29,6 +28,7 @@ impl SyntaxNode {
   pub(super) fn from_raw_parts(kind: SyntaxKind, children: &[GreenNode]) -> Self {
     let lenth = children.len();
     let text_length = children.iter().map(|child| child.text_len()).sum();
+    let cached_hash = compute_node_hash(kind, children);
     let (layout, children_offset) = Self::layout(lenth);
 
     unsafe {
@@ -38,6 +38,7 @@ impl SyntaxNode {
       (base as *mut NodeHeader).write(NodeHeader {
         ref_count: AtomicUsize::new(1),
         kind,
+        cached_hash,
         text_length,
         n_children: lenth as u32,
       });
@@ -60,6 +61,11 @@ impl SyntaxNode {
   #[inline]
   pub fn text_len(&self) -> usize {
     unsafe { (*self.0).text_length }
+  }
+
+  #[inline(always)]
+  pub fn cached_hash(&self) -> u64 {
+    unsafe { (*self.0).cached_hash }
   }
 
   pub fn chars(&self) -> impl Iterator<Item = char> {
@@ -114,7 +120,10 @@ impl Drop for SyntaxNode {
 impl PartialEq for SyntaxNode {
   #[inline]
   fn eq(&self, other: &Self) -> bool {
-    self.0 == other.0 || (self.kind() == other.kind() && self.children() == other.children())
+    self.0 == other.0
+      || self.cached_hash() == other.cached_hash()
+        && self.kind() == other.kind()
+        && self.children() == other.children()
   }
 }
 
@@ -131,34 +140,23 @@ impl Debug for SyntaxNode {
 }
 
 impl Hash for SyntaxNode {
+  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
-    let children = self.children();
-    let mut buffer: SmallVec<[u64; 64]> = SmallVec::with_capacity(1 + children.len());
-    buffer.push(((self.kind() as u64) << 32) | self.text_len() as u64);
-    for child in children {
-      buffer.push(((child.kind() as u64) << 32) | child.text_len() as u64);
-    }
-    state
-      .write(unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), buffer.len() * 8) });
+    state.write_u64(self.cached_hash());
   }
 
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,
   {
-    let total = data.iter().map(|node| 1 + node.n_children() as usize).sum();
-    let mut buffer: SmallVec<[u64; 64]> = SmallVec::with_capacity(total);
-    for node in data {
-      buffer.push(((node.kind() as u64) << 32) | node.text_len() as u64);
-      for child in node.children() {
-        buffer.push(((child.kind() as u64) << 32) | child.text_len() as u64);
-      }
-    }
     state.write_usize(data.len());
-    state
-      .write(unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), buffer.len() * 8) });
+    for node in data {
+      state.write_u64(node.cached_hash());
+    }
   }
 }
+
+use super::compute_node_hash;
 
 unsafe impl Send for SyntaxNode {}
 unsafe impl Sync for SyntaxNode {}

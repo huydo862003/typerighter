@@ -2,8 +2,6 @@
 //! Use the same SyntaxKind as Syntax Node
 
 use std::hash::{Hash, Hasher};
-
-use smallvec::SmallVec;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::syntax::green::cache::Cache;
@@ -12,6 +10,7 @@ use crate::syntax::syntax_kind::SyntaxKind;
 pub(super) struct TokenBody {
   pub(super) ref_count: AtomicUsize,
   pub(super) kind: SyntaxKind,
+  pub(super) cached_hash: u64,
   pub(super) bytes: Vec<u8>,
 }
 
@@ -25,12 +24,19 @@ impl SyntaxToken {
   }
 
   pub(crate) fn from_raw_parts(kind: SyntaxKind, bytes: Vec<u8>) -> Self {
+    let cached_hash = compute_token_hash(kind, &bytes);
     let body = Box::new(TokenBody {
       ref_count: AtomicUsize::new(1),
       kind,
+      cached_hash,
       bytes,
     });
     Self(Box::into_raw(body))
+  }
+
+  #[inline(always)]
+  pub fn cached_hash(&self) -> u64 {
+    unsafe { (*self.0).cached_hash }
   }
 
   #[inline(always)]
@@ -88,13 +94,10 @@ impl Drop for SyntaxToken {
 
 impl PartialEq for SyntaxToken {
   fn eq(&self, other: &Self) -> bool {
-    let self_bytes = unsafe { &(*self.0).bytes };
-    let other_bytes = unsafe { &(*other.0).bytes };
-
     self.0 == other.0
-      || self.kind() == other.kind()
-        && self_bytes.len() == other_bytes.len()
-        && self_bytes == other_bytes
+      || self.cached_hash() == other.cached_hash()
+        && self.kind() == other.kind()
+        && self.bytes() == other.bytes()
   }
 }
 
@@ -110,28 +113,21 @@ impl std::fmt::Debug for SyntaxToken {
 impl Hash for SyntaxToken {
   #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
-    state.write_u32(self.kind() as u32);
-    state.write(self.bytes());
+    state.write_u64(self.cached_hash());
   }
 
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,
   {
-    // Pack (kind, text_len) per token as u64s in one write, then all bytes in one write
-    let mut kinds: SmallVec<[u64; 64]> = SmallVec::with_capacity(data.len());
-    let total_bytes: usize = data.iter().map(|text| text.text_len()).sum();
-    let mut bytes_buf: SmallVec<[u8; 256]> = SmallVec::with_capacity(total_bytes);
-    for token in data {
-      kinds.push(((token.kind() as u64) << 32) | token.text_len() as u64);
-      bytes_buf.extend_from_slice(token.bytes());
-    }
     state.write_usize(data.len());
-    state
-      .write(unsafe { std::slice::from_raw_parts(kinds.as_ptr().cast::<u8>(), kinds.len() * 8) });
-    state.write(&bytes_buf);
+    for token in data {
+      state.write_u64(token.cached_hash());
+    }
   }
 }
+
+use super::compute_token_hash;
 
 unsafe impl Send for SyntaxToken {}
 unsafe impl Sync for SyntaxToken {}

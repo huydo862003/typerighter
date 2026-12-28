@@ -4,7 +4,6 @@
 //! Different pointers -> Not sure
 
 use std::cell::RefCell;
-use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use hashbrown::HashMap;
@@ -13,6 +12,7 @@ use hashbrown::hash_map::RawEntryMut;
 use super::GreenNode;
 use super::node::SyntaxNode;
 use super::token::SyntaxToken;
+use super::{compute_node_hash, compute_token_hash};
 use crate::syntax::syntax_kind::SyntaxKind;
 
 thread_local! {
@@ -50,16 +50,11 @@ impl Cache {
 
   /// Get or create an interned token
   pub fn token(&mut self, kind: SyntaxKind, bytes: &[u8]) -> SyntaxToken {
-    // Hash from borrowed data to avoid allocating a String on cache hit
-    let hash = {
-      let mut hasher = self.tokens.hasher().build_hasher();
-      kind.hash(&mut hasher);
-      bytes.hash(&mut hasher);
-      hasher.finish()
-    };
+    // Use the content hash directly as the bucket hash to avoid re-hashing
+    let hash = compute_token_hash(kind, bytes);
 
     let entry = self.tokens.raw_entry_mut().from_hash(hash, |existing| {
-      existing.kind() == kind && existing.bytes() == bytes
+      existing.cached_hash() == hash && existing.kind() == kind && existing.bytes() == bytes
     });
 
     match entry {
@@ -72,17 +67,17 @@ impl Cache {
     }
   }
 
-  /// Get or create an interned node
+  /// Get or create an interned node, skipping the cache for large subtrees (>4 children)
   pub fn node(&mut self, kind: SyntaxKind, children: &[GreenNode]) -> SyntaxNode {
-    let hash = {
-      let mut hasher = self.nodes.hasher().build_hasher();
-      kind.hash(&mut hasher);
-      children.hash(&mut hasher);
-      hasher.finish()
-    };
+    if children.len() > 4 {
+      return SyntaxNode::from_raw_parts(kind, children);
+    }
+
+    // Use the content hash directly as the bucket hash
+    let hash = compute_node_hash(kind, children);
 
     let entry = self.nodes.raw_entry_mut().from_hash(hash, |existing| {
-      existing.kind() == kind && existing.children() == children
+      existing.cached_hash() == hash && existing.kind() == kind && existing.children() == children
     });
 
     match entry {

@@ -7,13 +7,30 @@ pub mod token;
 use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
 
-use smallvec::SmallVec;
 use typedown_types::either::Either;
 
 use crate::syntax::syntax_kind::SyntaxKind;
 
 pub use node::SyntaxNode;
 pub use token::SyntaxToken;
+
+// Bottom-up content hashes used by the cache and stored in node/token headers
+
+pub(crate) fn compute_token_hash(kind: SyntaxKind, bytes: &[u8]) -> u64 {
+  let mut hasher = std::hash::DefaultHasher::new();
+  hasher.write_u32(kind as u32);
+  hasher.write(bytes);
+  hasher.finish()
+}
+
+pub(crate) fn compute_node_hash(kind: SyntaxKind, children: &[GreenNode]) -> u64 {
+  let mut hasher = std::hash::DefaultHasher::new();
+  hasher.write_u32(kind as u32);
+  for child in children {
+    hasher.write_u64(child.cached_hash());
+  }
+  hasher.finish()
+}
 
 /// GreenNode: A thread-safe readonly tagged pointer to either a Node or a Token
 // Tag bit 0 = node, tag bit 1 = token
@@ -95,6 +112,18 @@ impl GreenNode {
     }
   }
 
+  #[inline]
+  pub fn cached_hash(&self) -> u64 {
+    if self.is_node() {
+      self.as_node().unwrap().cached_hash()
+    } else {
+      let token = SyntaxToken((self.0 & !1) as *const _);
+      let hash = token.cached_hash();
+      std::mem::forget(token);
+      hash
+    }
+  }
+
   // We need to use Box<dyn Iterator> here due to rust cannot resolve recursive opaque types
   // TIL: Rust iterator type is really opaque and hardly writable. It mirrors the operations you've performed on the iterator. I think this is used for optimization
   pub fn chars<'a>(
@@ -143,13 +172,16 @@ impl Drop for GreenNode {
 
 impl PartialEq for GreenNode {
   fn eq(&self, other: &Self) -> bool {
-    self.0 == other.0 || {
-      match (self.is_node(), other.is_node()) {
-        (true, true) => self.as_node().unwrap() == other.as_node().unwrap(),
-        (false, false) => self.as_token().unwrap() == other.as_token().unwrap(),
-        _ => false,
-      }
-    }
+    // Pointer identity (interned nodes)
+    self.0 == other.0
+      // Tag bit mismatch means node vs token
+      || (self.0 & 1) == (other.0 & 1)
+        && self.cached_hash() == other.cached_hash()
+        && if self.is_node() {
+          self.as_node().unwrap() == other.as_node().unwrap()
+        } else {
+          self.as_token().unwrap() == other.as_token().unwrap()
+        }
   }
 }
 
@@ -166,43 +198,19 @@ impl Debug for GreenNode {
 }
 
 impl Hash for GreenNode {
+  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
-    if self.is_node() {
-      let node = self.as_node().unwrap();
-      let children = node.children();
-      let mut buffer: SmallVec<[u64; 64]> = SmallVec::with_capacity(1 + children.len());
-      buffer.push(((node.kind() as u64) << 32) | node.text_len() as u64);
-      for child in children {
-        buffer.push(((child.kind() as u64) << 32) | child.text_len() as u64);
-      }
-      state.write(unsafe {
-        std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), buffer.len() * 8)
-      });
-    } else {
-      let token = self.as_token().unwrap();
-      // bit 63 = 1 (token), bits 0-31 = kind
-      state.write_u64((1u64 << 63) | token.kind() as u64);
-      state.write(token.bytes());
-    }
+    state.write_u64(self.cached_hash());
   }
 
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,
   {
-    // Pack (discriminant | kind | text_len) per element into one write
-    let mut buf: SmallVec<[u64; 64]> = SmallVec::with_capacity(data.len());
-    for green in data {
-      if green.is_node() {
-        let node = green.as_node().unwrap();
-        buf.push(((node.kind() as u64) << 32) | node.text_len() as u64);
-      } else {
-        let token = green.as_token().unwrap();
-        buf.push((1u64 << 63) | ((token.kind() as u64) << 32) | token.text_len() as u64);
-      }
-    }
     state.write_usize(data.len());
-    state.write(unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), buf.len() * 8) });
+    for green in data {
+      state.write_u64(green.cached_hash());
+    }
   }
 }
 
