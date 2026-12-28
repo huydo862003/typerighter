@@ -213,9 +213,9 @@ fn arb_green_token() -> impl Strategy<Value = GreenNode> {
     any::<SyntaxKind>(),
     proptest::collection::vec(any::<char>(), 0..32),
   )
-    .prop_map(|(kind, bytes)| {
-      let token =
-        SyntaxToken::from_raw_parts(kind, bytes.into_iter().collect::<String>().into_bytes());
+    .prop_map(|(kind, chars)| {
+      let text: String = chars.into_iter().collect();
+      let token = SyntaxToken::from_raw_parts(kind, &text);
       GreenNode::from_token(token)
     })
 }

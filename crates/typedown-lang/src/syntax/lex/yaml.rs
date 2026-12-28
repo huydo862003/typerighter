@@ -163,12 +163,13 @@ impl<S: Utf8Stream> LexCtx<S> {
     ) {
       if !self.text_buffer.is_empty() {
         let chars: Vec<char> = self.text_buffer.drain(..).collect();
+        let mut buf = [0u8; 4];
         for char in &chars[1..] {
           self.pending_tokens.push(LexResult {
             token: self
               .cache
               .borrow_mut()
-              .token(SyntaxKind::Whitespace, char.to_string().as_bytes()),
+              .token(SyntaxKind::Whitespace, char.encode_utf8(&mut buf)),
             diagnostic: None,
           });
         }
@@ -176,7 +177,7 @@ impl<S: Utf8Stream> LexCtx<S> {
           token: self
             .cache
             .borrow_mut()
-            .token(SyntaxKind::Whitespace, chars[0].to_string().as_bytes()),
+            .token(SyntaxKind::Whitespace, chars[0].encode_utf8(&mut buf)),
           diagnostic: None,
         });
       }
@@ -360,7 +361,7 @@ impl<S: Utf8Stream> LexCtx<S> {
                 token: self
                   .cache
                   .borrow_mut()
-                  .token(SyntaxKind::InterpStart, "${".as_bytes()),
+                  .token(SyntaxKind::InterpStart, "${"),
                 diagnostic: None,
               };
 
@@ -369,7 +370,7 @@ impl<S: Utf8Stream> LexCtx<S> {
                   token: self
                     .cache
                     .borrow_mut()
-                    .token(content_kind, string_text.as_bytes()),
+                    .token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(interp_start);
@@ -390,7 +391,7 @@ impl<S: Utf8Stream> LexCtx<S> {
                   token: self
                     .cache
                     .borrow_mut()
-                    .token(content_kind, string_text.as_bytes()),
+                    .token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(math_token);

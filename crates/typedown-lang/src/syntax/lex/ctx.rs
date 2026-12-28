@@ -82,7 +82,7 @@ impl<S: Utf8Stream> LexCtx<S> {
       stream,
       cache,
       mode: LexMode::YamlFrontmatter,
-      text_buffer: String::from(""),
+      text_buffer: String::new(),
       pending_tokens: Vec::new(),
       yaml_lex_ctx: YamlLexCtx {
         at_line_start: true,
@@ -190,7 +190,7 @@ impl<S: Utf8Stream> LexCtx<S> {
         token: self
           .cache
           .borrow_mut()
-          .token(SyntaxKind::Error, &bytes[..len]),
+          .token(SyntaxKind::Error, &String::from_utf8_lossy(&bytes[..len])),
         diagnostic: Some(
           TdDiagnosticKind::InvalidUtf8 {}
             .into_error(self.stream.offset() - len, self.stream.offset()),
@@ -206,7 +206,7 @@ impl<S: Utf8Stream> LexCtx<S> {
   pub(super) fn emit(&mut self, kind: SyntaxKind) -> LexResult {
     let text = std::mem::take(&mut self.text_buffer);
     LexResult {
-      token: self.cache.borrow_mut().token(kind, text.as_bytes()),
+      token: self.cache.borrow_mut().token(kind, &text),
       diagnostic: None,
     }
   }
@@ -216,7 +216,7 @@ impl<S: Utf8Stream> LexCtx<S> {
   pub(super) fn emit_with(&mut self, kind: SyntaxKind, diagnostic: TdDiagnostic) -> LexResult {
     let text = std::mem::take(&mut self.text_buffer);
     LexResult {
-      token: self.cache.borrow_mut().token(kind, text.as_bytes()),
+      token: self.cache.borrow_mut().token(kind, &text),
       diagnostic: Some(diagnostic),
     }
   }

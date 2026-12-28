@@ -11,7 +11,7 @@ pub(super) struct TokenBody {
   pub(super) ref_count: AtomicUsize,
   pub(super) kind: SyntaxKind,
   pub(super) cached_hash: u64,
-  pub(super) bytes: Vec<u8>,
+  pub(super) text: Box<str>,
 }
 
 /// The leaf node in the green tree
@@ -19,17 +19,17 @@ pub struct SyntaxToken(pub(super) *const TokenBody);
 
 impl SyntaxToken {
   #[inline(always)]
-  pub(crate) fn new(cache: &mut Cache, kind: SyntaxKind, text: &[u8]) -> Self {
+  pub(crate) fn new(cache: &mut Cache, kind: SyntaxKind, text: &str) -> Self {
     cache.token(kind, text)
   }
 
-  pub(crate) fn from_raw_parts(kind: SyntaxKind, bytes: Vec<u8>) -> Self {
-    let cached_hash = compute_token_hash(kind, &bytes);
+  pub(crate) fn from_raw_parts(kind: SyntaxKind, text: &str) -> Self {
+    let cached_hash = compute_token_hash(kind, text);
     let body = Box::new(TokenBody {
       ref_count: AtomicUsize::new(1),
       kind,
       cached_hash,
-      bytes,
+      text: text.into(),
     });
     Self(Box::into_raw(body))
   }
@@ -44,29 +44,23 @@ impl SyntaxToken {
     unsafe { (*self.0).kind }
   }
 
-  pub fn chars(&self) -> impl Iterator<Item = char> {
-    let bytes = unsafe { &(*self.0).bytes };
-    bytes
-      .iter()
-      .cloned()
-      .map(u32::from)
-      .map(char::from_u32)
-      .map(|maybe_char| maybe_char.unwrap_or('\u{FFFD}'))
+  pub fn chars(&self) -> impl Iterator<Item = char> + '_ {
+    unsafe { (*self.0).text.chars() }
   }
 
   #[inline(always)]
   pub fn text(&self) -> Option<&str> {
-    unsafe { str::from_utf8(&(*self.0).bytes).ok() }
+    Some(unsafe { &(*self.0).text })
   }
 
   #[inline(always)]
   pub fn bytes(&self) -> &[u8] {
-    unsafe { &(*self.0).bytes }
+    unsafe { (*self.0).text.as_bytes() }
   }
 
   #[inline(always)]
   pub fn text_len(&self) -> usize {
-    unsafe { (*self.0).bytes.len() }
+    unsafe { (&(*self.0).text).len() }
   }
 }
 

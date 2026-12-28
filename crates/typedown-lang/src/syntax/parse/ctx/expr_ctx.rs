@@ -183,10 +183,10 @@ impl ExprCtxStack {
         // `>` followed by optional space (blank lines may omit the space)
         self
           .md_prefix_tokens
-          .push(cache.token(SyntaxKind::MdSymbol, b">"));
+          .push(cache.token(SyntaxKind::MdSymbol, ">"));
         self
           .md_prefix_tokens
-          .push(cache.token(SyntaxKind::Whitespace, b" "));
+          .push(cache.token(SyntaxKind::Whitespace, " "));
       }
       ExprCtx::MdUnorderedList { indent }
       | ExprCtx::MdOrderedList { indent }
@@ -194,7 +194,7 @@ impl ExprCtxStack {
         for _ in 0..indent {
           self
             .md_prefix_tokens
-            .push(cache.token(SyntaxKind::Whitespace, b" "));
+            .push(cache.token(SyntaxKind::Whitespace, " "));
         }
       }
       // Per CommonMark spec, continuation lines must be indented to the column where content starts after the list marker
@@ -203,14 +203,14 @@ impl ExprCtxStack {
         for _ in 0..2 {
           self
             .md_prefix_tokens
-            .push(cache.token(SyntaxKind::Whitespace, b" "));
+            .push(cache.token(SyntaxKind::Whitespace, " "));
         }
       }
       ExprCtx::MdOrderedListItem { marker_width } => {
         for _ in 0..marker_width {
           self
             .md_prefix_tokens
-            .push(cache.token(SyntaxKind::Whitespace, b" "));
+            .push(cache.token(SyntaxKind::Whitespace, " "));
         }
       }
       _ => {}

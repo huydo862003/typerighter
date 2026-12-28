@@ -56,7 +56,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.consume_yaml_if(
       &mut children,
       SKIP_NEWLINE | SKIP_WS | SKIP_INDENT,
-      |token| token.kind() == SyntaxKind::YamlOp && token.chars().collect::<String>() == "---",
+      |token| token.kind() == SyntaxKind::YamlOp && token.text() == Some("---"),
       TdDiagnosticKind::MissingFrontmatterMarker {}.into_error(start_offset, start_offset),
     );
 
@@ -131,7 +131,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     match peek.token.kind() {
       SyntaxKind::Eof => true,
-      SyntaxKind::YamlOp if peek.token.chars().collect::<String>() == "---" => {
+      SyntaxKind::YamlOp if peek.token.text() == Some("---") => {
         peek.block_indent == 0
       }
       _ => false,

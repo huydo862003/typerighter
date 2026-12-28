@@ -279,7 +279,7 @@ impl<S: Utf8Stream> LexCtx<S> {
       let text_token = SyntaxToken::new(
         &mut self.cache.borrow_mut(),
         SyntaxKind::MdText,
-        name.as_bytes(),
+        &name,
       );
       self.pending_tokens.push(LexResult {
         token: text_token,
@@ -363,7 +363,7 @@ impl<S: Utf8Stream> LexCtx<S> {
           let ident_token = SyntaxToken::new(
             &mut self.cache.borrow_mut(),
             SyntaxKind::Ident,
-            name.as_bytes(),
+            &name,
           );
           self.pending_tokens.push(LexResult {
             token: ident_token,
@@ -729,7 +729,7 @@ impl<S: Utf8Stream> LexCtx<S> {
                 token: self
                   .cache
                   .borrow_mut()
-                  .token(SyntaxKind::InterpStart, "${".as_bytes()),
+                  .token(SyntaxKind::InterpStart, "${"),
                 diagnostic: None,
               };
 
@@ -738,7 +738,7 @@ impl<S: Utf8Stream> LexCtx<S> {
                   token: self
                     .cache
                     .borrow_mut()
-                    .token(content_kind, string_text.as_bytes()),
+                    .token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(interp_start);
@@ -760,7 +760,7 @@ impl<S: Utf8Stream> LexCtx<S> {
                   token: self
                     .cache
                     .borrow_mut()
-                    .token(content_kind, string_text.as_bytes()),
+                    .token(content_kind, &string_text),
                   diagnostic: None,
                 };
                 self.pending_tokens.push(math_token);

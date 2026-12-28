@@ -16,10 +16,10 @@ pub use token::SyntaxToken;
 
 // Bottom-up content hashes used by the cache and stored in node/token headers
 
-pub(crate) fn compute_token_hash(kind: SyntaxKind, bytes: &[u8]) -> u64 {
+pub(crate) fn compute_token_hash(kind: SyntaxKind, text: &str) -> u64 {
   let mut hasher = std::hash::DefaultHasher::new();
   hasher.write_u32(kind as u32);
-  hasher.write(bytes);
+  hasher.write(text.as_bytes());
   hasher.finish()
 }
 

@@ -109,7 +109,7 @@ impl YamlMappingEntry {
   pub fn key(&self) -> Option<String> {
     self
       .key_node()
-      .map(|value| value.chars().collect::<String>())
+      .map(|value| value.text())
   }
 
   /// Return the key CST node of this mapping entry

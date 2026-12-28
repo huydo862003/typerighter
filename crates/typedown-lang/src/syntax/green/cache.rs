@@ -49,18 +49,18 @@ impl Cache {
   }
 
   /// Get or create an interned token
-  pub fn token(&mut self, kind: SyntaxKind, bytes: &[u8]) -> SyntaxToken {
+  pub fn token(&mut self, kind: SyntaxKind, text: &str) -> SyntaxToken {
     // Use the content hash directly as the bucket hash to avoid re-hashing
-    let hash = compute_token_hash(kind, bytes);
+    let hash = compute_token_hash(kind, text);
 
     let entry = self.tokens.raw_entry_mut().from_hash(hash, |existing| {
-      existing.cached_hash() == hash && existing.kind() == kind && existing.bytes() == bytes
+      existing.cached_hash() == hash && existing.kind() == kind && existing.text() == Some(text)
     });
 
     match entry {
       RawEntryMut::Occupied(entry) => entry.key().clone(),
       RawEntryMut::Vacant(entry) => {
-        let token = SyntaxToken::from_raw_parts(kind, bytes.to_vec());
+        let token = SyntaxToken::from_raw_parts(kind, text);
         entry.insert_hashed_nocheck(hash, token.clone(), ());
         token
       }

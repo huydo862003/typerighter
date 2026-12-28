@@ -147,7 +147,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if is_closed {
         let peek = self.lex_ctx.peek(self.formula_expr_skip_flags(), mode);
         let is_arrow =
-          peek.token.kind() == SyntaxKind::YamlOp && peek.token.chars().collect::<String>() == "->";
+          peek.token.kind() == SyntaxKind::YamlOp && peek.token.text() == Some("->");
         if !is_arrow {
           self.diagnostics.push(
             TdDiagnosticKind::DanglingParamList {}
@@ -894,7 +894,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Peek to decide: `-` means sequence, `ident` means mapping
     let peek = self.lex_ctx.peek(SKIP_WCN, mode);
 
-    if peek.token.kind() == SyntaxKind::YamlOp && peek.token.chars().collect::<String>() == "-" {
+    if peek.token.kind() == SyntaxKind::YamlOp && peek.token.text() == Some("-") {
       self.parse_block_seq_lit(children, block_indent)
     } else {
       self.parse_block_mapping_lit(children, block_indent)
@@ -939,7 +939,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
           SyntaxKind::YamlIndent => {
             self.advance(&mut children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
           }
-          SyntaxKind::YamlOp if peek.token.chars().collect::<String>() == "-" => {
+          SyntaxKind::YamlOp if peek.token.text() == Some("-") => {
             let (item, early_exit) = self.parse_block_seq_item(block_indent);
             children.push(item);
             if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
@@ -988,7 +988,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
         SyntaxKind::YamlIndent => {
           self.advance(&mut children, SKIP_WCN, mode);
         }
-        SyntaxKind::YamlOp if peek.token.chars().collect::<String>() == "-" => {
+        SyntaxKind::YamlOp if peek.token.text() == Some("-") => {
           let (item, early_exit) = self.parse_block_seq_item(block_indent);
           children.push(item);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
@@ -1246,7 +1246,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
         SyntaxKind::YamlIndent | SyntaxKind::Newline | SyntaxKind::Eof => break None,
-        SyntaxKind::YamlOp if peek.token.chars().collect::<String>() == "-" => break None,
+        SyntaxKind::YamlOp if peek.token.text() == Some("-") => break None,
         _ => {
           if let Some(ctx) = self.consume_or_delegate(ExprCtx::BlockSeq, &mut error_children) {
             break Some(ctx);
@@ -1302,7 +1302,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     debug_assert!(
       {
         let peek = self.lex_ctx.peek(self.formula_expr_skip_flags(), mode);
-        peek.token.kind() == SyntaxKind::YamlOp && peek.token.chars().collect::<String>() == "|"
+        peek.token.kind() == SyntaxKind::YamlOp && peek.token.text() == Some("|")
       },
       "[ParseCtx::parse_literal_block_string_lit] Expected next token to be `|`"
     );
@@ -1375,7 +1375,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     debug_assert!(
       {
         let peek = self.lex_ctx.peek(self.formula_expr_skip_flags(), mode);
-        peek.token.kind() == SyntaxKind::YamlOp && peek.token.chars().collect::<String>() == ">"
+        peek.token.kind() == SyntaxKind::YamlOp && peek.token.text() == Some(">")
       },
       "[ParseCtx::parse_folded_block_string_lit] Expected next token to be `>`"
     );

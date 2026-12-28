@@ -171,7 +171,7 @@ impl<S: Utf8Stream> PeekableLexCtx<S> {
       if token.kind() == SyntaxKind::Eof {
         break LexResult { token, diagnostic };
       }
-      if token.kind() == SyntaxKind::YamlOp && token.chars().collect::<String>() == "---" {
+      if token.kind() == SyntaxKind::YamlOp && token.text() == Some("---") {
         break LexResult { token, diagnostic };
       }
 
