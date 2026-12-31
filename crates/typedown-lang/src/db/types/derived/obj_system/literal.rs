@@ -15,21 +15,29 @@ pub struct TdLitTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdLitTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.display_name(db)
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     match &self.value(db).value {
       LitValue::String(string) => format!("\"{}\"", string),
@@ -39,22 +47,27 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
     }
   }
 
+  #[inline]
   fn runtime_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some(self.underlying_typ(db))
   }
 
+  #[inline]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self.underlying_typ(db).static_vtable(db)
   }
 
+  #[inline]
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self.underlying_typ(db).get_fields(db)
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.underlying_typ(db).lookup_field_typ(db, name)
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -63,6 +76,7 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
     self.underlying_typ(db).index_typ(db, key_type)
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -73,6 +87,7 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
 }
 
 impl<'db> TdLitTyp<'db> {
+  #[inline]
   pub fn underlying_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     match &self.value(db).value {
       LitValue::String(_) => get_string_typ(db).get().into(),

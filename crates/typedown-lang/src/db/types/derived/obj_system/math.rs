@@ -10,27 +10,39 @@ use crate::db::types::Project;
 pub struct TdMathTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdMathTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
     "@builtin::math".to_string()
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdMathTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "math".to_string()
   }
+
+  #[inline]
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }
+
+  #[inline]
   fn construct(
     &self,
     _db: &'db TypedownDatabase,
@@ -44,6 +56,7 @@ impl<'db> TdStaticTyp<'db> for TdMathTyp<'db> {
 }
 
 impl<'db> TdMathTyp<'db> {
+  #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdMathTyp<'db> {
     get_math_typ(db).get()
   }
@@ -55,18 +68,27 @@ pub struct TdMathObj<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdMathObj<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdMathTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
+
+  #[inline]
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
     format!("${}$", self.value(db).value)
   }

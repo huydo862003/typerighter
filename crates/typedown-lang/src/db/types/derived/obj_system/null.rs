@@ -10,27 +10,39 @@ use crate::db::types::Project;
 pub struct TdNullTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNullTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
     "@builtin::null".to_string()
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdNullTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "null".to_string()
   }
+
+  #[inline]
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }
+
+  #[inline]
   fn construct(
     &self,
     db: &'db TypedownDatabase,
@@ -42,6 +54,7 @@ impl<'db> TdStaticTyp<'db> for TdNullTyp<'db> {
 }
 
 impl<'db> TdNullTyp<'db> {
+  #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNullTyp<'db> {
     get_null_typ(db).get()
   }
@@ -51,24 +64,34 @@ impl<'db> TdNullTyp<'db> {
 pub struct TdNullObj<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNullObj<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdNullTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
+
+  #[inline]
   fn eq(&self, _db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     other.as_td_null_obj().is_some()
   }
 }
 
 impl<'db> TdNullObj<'db> {
+  #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNullObj<'db> {
     get_null_obj(db).get()
   }

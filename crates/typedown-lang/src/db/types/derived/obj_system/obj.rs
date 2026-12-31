@@ -16,14 +16,17 @@ use crate::db::types::{FuncSignature, LazyTyp};
 pub struct TdObjTyp<'db> {}
 
 impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "Object".to_string()
   }
 
+  #[inline]
   fn parent_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     None
   }
 
+  #[inline]
   fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     let mut result = BTreeMap::new();
     let signature = FuncSignature::new(
@@ -42,6 +45,7 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
     result
   }
 
+  #[inline]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     let mut result = BTreeMap::new();
     let signature = FuncSignature::new(
@@ -57,15 +61,22 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdObjTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.display_name(db)
   }

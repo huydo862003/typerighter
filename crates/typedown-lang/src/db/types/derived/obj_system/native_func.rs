@@ -33,6 +33,7 @@ pub enum NativeFuncKind {
 }
 
 impl NativeFuncKind {
+  #[inline]
   pub fn resolve<'db>(self) -> NativeFunc<'db> {
     match self {
       NativeFuncKind::ToStringMethod => to_string_method as NativeFunc<'db>,
@@ -49,6 +50,7 @@ impl NativeFuncKind {
   }
 }
 
+#[inline]
 fn to_string_method<'db>(
   db: &'db TypedownDatabase,
   _project: Project,
@@ -63,6 +65,7 @@ fn to_string_method<'db>(
 
 /* Builder operations */
 
+#[inline]
 fn node_set_from_node<'db>(
   db: &'db TypedownDatabase,
   project: Project,
@@ -75,6 +78,7 @@ fn node_set_from_node<'db>(
   Ok(TdNodeSetObj::new(db, project, NodeSetPlan::Eager(vec![node])).into())
 }
 
+#[inline]
 fn node_set_from_vault<'db>(
   db: &'db TypedownDatabase,
   project: Project,
@@ -111,6 +115,7 @@ fn node_set_from_vault<'db>(
   )
 }
 
+#[inline]
 fn node_set_filter<'db>(
   db: &'db TypedownDatabase,
   project: Project,
@@ -126,6 +131,7 @@ fn node_set_filter<'db>(
   Ok(TdNodeSetObj::new(db, project, NodeSetPlan::Filter { source, where_func }).into())
 }
 
+#[inline]
 fn node_set_follow<'db>(
   db: &'db TypedownDatabase,
   project: Project,
@@ -164,6 +170,7 @@ fn node_set_follow<'db>(
 
 // follow_back(source_schema, field_name) on node_set
 // First arg is the source schema type, second is the field name string
+#[inline]
 fn node_set_follow_back<'db>(
   db: &'db TypedownDatabase,
   project: Project,
@@ -204,6 +211,7 @@ fn node_set_follow_back<'db>(
 
 /* Terminal operations */
 
+#[inline]
 fn node_set_to_list<'db>(
   db: &'db TypedownDatabase,
   _project: Project,
@@ -216,6 +224,7 @@ fn node_set_to_list<'db>(
   Ok(materialize_as_list(db, node_set).get().into())
 }
 
+#[inline]
 fn node_set_first<'db>(
   db: &'db TypedownDatabase,
   _project: Project,
@@ -238,6 +247,7 @@ fn node_set_first<'db>(
   Ok(first.unwrap_or_else(|| TdNullObj::get(db).into()))
 }
 
+#[inline]
 fn node_set_count<'db>(
   db: &'db TypedownDatabase,
   _project: Project,
@@ -260,6 +270,7 @@ fn node_set_count<'db>(
   )
 }
 
+#[inline]
 fn node_set_contains<'db>(
   db: &'db TypedownDatabase,
   _project: Project,

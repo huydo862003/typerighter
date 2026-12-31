@@ -33,18 +33,22 @@ pub const BUILTIN_TO_STRING: &str = "to_string";
 pub trait TdStaticTyp<'x0> {
   fn display_name(&self, db: &'x0 TypedownDatabase) -> String;
 
+  #[inline]
   fn arity(&self, _db: &'x0 TypedownDatabase) -> usize {
     0
   }
 
+  #[inline]
   fn get_typ_args(&self, _db: &'x0 TypedownDatabase) -> Vec<TdTypEnum<'x0>> {
     vec![]
   }
 
+  #[inline]
   fn runtime_typ(&self, _db: &'x0 TypedownDatabase) -> Option<TdTypEnum<'x0>> {
     None
   }
 
+  #[inline]
   fn construct(
     &self,
     _db: &'x0 TypedownDatabase,
@@ -54,12 +58,14 @@ pub trait TdStaticTyp<'x0> {
     None
   }
 
+  #[inline]
   fn to_typ_enum(&self, db: &'x0 TypedownDatabase) -> TdTypEnum<'x0> {
     self
       .runtime_typ(db)
       .expect("to_typ_enum must be implemented for types without runtime_type")
   }
 
+  #[inline]
   fn instantiate(
     &self,
     db: &'x0 TypedownDatabase,
@@ -70,14 +76,17 @@ pub trait TdStaticTyp<'x0> {
     InstantiateResult::new(db, self_type, diagnostics)
   }
 
+  #[inline]
   fn typ_params(&self, _db: &'x0 TypedownDatabase) -> Option<TypParams<'x0>> {
     None
   }
 
+  #[inline]
   fn parent_typ(&self, db: &'x0 TypedownDatabase) -> Option<TdTypEnum<'x0>> {
     Some(get_obj_typ(db).get().into())
   }
 
+  #[inline]
   fn runtime_vtable(
     &self,
     db: &'x0 TypedownDatabase,
@@ -88,6 +97,7 @@ pub trait TdStaticTyp<'x0> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn static_vtable(
     &self,
     db: &'x0 TypedownDatabase,
@@ -98,6 +108,7 @@ pub trait TdStaticTyp<'x0> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn get_fields(
     &self,
     _db: &'x0 TypedownDatabase,
@@ -105,10 +116,12 @@ pub trait TdStaticTyp<'x0> {
     BTreeMap::new()
   }
 
+  #[inline]
   fn get_owned_field_typ(&self, db: &'x0 TypedownDatabase, name: &str) -> Option<TdTypEnum<'x0>> {
     self.get_fields(db).get(name)?.resolve(db)
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'x0 TypedownDatabase, name: &str) -> Option<TdTypEnum<'x0>> {
     if let Some(field) = self.get_owned_field_typ(db, name) {
       return Some(field);
@@ -116,10 +129,12 @@ pub trait TdStaticTyp<'x0> {
     self.static_vtable(db).get(name).cloned()
   }
 
+  #[inline]
   fn is_typ(&self, _db: &'x0 TypedownDatabase) -> bool {
     false
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'x0 TypedownDatabase,
@@ -154,6 +169,7 @@ pub trait TdStaticTyp<'x0> {
 pub trait TdRuntimeObj<'x0>: QueryDependencyId {
   fn get_typ(&self, db: &'x0 TypedownDatabase) -> TdTypEnum<'x0>;
 
+  #[inline]
   fn lookup_method(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdFuncObj<'x0>> {
     let mut current = Some(self.get_typ(db));
     while let Some(typ) = current {
@@ -165,6 +181,7 @@ pub trait TdRuntimeObj<'x0>: QueryDependencyId {
     None
   }
 
+  #[inline]
   fn lookup_field(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdObjEnum<'x0>> {
     if let Some(field) = self.get_owned_field(db, key) {
       return Some(field);
@@ -180,26 +197,32 @@ pub trait TdRuntimeObj<'x0>: QueryDependencyId {
 
   fn source_path(&self, db: &'x0 TypedownDatabase) -> String;
 
+  #[inline]
   fn eq(&self, _db: &'x0 TypedownDatabase, other: &TdObjEnum<'x0>) -> bool {
     self.as_id() == other.as_id()
   }
 
+  #[inline]
   fn lt(&self, _db: &'x0 TypedownDatabase, other: &TdObjEnum<'x0>) -> bool {
     self.as_id() < other.as_id()
   }
 
+  #[inline]
   fn gt(&self, _db: &'x0 TypedownDatabase, other: &TdObjEnum<'x0>) -> bool {
     self.as_id() > other.as_id()
   }
 
+  #[inline]
   fn le(&self, _db: &'x0 TypedownDatabase, other: &TdObjEnum<'x0>) -> bool {
     self.as_id() <= other.as_id()
   }
 
+  #[inline]
   fn ge(&self, _db: &'x0 TypedownDatabase, other: &TdObjEnum<'x0>) -> bool {
     self.as_id() >= other.as_id()
   }
 
+  #[inline]
   fn call(
     &self,
     _db: &'x0 TypedownDatabase,
@@ -210,14 +233,17 @@ pub trait TdRuntimeObj<'x0>: QueryDependencyId {
     Err(vec![])
   }
 
+  #[inline]
   fn index(&self, _db: &'x0 TypedownDatabase, _key: &TdObjEnum<'x0>) -> Option<TdObjEnum<'x0>> {
     None
   }
 
+  #[inline]
   fn len(&self, _db: &'x0 TypedownDatabase) -> Option<usize> {
     None
   }
 
+  #[inline]
   fn to_display_string(&self, db: &'x0 TypedownDatabase) -> String {
     self.source_path(db)
   }
@@ -229,33 +255,46 @@ pub trait TdRuntimeObj<'x0>: QueryDependencyId {
 pub struct TdTypTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdTypTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
     "@builtin::type".to_string()
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdTypTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "type".to_string()
   }
+
+  #[inline]
   fn is_typ(&self, _db: &'db TypedownDatabase) -> bool {
     true
   }
+
+  #[inline]
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }
 }
 
 impl<'db> TdTypTyp<'db> {
+  #[inline]
   pub fn get(db: &'db ::typedown_lang::db::TypedownDatabase) -> TdTypTyp<'db> {
     get_typ_typ(db).get()
   }

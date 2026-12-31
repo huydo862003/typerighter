@@ -35,29 +35,39 @@ use typedown_types::either::Either;
 pub struct TdSchemaMetaTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdSchemaMetaTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
     "schema".to_string()
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "schema".to_string()
   }
 
+  #[inline]
   fn parent_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some(TdTypTyp::get(db).into())
   }
 
+  #[inline]
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     let properties_type = get_sum_typ(
       db,
@@ -86,10 +96,12 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
     )])
   }
 
+  #[inline]
   fn is_typ(&self, _db: &'db TypedownDatabase) -> bool {
     true
   }
 
+  #[inline]
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }

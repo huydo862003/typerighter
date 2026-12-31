@@ -10,29 +10,39 @@ use crate::db::types::{CallTypResult, FuncSignature, LazyTyp};
 pub struct TdNeverTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNeverTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
     "@builtin::never".to_string()
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "never".to_string()
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: &str) -> Option<TdTypEnum<'db>> {
     Some(get_never_typ(db).get().into())
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -46,6 +56,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
     ))
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -64,6 +75,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
 }
 
 impl<'db> TdNeverTyp<'db> {
+  #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNeverTyp<'db> {
     get_never_typ(db).get()
   }

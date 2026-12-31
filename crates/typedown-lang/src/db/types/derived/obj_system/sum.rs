@@ -14,6 +14,7 @@ pub struct TdSumTyp<'db> {
 }
 
 impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     let mut parts: Vec<String> = self
       .value(db)
@@ -25,6 +26,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     parts.join(" | ")
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     let mut field_types = vec![];
     for member in self.value(db).members.clone() {
@@ -38,6 +40,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     Some(get_sum_typ(db, field_types).get().into())
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -61,6 +64,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     ))
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -105,15 +109,22 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdSumTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.display_name(db)
   }

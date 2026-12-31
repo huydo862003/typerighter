@@ -17,10 +17,12 @@ pub struct TdExistentialTyp<'db> {
 }
 
 impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
+  #[inline]
   fn typ_params(&self, db: &'db TypedownDatabase) -> Option<TypParams<'db>> {
     Some(self.value(db).typ_params)
   }
 
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     let params = self.value(db).typ_params;
     let params_string = params
@@ -53,6 +55,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
     }
   }
 
+  #[inline]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .value(db)
@@ -63,6 +66,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .value(db)
@@ -73,6 +77,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self
       .value(db)
@@ -82,6 +87,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .lookup_field_typ(db, name)
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -95,6 +101,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
       .index_typ(db, key_typ)
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -116,15 +123,22 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdExistentialTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.display_name(db)
   }
@@ -139,12 +153,14 @@ pub struct TdExistentialVariableTyp<'db> {
 }
 
 impl<'db> TdExistentialVariableTyp<'db> {
+  #[inline]
   fn resolve_bound(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     self.value(db).upper_bound.resolve(db)
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     let name = format!("T{}", self.value(db).index);
     match self.resolve_bound(db) {
@@ -155,6 +171,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
     }
   }
 
+  #[inline]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .resolve_bound(db)
@@ -162,6 +179,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .resolve_bound(db)
@@ -169,10 +187,12 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.resolve_bound(db)?.lookup_field_typ(db, name)
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -181,6 +201,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
     self.resolve_bound(db)?.index_typ(db, key_typ)
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -197,15 +218,22 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdExistentialVariableTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.display_name(db)
   }
