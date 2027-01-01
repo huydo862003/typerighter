@@ -90,6 +90,7 @@ impl GreenNode {
     Some(cloned)
   }
 
+  #[inline]
   pub fn kind(&self) -> SyntaxKind {
     if self.is_token() {
       self.as_token().unwrap().kind()
@@ -103,7 +104,8 @@ impl GreenNode {
   pub fn as_ptr(&self) -> usize {
     self.0
   }
-
+  
+  #[inline]
   pub fn text_len(&self) -> usize {
     if self.is_token() {
       self.as_token().unwrap().text_len()
@@ -161,6 +163,7 @@ impl Clone for GreenNode {
 }
 
 impl Drop for GreenNode {
+  #[inline]
   fn drop(&mut self) {
     if self.is_node() {
       drop(SyntaxNode(self.0 as *const _));
@@ -171,6 +174,7 @@ impl Drop for GreenNode {
 }
 
 impl PartialEq for GreenNode {
+  #[inline]
   fn eq(&self, other: &Self) -> bool {
     // Pointer identity (interned nodes)
     self.0 == other.0
@@ -188,6 +192,7 @@ impl PartialEq for GreenNode {
 impl Eq for GreenNode {}
 
 impl Debug for GreenNode {
+  #[inline]
   fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     if self.is_node() {
       self.as_node().unwrap().fmt(formatter)
@@ -203,6 +208,7 @@ impl Hash for GreenNode {
     state.write_u64(self.cached_hash());
   }
 
+  #[inline]
   fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,
