@@ -104,7 +104,7 @@ impl GreenNode {
   pub fn as_ptr(&self) -> usize {
     self.0
   }
-  
+
   #[inline]
   pub fn text_len(&self) -> usize {
     if self.is_token() {

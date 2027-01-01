@@ -21,14 +21,40 @@ use typedown_incremental::query_derived;
 
 use super::inputs::{File, FileHandle, Project};
 
+use crate::syntax::syntax_kind::SyntaxKind;
+
+pub type ProjectRedNodeKey = (
+  /* file */ File,
+  /* kind */ SyntaxKind,
+  /* end_offset */ usize,
+  /* text_len */ usize,
+);
+
 /// A RedNode bound to a file
 /// Carries the file identity so  can use O(1) hashing
 /// (file mtime + offset + kind + text_len) instead of recursively walking the tree
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Debug)]
 pub struct ProjectRedNode {
   pub project: Project,
   pub file: File,
   pub node: RedNode,
+}
+
+impl PartialEq for ProjectRedNode {
+  #[inline]
+  fn eq(&self, other: &Self) -> bool {
+    self.project == other.project && self.key() == other.key()
+  }
+}
+
+impl Eq for ProjectRedNode {}
+
+impl std::hash::Hash for ProjectRedNode {
+  #[inline]
+  fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    self.project.hash(state);
+    self.key().hash(state);
+  }
 }
 
 impl ProjectRedNode {
@@ -38,6 +64,17 @@ impl ProjectRedNode {
       file,
       node,
     }
+  }
+
+  /// Cheap O(1) identity key: `(file, kind, end_offset, text_len)`
+  #[inline]
+  pub fn key(&self) -> ProjectRedNodeKey {
+    (
+      self.file,
+      self.node.kind(),
+      self.node.end_offset(),
+      self.node.text_len(),
+    )
   }
 
   pub fn mapping_entries(&self) -> Option<Vec<(String, ProjectRedNode)>> {
