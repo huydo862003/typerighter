@@ -22,7 +22,7 @@ fn find_call_node(node: &RedNode) -> Option<RedNode> {
 // Walk the tree depth-first to find the first IdentLit matching target_name
 fn find_ident_node(node: &RedNode, target_name: &str) -> Option<RedNode> {
   if let Some(ident) = IdentLit::cast(node.clone())
-    && ident.value().as_deref() == Some(target_name)
+    && ident.value().as_ref().map(|value| value.as_str()) == Some(target_name)
   {
     return Some(node.clone());
   }

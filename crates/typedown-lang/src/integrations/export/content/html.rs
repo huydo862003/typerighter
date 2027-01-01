@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use typedown_types::istr::IStr;
+
 use crate::db::derived::{get_vault_config, icon};
 use crate::integrations::export::content::image;
 
@@ -73,9 +75,9 @@ struct HtmlEmitter<'a> {
   slug_counts: BTreeMap<String, usize>,
   seen_first_image: bool,
   resources: Vec<ExportedComponentResource>,
-  footnote_order: Vec<String>,
-  footnote_definitions: BTreeMap<String, RedNode>,
-  footnote_ref_counts: BTreeMap<String, usize>,
+  footnote_order: Vec<IStr>,
+  footnote_definitions: BTreeMap<IStr, RedNode>,
+  footnote_ref_counts: BTreeMap<IStr, usize>,
 }
 
 impl<'a> HtmlEmitter<'a> {
@@ -175,7 +177,7 @@ impl<'a> HtmlEmitter<'a> {
       }
       self.write("</a>");
     } else {
-      self.write_escaped(&node.text());
+      self.write_escaped(node.text().as_str());
     }
   }
 
@@ -187,7 +189,7 @@ impl<'a> HtmlEmitter<'a> {
     self.write("<section class=\"td-footnotes\"><hr>\n<ol>\n");
     for index in 0..self.footnote_order.len() {
       let label = self.footnote_order[index].clone();
-      let escaped_label = html_escape(&label);
+      let escaped_label = html_escape(label.as_str());
       self.write(&format!("<li id=\"fn-{escaped_label}\"><p>"));
       if let Some(definition_node) = self.footnote_definitions.get(&label).cloned()
         && let Some(definition) = MdFootnoteDefinition::cast(definition_node)
@@ -447,7 +449,7 @@ impl<'a> HtmlEmitter<'a> {
   fn emit_task_list_item(&mut self, node: &RedNode) {
     let checked = node
       .children()
-      .any(|child| child.kind() == SyntaxKind::MdCheckbox && child.text().contains('x'));
+      .any(|child| child.kind() == SyntaxKind::MdCheckbox && child.text().as_str().contains('x'));
 
     self.write("<li class=\"td-task-list-item\">");
     if checked {
@@ -533,7 +535,9 @@ impl<'a> HtmlEmitter<'a> {
     };
     let lang = block.language().unwrap_or_default();
     let label = block.label().unwrap_or_default();
+    let label = label.as_str();
     let value = block.value().unwrap_or_default();
+    let value = value.as_str();
 
     // Extract title from props for diagram captions (strip quotes)
     let title_prop = block.title();
@@ -547,7 +551,7 @@ impl<'a> HtmlEmitter<'a> {
         self.write("\"");
       }
       self.write("><code>");
-      self.write_escaped(&value);
+      self.write_escaped(value);
       self.write("</code></pre>\n");
       return;
     }
@@ -561,7 +565,7 @@ impl<'a> HtmlEmitter<'a> {
         self.write("\"");
       }
       self.write("><code>");
-      self.write_escaped(&value);
+      self.write_escaped(value);
       self.write("</code></pre>\n");
       return;
     }
@@ -574,7 +578,7 @@ impl<'a> HtmlEmitter<'a> {
     }
     if !label.is_empty() {
       self.write(" data-meta=\"");
-      self.write_escaped(&label);
+      self.write_escaped(label);
       self.write("\"");
     }
     for (key, value) in block.props() {
@@ -585,7 +589,7 @@ impl<'a> HtmlEmitter<'a> {
       self.write("\"");
     }
     self.write("><code>");
-    self.write_escaped(&value);
+    self.write_escaped(value);
     self.write("</code></pre>\n");
   }
 
@@ -595,7 +599,7 @@ impl<'a> HtmlEmitter<'a> {
     };
     let value = block.value().unwrap_or_default();
     self.write("<div class=\"td-math-block\">");
-    self.write_escaped(&value);
+    self.write_escaped(value.as_str());
     self.write("</div>\n");
   }
 
@@ -805,7 +809,7 @@ impl<'a> HtmlEmitter<'a> {
       self.write(&format!("<{label} {props} />\n"));
     }
 
-    self.extract_component_resources(node, &label, &shorthand.prop_values());
+    self.extract_component_resources(node, label.as_str(), &shorthand.prop_values());
   }
 
   fn emit_slot_blocks(&mut self, node: &RedNode) {
@@ -869,7 +873,7 @@ impl<'a> HtmlEmitter<'a> {
       SyntaxKind::MdFootnoteRef => {
         if let Some(footnote_ref) = MdFootnoteRef::cast(node.clone()) {
           let label = footnote_ref.label();
-          let escaped_label = html_escape(&label);
+          let escaped_label = html_escape(label.as_str());
           let display_index = match self
             .footnote_order
             .iter()
@@ -894,8 +898,8 @@ impl<'a> HtmlEmitter<'a> {
           ));
         }
       }
-      SyntaxKind::MdText => self.write_escaped(&node.text()),
-      SyntaxKind::MdHtmlEntity => self.write(&node.text()),
+      SyntaxKind::MdText => self.write_escaped(node.text().as_str()),
+      SyntaxKind::MdHtmlEntity => self.write(node.text().as_str()),
       SyntaxKind::MdEmoji => self.emit_emoji(node),
       SyntaxKind::InlineCode => self.emit_inline_code(node),
       SyntaxKind::InlineMath => self.emit_inline_math(node),
@@ -905,7 +909,7 @@ impl<'a> HtmlEmitter<'a> {
       _ => {
         if node.as_token().is_some() {
           let text = node.text();
-          self.write_escaped(&text);
+          self.write_escaped(text.as_str());
         } else {
           for child in node.children() {
             self.emit_inline(&child);
@@ -925,9 +929,12 @@ impl<'a> HtmlEmitter<'a> {
     let Some(link) = MdLink::cast(node.clone()) else {
       return;
     };
-    let raw_url = link.url().map(|text| text.value()).unwrap_or_default();
+    let raw_url = link
+      .url()
+      .map(|text| text.value().to_string())
+      .unwrap_or_default();
     let url = self.resolve_url(&raw_url);
-    let title = link.title().map(|text| text.value());
+    let title = link.title().map(|text| text.value().to_string());
     let title_attribute = title
       .as_ref()
       .map(|title| format!(" title=\"{}\"", html_escape(title)))
@@ -994,7 +1001,7 @@ impl<'a> HtmlEmitter<'a> {
     let display = html_escape(
       &wiki_link.display_text().unwrap_or_else(|| match &fragment {
         Some(WikiLinkFragment::Heading(heading)) => heading.clone(),
-        _ => unslugify(&resource_name),
+        _ => unslugify(resource_name.as_str()),
       }),
     );
 
@@ -1038,7 +1045,7 @@ impl<'a> HtmlEmitter<'a> {
         // Unresolved wiki link
         self.write(&format!(
           "<a class=\"td-wiki-link td-wiki-link-broken\" data-target=\"{}\">{display}</a>",
-          html_escape(&resource_name)
+          html_escape(resource_name.as_str())
         ));
       }
     }
@@ -1051,7 +1058,7 @@ impl<'a> HtmlEmitter<'a> {
     let id = block_id.id();
     self.write(&format!(
       "<span id=\"{}\" class=\"td-block-id\"></span>",
-      html_escape(&id)
+      html_escape(id.as_str())
     ));
   }
 
@@ -1082,10 +1089,16 @@ impl<'a> HtmlEmitter<'a> {
     let Some(media) = MdMedia::cast(node.clone()) else {
       return;
     };
-    let alt = media.alt().map(|text| text.value()).unwrap_or_default();
-    let raw_url = media.url().map(|text| text.value()).unwrap_or_default();
+    let alt = media
+      .alt()
+      .map(|text| text.value().to_string())
+      .unwrap_or_default();
+    let raw_url = media
+      .url()
+      .map(|text| text.value().to_string())
+      .unwrap_or_default();
     let url = self.resolve_url(&raw_url);
-    let title = media.title().map(|text| text.value());
+    let title = media.title().map(|text| text.value().to_string());
 
     match classify_media_url(&url) {
       MediaKind::Image => self.emit_media_image(&raw_url, &url, &alt, title.as_deref()),
@@ -1227,12 +1240,13 @@ impl<'a> HtmlEmitter<'a> {
 
   fn emit_emoji(&mut self, node: &RedNode) {
     let text = node.text();
+    let text = text.as_str();
     // Strip the surrounding colons: :name: -> name
     let name = &text[1..text.len() - 1];
     match icon::lookup_emoji(name) {
       Some(emoji) => self.write(emoji),
       // Unknown shortcode - emit as plain text
-      None => self.write_escaped(&text),
+      None => self.write_escaped(text),
     }
   }
 
@@ -1242,7 +1256,7 @@ impl<'a> HtmlEmitter<'a> {
     };
     let value = code.value().unwrap_or_default();
     self.write("<code>");
-    self.write_escaped(&value);
+    self.write_escaped(value.as_str());
     self.write("</code>");
   }
 
@@ -1252,7 +1266,7 @@ impl<'a> HtmlEmitter<'a> {
     };
     let value = math.value().unwrap_or_default();
     self.write("<span class=\"td-math-inline\">");
-    self.write_escaped(&value);
+    self.write_escaped(value.as_str());
     self.write("</span>");
   }
 
@@ -1365,6 +1379,7 @@ fn parse_separator_alignments(table_node: &RedNode) -> Vec<Option<&'static str>>
     if child.kind() == SyntaxKind::MdTableSeparatorRow {
       let text = child.text();
       return text
+        .as_str()
         .split('|')
         .filter(|string| !string.trim().is_empty())
         .map(|cell| {
@@ -1393,7 +1408,7 @@ fn extract_container_label_and_title(node: &RedNode) -> (String, Option<String>)
     .find(|child| child.kind() == SyntaxKind::MdSymbol)
     .map(|child| child.text());
 
-  if first_symbol.as_deref() == Some(">") {
+  if first_symbol.as_ref().map(|symbol| symbol.as_str()) == Some(">") {
     return extract_obsidian_callout_label_and_title(node);
   }
 
@@ -1417,11 +1432,11 @@ fn extract_container_label_and_title(node: &RedNode) -> (String, Option<String>)
         // Whitespace before the label: skip; after: label is done, append to title
         if !label.is_empty() {
           label_done = true;
-          title_raw.push_str(&child.text());
+          title_raw.push_str(child.text().as_str());
         }
       }
       SyntaxKind::Ident if !label_done => {
-        label.push_str(&child.text());
+        label.push_str(child.text().as_str());
       }
       SyntaxKind::MdSymbol if !label_done && child.text() == "-" && !label.is_empty() => {
         label.push('-');
@@ -1429,7 +1444,7 @@ fn extract_container_label_and_title(node: &RedNode) -> (String, Option<String>)
       _ => {
         if !label.is_empty() {
           label_done = true;
-          title_raw.push_str(&child.text());
+          title_raw.push_str(child.text().as_str());
         }
       }
     }
@@ -1468,12 +1483,12 @@ fn extract_obsidian_callout_label_and_title(node: &RedNode) -> (String, Option<S
     }
     if past_closing_bracket {
       if child.kind() != SyntaxKind::Whitespace || !title_raw.is_empty() {
-        title_raw.push_str(&child.text());
+        title_raw.push_str(child.text().as_str());
       }
       continue;
     }
     if child.kind() == SyntaxKind::Ident {
-      label.push_str(&child.text());
+      label.push_str(child.text().as_str());
     }
     if child.kind() == SyntaxKind::MdSymbol && child.text() == "-" && !label.is_empty() {
       label.push('-');
@@ -1500,7 +1515,7 @@ fn extract_container_props(node: &RedNode) -> String {
         if item.kind() != SyntaxKind::MdContainerPropItem {
           continue;
         }
-        let text = item.text().trim().to_string();
+        let text = item.text().as_str().trim().to_string();
         if text.is_empty() {
           continue;
         }
@@ -1529,7 +1544,7 @@ fn extract_container_props(node: &RedNode) -> String {
 
 fn extract_slot_name(node: &RedNode) -> Option<String> {
   let text = node.text();
-  let rest = text.trim().strip_prefix("===")?;
+  let rest = text.as_str().trim().strip_prefix("===")?;
   let name = rest.trim();
   if name.is_empty() {
     None
@@ -1561,7 +1576,7 @@ fn extract_ordered_list_start_number(node: &RedNode) -> usize {
     if child.kind() == SyntaxKind::MdOrderedListItem {
       for child in child.children() {
         if child.kind() == SyntaxKind::MdNumber {
-          return child.text().parse().unwrap_or(1);
+          return child.text().as_str().parse().unwrap_or(1);
         }
       }
     }

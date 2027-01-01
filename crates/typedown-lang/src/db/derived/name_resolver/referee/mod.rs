@@ -1,5 +1,6 @@
 use typedown_incremental::query_derived;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 use crate::syntax::ast::{
   AstNode, CallExpr, IdentLit, MdFootnoteRef, MdReferenceLink, MdWikiLink, StringLit,
@@ -21,8 +22,11 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
   let node = project_node.node.clone();
   let node = match IdentLit::cast_or_recover(node) {
     Either::Left(ident) => {
-      let name = ident.value().unwrap_or_default();
-      if !matches!(name.as_str(), "null" | "true" | "false") {
+      if let Some(name) = ident.value()
+        && name != IStr::constant_kw_null()
+        && name != IStr::constant_kw_true()
+        && name != IStr::constant_kw_false()
+      {
         return resolve_ident(db, project_node, name);
       }
       ident.syntax().clone()
@@ -37,7 +41,7 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
     Either::Left(ref_link) => {
       let label = ref_link.label();
       if !label.is_empty() {
-        return resolve_ident(db, project_node, format!("@link_ref:{label}"));
+        return resolve_ident(db, project_node, IStr::new(&format!("@link_ref:{label}")));
       }
       ref_link.syntax().clone()
     }
@@ -53,7 +57,7 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
       if let Some(footnote_ref) = MdFootnoteRef::cast(node) {
         let label = footnote_ref.label();
         if !label.is_empty() {
-          return resolve_ident(db, project_node, format!("@footnote:{label}"));
+          return resolve_ident(db, project_node, IStr::new(&format!("@footnote:{label}")));
         }
       }
     }
@@ -62,7 +66,7 @@ pub fn referee<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode) -> 
   MaybeSymbol::new(db, None)
 }
 
-fn resolve_ident(db: &TypedownDatabase, project_node: ProjectRedNode, name: String) -> MaybeSymbol {
+fn resolve_ident(db: &TypedownDatabase, project_node: ProjectRedNode, name: IStr) -> MaybeSymbol {
   if is_dot_rhs(&project_node.node) {
     return MaybeSymbol::new(db, None);
   }
@@ -89,7 +93,7 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
   let Some(callee_ident) = IdentLit::cast(callee.syntax().clone()) else {
     return MaybeSymbol::new(db, None);
   };
-  if callee_ident.value().as_deref() != Some("fref") {
+  if callee_ident.value().as_ref().map(|value| value.as_str()) != Some("fref") {
     return MaybeSymbol::new(db, None);
   }
   let args = call.args();
@@ -105,7 +109,7 @@ fn resolve_call(db: &TypedownDatabase, project_node: ProjectRedNode) -> MaybeSym
   let path: String = string_lit
     .fragments()
     .filter_map(|fragment| match fragment {
-      Either::Left(string) => Some(string),
+      Either::Left(string) => Some(string.into_string()),
       _ => None,
     })
     .collect();
@@ -140,7 +144,7 @@ fn resolve_wiki_link(
   let target_file = if resource_name.is_empty() {
     file
   } else {
-    let Some(target_file) = find_file_by_resource_name(db, project, &resource_name) else {
+    let Some(target_file) = find_file_by_resource_name(db, project, resource_name.as_str()) else {
       return MaybeSymbol::new(db, None);
     };
     target_file
@@ -149,7 +153,7 @@ fn resolve_wiki_link(
   match fragment {
     None => file_symbol(db, project, target_file),
     Some(WikiLinkFragment::Heading(heading)) => {
-      let key = format!("@heading:{}", slugify(&heading));
+      let key = IStr::new(&format!("@heading:{}", slugify(&heading)));
       let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
       match members(db, target_scope)
         .value(db)
@@ -162,7 +166,7 @@ fn resolve_wiki_link(
       }
     }
     Some(WikiLinkFragment::BlockId(block_id)) => {
-      let key = format!("@block_id:{block_id}");
+      let key = IStr::new(&format!("@block_id:{block_id}"));
       let target_scope = Scope::new(db, ScopeKind::File(project, target_file));
       match members(db, target_scope)
         .value(db)

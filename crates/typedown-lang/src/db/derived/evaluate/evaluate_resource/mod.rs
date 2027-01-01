@@ -1,4 +1,6 @@
 //! Evaluate a resource file into typed objects
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeMap;
 
@@ -95,6 +97,3 @@ pub fn evaluate_resource<'db>(db: &'db TypedownDatabase, symbol: Symbol) -> Reso
 
   ResourceResult::new(db, value, diagnostics)
 }
-
-#[cfg(test)]
-mod tests;

@@ -11,7 +11,8 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
   // Determine what prefix the user has typed after `:`
   let filter_prefix = if node.kind() == typedown_lang::syntax::syntax_kind::SyntaxKind::MdEmoji {
     // Already a valid :name:, extract the name
-    text[1..text.len() - 1].to_string()
+    let text_str = text.as_str();
+    text_str[1..text_str.len() - 1].to_string()
   } else if node.kind() == typedown_lang::syntax::syntax_kind::SyntaxKind::MdSymbol && text == ":" {
     String::new()
   } else {

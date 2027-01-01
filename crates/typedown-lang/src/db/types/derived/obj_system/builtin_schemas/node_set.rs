@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use typedown_types::HashMap;
 use typedown_types::HashSet;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -30,12 +31,12 @@ pub enum NodeSetPlan<'db> {
   },
   Follow {
     source: TdNodeSetObj<'db>,
-    field_name: String,
+    field_name: IStr,
     where_func: Option<TdFuncObj<'db>>,
   },
   FollowBack {
     source: TdNodeSetObj<'db>,
-    field_name: String,
+    field_name: IStr,
     // Schema type to search among - only resources of this type are checked
     search_schema: TdSchemaTyp<'db>,
   },
@@ -54,10 +55,10 @@ impl<'db> TdRuntimeObj<'db> for TdNodeSetObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     get_node_set_typ(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
@@ -87,18 +88,15 @@ fn vault_resources<'db>(db: &'db TypedownDatabase, project: Project) -> Vec<TdOb
 // Memoized to avoid repeated full scans
 #[query_derived(TypedownDatabase)]
 fn vault_resource_index<'db>(db: &'db TypedownDatabase, project: Project) -> VaultSchemaIndex<'db> {
-  let mut entries: BTreeMap<String, Vec<TdObjEnum<'db>>> = BTreeMap::new();
+  let mut entries: HashMap<TdSchemaTyp<'db>, Vec<TdObjEnum<'db>>> = HashMap::default();
   for obj in vault_resources(db, project) {
     if let Some(schema_obj) = obj.as_td_schema_obj()
       && let Some(schema_typ) = schema_obj.value(db).schema.as_td_schema_typ()
     {
-      // Register under own name and all ancestor schema names
+      // Register under own schema type and all ancestor schema types
       let mut current = Some(*schema_typ);
       while let Some(typ) = current {
-        entries
-          .entry(typ.value(db).name.clone())
-          .or_default()
-          .push(obj.clone());
+        entries.entry(typ).or_default().push(obj.clone());
         current = typ
           .value(db)
           .parent
@@ -112,7 +110,7 @@ fn vault_resource_index<'db>(db: &'db TypedownDatabase, project: Project) -> Vau
 
 #[query_derived(TypedownDatabase)]
 struct VaultSchemaIndex<'db> {
-  entries: BTreeMap<String, Vec<TdObjEnum<'db>>>,
+  entries: HashMap<TdSchemaTyp<'db>, Vec<TdObjEnum<'db>>>,
 }
 
 #[query_derived(TypedownDatabase)]
@@ -129,7 +127,7 @@ pub(crate) fn materialize_as_list<'db>(
     } => vault_resource_index(db, project)
       .value(db)
       .entries
-      .get(schema_typ.value(db).name.as_str())
+      .get(&schema_typ)
       .cloned()
       .unwrap_or_default()
       .into_iter()
@@ -166,6 +164,7 @@ pub(crate) fn materialize_as_list<'db>(
       field_name,
       where_func,
     } => {
+      let field_key = field_name;
       let mut seen = HashSet::default();
       let mut targets = Vec::new();
       for src in materialize_as_list(db, source)
@@ -178,7 +177,7 @@ pub(crate) fn materialize_as_list<'db>(
           Either::Left(_) => None,
         })
       {
-        let Some(field_value) = src.get_owned_field(db, &field_name) else {
+        let Some(field_value) = src.get_owned_field(db, field_key.clone()) else {
           continue;
         };
         if field_value.is_td_null_obj() {
@@ -219,16 +218,17 @@ pub(crate) fn materialize_as_list<'db>(
           Either::Left(_) => None,
         })
         .collect();
+      let field_key = field_name;
       let mut seen = HashSet::default();
       vault_resource_index(db, project)
         .value(db)
         .entries
-        .get(search_schema.value(db).name.as_str())
+        .get(&search_schema)
         .cloned()
         .unwrap_or_default()
         .into_iter()
         .filter(|obj| {
-          let Some(field_value) = obj.get_owned_field(db, &field_name) else {
+          let Some(field_value) = obj.get_owned_field(db, field_key.clone()) else {
             return false;
           };
           let matches = if let Some(list) = field_value.as_td_list_obj() {

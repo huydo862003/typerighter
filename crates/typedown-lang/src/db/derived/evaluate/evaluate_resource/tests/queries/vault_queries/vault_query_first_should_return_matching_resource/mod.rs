@@ -4,6 +4,7 @@ use crate::db::types::TdRuntimeObj;
 use crate::db::types::derived::obj_system::TdStaticTyp;
 use crate::tests::utils::diagnostic::format_diagnostics;
 use crate::tests::utils::fixture::load_local_vault;
+use typedown_types::istr::IStr;
 
 // vault.from_nodes(Person).first() returns a matching resource object
 #[test]
@@ -20,13 +21,13 @@ fn vault_query_first_should_return_matching_resource() {
     .as_ref()
     .expect("should produce an object");
   let result_field = obj
-    .get_owned_field(&db, "result")
+    .get_owned_field(&db, IStr::constant_result())
     .expect("should have result field");
   let schema_obj = result_field
     .as_td_schema_obj()
     .expect("first() should produce a schema object");
   let schema_name = schema_obj.value(&db).schema.display_name(&db);
-  let field_types: Vec<String> = schema_obj
+  let mut field_types: Vec<String> = schema_obj
     .all_fields(&db)
     .into_iter()
     .map(|(field_name, field_value)| {
@@ -36,6 +37,7 @@ fn vault_query_first_should_return_matching_resource() {
       )
     })
     .collect();
+  field_types.sort();
   let diagnostics_str = format_diagnostics(&result.value(&db).diagnostics, None);
   let output = format!(
     "result: {schema_name} {{

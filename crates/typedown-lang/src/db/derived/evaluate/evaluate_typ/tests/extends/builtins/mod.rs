@@ -2,6 +2,7 @@ use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::db::types::derived::obj_system::{TdRuntimeObj, TdStaticTyp};
 use crate::tests::utils::fixture::load_local_vault;
+use typedown_types::istr::IStr;
 
 /* extends builtin fields */
 
@@ -20,7 +21,7 @@ fn extends_builtin_field_should_resolve_to_parent_schema() {
     .clone()
     .expect("typ");
   let schema_typ = typ.as_td_schema_typ().expect("schema typ");
-  let extends_field = schema_typ.get_builtin_field(&db, "_extends");
+  let extends_field = schema_typ.get_builtin_field(&db, IStr::constant_builtin_extends());
   assert_eq!(
     extends_field
       .as_ref()
@@ -44,6 +45,6 @@ fn extends_builtin_field_should_be_none_for_base_schema() {
     .clone()
     .expect("typ");
   let schema_typ = typ.as_td_schema_typ().expect("schema typ");
-  let extends_field = schema_typ.get_builtin_field(&db, "_extends");
+  let extends_field = schema_typ.get_builtin_field(&db, IStr::constant_builtin_extends());
   assert!(extends_field.is_none());
 }

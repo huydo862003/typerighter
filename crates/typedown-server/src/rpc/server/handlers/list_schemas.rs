@@ -29,7 +29,8 @@ pub(in crate::rpc::server) fn list_schemas(analysis: &Analysis) -> RpcResult<Vec
     .into_par_iter()
     .filter_map(|file| {
       let symbol = file_symbol(db, project, file).value(db).value?;
-      matches!(symbol.value(db).kind, SymbolKind::UserDefinedSchema(..)).then(|| symbol.name(db))
+      matches!(symbol.value(db).kind, SymbolKind::UserDefinedSchema(..))
+        .then(|| symbol.name(db).into_string())
     })
     .collect();
 

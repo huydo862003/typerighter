@@ -146,7 +146,7 @@ pub(super) fn infer_param_typ_from_body<'db>(
   let mut queue = VecDeque::from([body.clone()]);
   while let Some(node) = queue.pop_front() {
     if let Some(ident) = IdentLit::cast(node.clone())
-      && ident.value().as_deref() == Some(param_name.as_str())
+      && ident.value().as_ref().map(|value| value.as_str()) == Some(param_name.as_str())
     {
       let project_node = ProjectRedNode::new(project, file, node.clone());
       let is_our_param = referee(db, project_node.clone())

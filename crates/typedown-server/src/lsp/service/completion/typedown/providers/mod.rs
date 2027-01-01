@@ -64,7 +64,7 @@ fn complete_reference_link_label(ctx: &CursorContext) -> Option<Vec<CompletionIt
           .and_then(|definition| definition.url_and_title())
           .map(|(url, _)| url);
         Some(CompletionItem {
-          label,
+          label: label.to_string(),
           detail,
           kind: Some(CompletionItemKind::REFERENCE),
           ..Default::default()

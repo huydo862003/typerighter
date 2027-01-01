@@ -130,7 +130,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
 
   let fields = BTreeMap::from([
     (
-      IStr::new("type"),
+      IStr::constant_type(),
       PropertyDescriptor {
         field_typ: typ_field_typ,
         default_value: None,
@@ -138,7 +138,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       },
     ),
     (
-      IStr::new("default"),
+      IStr::constant_default(),
       PropertyDescriptor {
         field_typ: nullable_obj.clone(),
         default_value: None,
@@ -146,7 +146,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
       },
     ),
     (
-      IStr::new("computed"),
+      IStr::constant_computed(),
       PropertyDescriptor {
         field_typ: computed_func_typ,
         default_value: None,
@@ -157,7 +157,7 @@ pub fn get_schema_prop_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
 
   TdSchemaTyp::new(
     db,
-    "SchemaProperty".to_string(),
+    IStr::constant_schema_property(),
     BTreeMap::new(),
     fields,
     BTreeMap::new(),

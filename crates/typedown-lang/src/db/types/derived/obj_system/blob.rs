@@ -1,4 +1,5 @@
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -16,12 +17,12 @@ impl<'db> TdRuntimeObj<'db> for TdBlobTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -43,9 +44,9 @@ impl<'db> TdStaticTyp<'db> for TdBlobTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn get_owned_field_typ(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     match name {
-      "format" => Some(get_string_typ(db).into()),
+      n if n == IStr::constant_format() => Some(get_string_typ(db).into()),
       _ => None,
     }
   }
@@ -71,17 +72,17 @@ impl<'db> TdRuntimeObj<'db> for TdBlobObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
     match key {
-      "format" => {
-        Some(TdStringObj::new(db, self.value(db).asset_kind.as_format_str().to_string()).into())
+      k if k == IStr::constant_format() => {
+        Some(TdStringObj::new(db, self.value(db).asset_kind.as_format_str()).into())
       }
       _ => None,
     }
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 

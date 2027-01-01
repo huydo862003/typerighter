@@ -59,10 +59,10 @@ impl<'db> TdRuntimeObj<'db> for TdComputedTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
@@ -90,7 +90,7 @@ impl<'db> TdStaticTyp<'db> for TdComputedTyp<'db> {
     }
   }
 
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     self.try_resolve(db)?.lookup_field_typ(db, name)
   }
 

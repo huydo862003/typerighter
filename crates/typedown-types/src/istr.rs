@@ -3,8 +3,6 @@
 //! Short strings are deduplicated via a global thread-safe interner
 //! Long strings are stored as regular owned Strings
 
-use std::borrow::Borrow;
-use std::cell::Cell;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -14,44 +12,10 @@ use lasso::{Spur, ThreadedRodeo};
 
 static INTERNER: OnceLock<ThreadedRodeo> = OnceLock::new();
 
-const INTERN_THRESHOLD: usize = 10;
+const INTERN_THRESHOLD: usize = 16;
 
-fn interner() -> &'static ThreadedRodeo {
+pub(crate) fn interner() -> &'static ThreadedRodeo {
   INTERNER.get_or_init(ThreadedRodeo::default)
-}
-
-macro_rules! preinterned {
-  ($name:ident, $value:expr) => {
-    #[inline]
-    pub fn $name() -> Self {
-      thread_local! { static S: Cell<Option<Spur>> = const { Cell::new(None) }; }
-      S.with(|cell| match cell.get() {
-        Some(key) => IStr::Interned(key),
-        None => {
-          let key = interner().get_or_intern($value);
-          cell.set(Some(key));
-          IStr::Interned(key)
-        }
-      })
-    }
-  };
-}
-
-impl IStr {
-  preinterned!(builtin_label, "_label");
-  preinterned!(builtin_icon, "_icon");
-  preinterned!(builtin_meta, "_meta");
-  preinterned!(builtin_ssg, "_ssg");
-  preinterned!(builtin_extends, "_extends");
-  preinterned!(name, "name");
-  preinterned!(title, "title");
-  preinterned!(description, "description");
-  preinterned!(summary, "summary");
-  preinterned!(image, "image");
-  preinterned!(lang, "lang");
-  preinterned!(format, "format");
-  preinterned!(result, "result");
-  preinterned!(r#where, "where");
 }
 
 /// A string that is either interned (short/repeated) or ref-counted (long)
@@ -78,6 +42,11 @@ impl IStr {
       Self::Interned(key) => interner().resolve(key),
       Self::Local(rc) => rc,
     }
+  }
+
+  #[inline]
+  pub fn is_empty(&self) -> bool {
+    *self == Self::constant_empty()
   }
 
   #[inline]
@@ -111,26 +80,28 @@ impl PartialOrd for IStr {
 impl Ord for IStr {
   #[inline]
   fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-    if let (Self::Interned(left), Self::Interned(right)) = (self, other)
-      && left == right
-    {
-      return std::cmp::Ordering::Equal;
+    match (self, other) {
+      (Self::Interned(left), Self::Interned(right)) => left.cmp(right),
+      (Self::Interned(_), Self::Local(_)) => std::cmp::Ordering::Less,
+      (Self::Local(_), Self::Interned(_)) => std::cmp::Ordering::Greater,
+      (Self::Local(left), Self::Local(right)) => left.cmp(right),
     }
-    self.as_str().cmp(other.as_str())
   }
 }
 
 impl Hash for IStr {
   #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
-    self.as_str().hash(state);
-  }
-}
-
-impl Borrow<str> for IStr {
-  #[inline]
-  fn borrow(&self) -> &str {
-    self.as_str()
+    match self {
+      Self::Interned(key) => {
+        0u8.hash(state);
+        key.hash(state);
+      }
+      Self::Local(value) => {
+        1u8.hash(state);
+        value.hash(state);
+      }
+    }
   }
 }
 
@@ -157,6 +128,13 @@ impl From<String> for IStr {
   #[inline]
   fn from(value: String) -> Self {
     Self::new(&value)
+  }
+}
+
+impl Default for IStr {
+  #[inline]
+  fn default() -> Self {
+    Self::constant_empty()
   }
 }
 

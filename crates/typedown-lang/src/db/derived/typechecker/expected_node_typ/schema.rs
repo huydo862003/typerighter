@@ -1,6 +1,8 @@
 // Schema file variant of expected_node_typ
 // type -> TdTypTyp, default -> sibling type, computed -> fn(Self) -> sibling type
 
+use typedown_types::istr::IStr;
+
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_typ::{evaluate_typ, resolve_typ_lazy};
 use crate::db::derived::get_builtin_typs::{get_func_typ, get_typ_typ};
@@ -60,7 +62,9 @@ fn resolve_sibling_type<'db>(
   project_node: &ProjectRedNode,
 ) -> Option<TdTypEnum<'db>> {
   let mapping = YamlMapping::cast(descriptor_mapping.clone())?;
-  let (_, type_value_expr) = mapping.entries().find(|(key, _)| key == "type")?;
+  let (_, type_value_expr) = mapping
+    .entries()
+    .find(|(key, _)| *key == IStr::constant_type())?;
   let type_node = ProjectRedNode::new(
     project_node.project,
     project_node.file,

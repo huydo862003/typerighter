@@ -2,6 +2,7 @@ use std::hash::Hash;
 
 use strum::FromRepr;
 use typedown_incremental::query_interned;
+use typedown_types::istr::IStr;
 
 use super::{TdBoundVariableTyp, TdTypEnum};
 use crate::db::TypedownDatabase;
@@ -149,9 +150,9 @@ impl<'db> LazyTyp<'db> {
 /// A concrete literal value used in literal constraints
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum LitValue<'db> {
-  String(String),
+  String(IStr),
   Bool(bool),
-  // f64 cannot be hashed so we store in string
-  Number(String),
+  // f64 cannot be hashed so we store in IStr
+  Number(IStr),
   Typ(TdTypEnum<'db>),
 }

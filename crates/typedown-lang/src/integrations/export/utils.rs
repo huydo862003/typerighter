@@ -82,7 +82,7 @@ fn collect_plain_text(node: &RedNode, buf: &mut String) {
     _ => {}
   }
   if let Some(token) = node.as_token() {
-    let text = token.text().unwrap_or("");
+    let text = token.text_str().unwrap_or("");
     if !is_delimiter(text) {
       buf.push_str(text);
     }

@@ -2141,12 +2141,23 @@ pub static ICON_ENTRIES: &[IconEntry] = &[
   },
 ];
 
+/// Cached interned names matching `ICON_ENTRIES` order (each interned once per process)
+pub fn interned_icon_names() -> &'static [IStr] {
+  static NAMES: std::sync::OnceLock<Vec<IStr>> = std::sync::OnceLock::new();
+  NAMES.get_or_init(|| {
+    ICON_ENTRIES
+      .iter()
+      .map(|entry| IStr::new(entry.name))
+      .collect()
+  })
+}
+
 #[query_derived(TypedownDatabase)]
 pub fn get_icon_module_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   let icon_type = get_icon_typ(db);
   let mut fields = BTreeMap::new();
-  for entry in ICON_ENTRIES {
-    fields.insert(IStr::new(entry.name), LazyTyp::eager(icon_type.into()));
+  for name in interned_icon_names() {
+    fields.insert(name.clone(), LazyTyp::eager(icon_type.into()));
   }
   TdProductTyp::new(db, None, fields)
 }

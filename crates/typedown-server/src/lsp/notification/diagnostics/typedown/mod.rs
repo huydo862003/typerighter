@@ -312,11 +312,13 @@ fn lint_body_walk(
         if let Some(wiki_link) = MdWikiLink::cast(child.clone()) {
           let resource_name = wiki_link.resource_name();
           if !resource_name.is_empty()
-            && find_file_by_resource_name(db, project, &resource_name).is_none()
+            && find_file_by_resource_name(db, project, resource_name.as_str()).is_none()
           {
             let (start, end) = child.trimmed_range();
             diagnostics.push(TdDiagnostic {
-              kind: TdDiagnosticKind::BrokenWikiLink { resource_name },
+              kind: TdDiagnosticKind::BrokenWikiLink {
+                resource_name: resource_name.to_string(),
+              },
               severity: Severity::Warning,
               start_offset: start,
               end_offset: end,
@@ -327,13 +329,13 @@ fn lint_body_walk(
       SyntaxKind::MdFootnoteRef => {
         if let Some(footnote_ref) = MdFootnoteRef::cast(child.clone()) {
           let (start, end) = child.trimmed_range();
-          footnote_references.push((footnote_ref.label(), start, end));
+          footnote_references.push((footnote_ref.label().to_string(), start, end));
         }
       }
       SyntaxKind::MdFootnoteDefinition => {
         if let Some(footnote) = MdFootnoteDefinition::cast(child.clone()) {
           let (start, end) = child.trimmed_range();
-          footnote_definitions.insert(footnote.label(), (start, end));
+          footnote_definitions.insert(footnote.label().to_string(), (start, end));
         }
         // Recurse into definition body to lint wiki links inside footnotes
         lint_body_walk(
@@ -372,12 +374,12 @@ fn lint_duplicate_block_ids(
     use typedown_lang::db::types::SymbolKind;
     if let SymbolKind::DocumentBlockId(_, _, ref project_node, ref block_id) =
       symbol.value(db).kind.clone()
-      && seen.insert(block_id.clone(), true).is_some()
+      && seen.insert(block_id.to_string(), true).is_some()
     {
       let (start, end) = project_node.node.trimmed_range();
       diagnostics.push(TdDiagnostic {
         kind: TdDiagnosticKind::DuplicateBlockId {
-          block_id: block_id.clone(),
+          block_id: block_id.to_string(),
         },
         severity: Severity::Warning,
         start_offset: start,

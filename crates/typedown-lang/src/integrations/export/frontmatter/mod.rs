@@ -14,6 +14,7 @@ use crate::integrations::export::utils::extract_plain_text;
 use crate::syntax::ast::{AstNode, MdBody, SourceFile};
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 pub use crate::db::derived::name_resolver::file_symbol::file_symbol;
 
@@ -69,14 +70,14 @@ pub fn export_ssg_flags(db: &TypedownDatabase, project: Project, file: File) -> 
   let Some(obj) = evaluate_resource(db, symbol).value(db).value.clone() else {
     return ExportedSsgFlags::default();
   };
-  let Some(ssg_obj) = obj.get_builtin_field(db, "_ssg") else {
+  let Some(ssg_obj) = obj.get_builtin_field(db, IStr::constant_builtin_ssg()) else {
     return ExportedSsgFlags::default();
   };
   if ssg_obj.is_td_null_obj() {
     return ExportedSsgFlags::default();
   }
 
-  let extract_bool = |key: &str| -> bool {
+  let extract_bool = |key: IStr| -> bool {
     ssg_obj
       .get_owned_field(db, key)
       .and_then(|field| {
@@ -88,9 +89,9 @@ pub fn export_ssg_flags(db: &TypedownDatabase, project: Project, file: File) -> 
   };
 
   ExportedSsgFlags {
-    show_in_sidebar: extract_bool("show_in_sidebar"),
-    show_in_search: extract_bool("show_in_search"),
-    crawlable: extract_bool("crawlable"),
+    show_in_sidebar: extract_bool(IStr::constant_show_in_sidebar()),
+    show_in_search: extract_bool(IStr::constant_show_in_search()),
+    crawlable: extract_bool(IStr::constant_crawlable()),
   }
 }
 
@@ -157,17 +158,21 @@ pub(crate) fn extract_resource(
 
     // _label is typed string | null, but the value may be coerced to a date/time obj
     // (e.g. "2026-11-19"), so fall back to to_display_string to avoid losing the label
-    let label = obj.get_builtin_field(db, "_label").map(|field| {
-      field
-        .as_td_string_obj()
-        .map(|string| string.value(db).value.clone())
-        .unwrap_or_else(|| field.to_display_string(db))
-    });
-    let icon = obj.get_builtin_field(db, "_icon").and_then(|obj| {
-      obj.as_td_icon_obj().map(|icon| ExportedIcon {
-        name: icon.value(db).lucide_name.clone(),
-      })
-    });
+    let label = obj
+      .get_builtin_field(db, IStr::constant_builtin_label())
+      .map(|field| {
+        field
+          .as_td_string_obj()
+          .map(|string| string.value(db).value.as_str().to_string())
+          .unwrap_or_else(|| field.to_display_string(db))
+      });
+    let icon = obj
+      .get_builtin_field(db, IStr::constant_builtin_icon())
+      .and_then(|obj| {
+        obj.as_td_icon_obj().map(|icon| ExportedIcon {
+          name: icon.value(db).lucide_name.as_str().to_string(),
+        })
+      });
 
     let seo_metadata = export_seo_metadata(db, project, obj);
     let ssg_flags = export_ssg_flags(db, project, file);
@@ -193,18 +198,20 @@ pub(crate) fn extract_resource(
     .as_ref()
     .and_then(|obj| {
       obj
-        .get_owned_field(db, "description")
+        .get_owned_field(db, IStr::constant_description())
         .and_then(|field| {
           field
             .as_td_string_obj()
-            .map(|string| string.value(db).value.clone())
+            .map(|string| string.value(db).value.as_str().to_string())
         })
         .or_else(|| {
-          obj.get_owned_field(db, "summary").and_then(|field| {
-            field
-              .as_td_string_obj()
-              .map(|string| string.value(db).value.clone())
-          })
+          obj
+            .get_owned_field(db, IStr::constant_summary())
+            .and_then(|field| {
+              field
+                .as_td_string_obj()
+                .map(|string| string.value(db).value.as_str().to_string())
+            })
         })
         .filter(|string| !string.is_empty())
     })
@@ -236,39 +243,47 @@ fn export_seo_metadata(
   project: Project,
   obj: &TdObjEnum,
 ) -> Option<ExportedSeoMeta> {
-  let meta_obj = obj.get_builtin_field(db, "_meta")?;
+  let meta_obj = obj.get_builtin_field(db, IStr::constant_builtin_meta())?;
 
   if meta_obj.is_td_null_obj() {
     return None;
   }
 
-  let title = meta_obj.get_owned_field(db, "title").and_then(|obj| {
-    obj
-      .as_td_string_obj()
-      .map(|string| string.value(db).value.clone())
-  });
-  let description = meta_obj.get_owned_field(db, "description").and_then(|obj| {
-    obj
-      .as_td_string_obj()
-      .map(|string| string.value(db).value.clone())
-  });
-  let image = meta_obj.get_owned_field(db, "image").and_then(|obj| {
-    obj.as_td_string_obj().map(|string| {
-      let raw = string.value(db).value.clone();
-      if is_external_url(&raw) || raw.starts_with('/') {
-        raw
-      } else {
-        let config = get_vault_config(db, project);
-        prepend_base_path(&config.value(db).base_path, &raw)
-      }
-    })
-  });
+  let title = meta_obj
+    .get_owned_field(db, IStr::constant_title())
+    .and_then(|obj| {
+      obj
+        .as_td_string_obj()
+        .map(|string| string.value(db).value.as_str().to_string())
+    });
+  let description = meta_obj
+    .get_owned_field(db, IStr::constant_description())
+    .and_then(|obj| {
+      obj
+        .as_td_string_obj()
+        .map(|string| string.value(db).value.as_str().to_string())
+    });
+  let image = meta_obj
+    .get_owned_field(db, IStr::constant_image())
+    .and_then(|obj| {
+      obj.as_td_string_obj().map(|string| {
+        let raw = string.value(db).value.as_str().to_string();
+        if is_external_url(&raw) || raw.starts_with('/') {
+          raw
+        } else {
+          let config = get_vault_config(db, project);
+          prepend_base_path(&config.value(db).base_path, &raw)
+        }
+      })
+    });
 
-  let lang = meta_obj.get_owned_field(db, "lang").and_then(|obj| {
-    obj
-      .as_td_string_obj()
-      .map(|string| string.value(db).value.clone())
-  });
+  let lang = meta_obj
+    .get_owned_field(db, IStr::constant_lang())
+    .and_then(|obj| {
+      obj
+        .as_td_string_obj()
+        .map(|string| string.value(db).value.as_str().to_string())
+    });
 
   if title.is_none() && description.is_none() && image.is_none() && lang.is_none() {
     return None;

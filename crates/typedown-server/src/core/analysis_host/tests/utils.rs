@@ -72,6 +72,7 @@ pub(super) fn get_host_state_snapshot(host: &AnalysisHost, root: &Path) -> Strin
         .value(db)
         .ast
         .text()
+        .as_str()
         .is_empty();
       let has_symbol = file_symbol(db, project, *file).value(db).value.is_some();
       (relative, parsed, has_symbol)

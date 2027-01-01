@@ -65,14 +65,15 @@ pub(super) fn complete_props(
     let shorthand = MdContainerShorthand::cast(container.clone())?;
     (shorthand.label()?, shorthand.prop_names())
   };
-  let pascal = kebab_to_pascal(&component_name);
+  let component_name_str = component_name.to_string();
+  let pascal = kebab_to_pascal(&component_name_str);
 
   let contract_file = ctx.project.value(ctx.db).custom_component_contract?;
   let contract = get_component_contract(ctx.db, contract_file);
   let entries = contract.value(ctx.db).entries.clone().clone();
   let entry = entries
     .iter()
-    .find(|entry| entry.name == component_name || entry.name == pascal)?;
+    .find(|entry| entry.name == component_name_str || entry.name == pascal)?;
 
   let props = entry.props.as_ref()?;
 
@@ -115,14 +116,15 @@ pub(super) fn complete_slots(
 ) -> Option<Vec<CompletionItem>> {
   let block = MdContainerBlock::cast(separator.parent()?)?;
   let component_name = block.label()?;
-  let pascal = kebab_to_pascal(&component_name);
+  let component_name_str = component_name.to_string();
+  let pascal = kebab_to_pascal(&component_name_str);
 
   let contract_file = ctx.project.value(ctx.db).custom_component_contract?;
   let contract = get_component_contract(ctx.db, contract_file);
   let entries = contract.value(ctx.db).entries.clone().clone();
   let entry = entries
     .iter()
-    .find(|entry| entry.name == component_name || entry.name == pascal)?;
+    .find(|entry| entry.name == component_name_str || entry.name == pascal)?;
 
   if entry.slots.is_empty() {
     return None;

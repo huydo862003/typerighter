@@ -26,7 +26,7 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
       )
     })
     .map(|(name, _)| {
-      let template = build_template(db, project, name, None);
+      let template = build_template(db, project, name.as_str(), None);
       // Strip the _type line and delimiters since init action adds those separately
       let inner = template
         .strip_prefix("---\n")
@@ -34,7 +34,7 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
         .and_then(|rest| rest.strip_prefix(&format!("_type: {name}\n")))
         .unwrap_or("")
         .to_string();
-      (name.clone(), inner)
+      (name.as_str().to_string(), inner)
     })
     .collect()
 }
@@ -53,7 +53,7 @@ pub fn collect_schema_names(db: &TypedownDatabase, project: Project) -> Vec<Stri
         SymbolKind::UserDefinedSchema(..)
       )
     })
-    .map(|(name, _)| name.clone())
+    .map(|(name, _)| name.as_str().to_string())
     .collect();
   names.sort();
   names
@@ -76,7 +76,7 @@ _type: {schema_name}
     .value(db)
     .members
     .clone()
-    .get(schema_name)
+    .get(&typedown_types::istr::IStr::new(schema_name))
     .copied()
     .and_then(|symbol| evaluate_typ(db, symbol).value(db).typ.clone());
 
@@ -85,7 +85,9 @@ _type: {schema_name}
     template.push_str(&format!("# _label: \"{schema_name}\"\n"));
     template.push_str("# _icon: icon.file\n");
 
-    for (field_name, descriptor) in schema.value(db).fields.clone() {
+    let mut fields: Vec<_> = schema.value(db).fields.clone().into_iter().collect();
+    fields.sort_by(|(left, _), (right, _)| left.as_str().cmp(right.as_str()));
+    for (field_name, descriptor) in fields {
       // Pre-fill backward link field
       if let Some((link_field, link_path)) = backward_link
         && field_name == link_field
@@ -162,7 +164,7 @@ pub fn format_default_value(db: &TypedownDatabase, lazy: &LazyTyp) -> String {
   };
   match typ {
     TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
-      LitValue::String(string) => format!(r#""{string}""#),
+      LitValue::String(string) => format!(r#""{}""#, string.as_str()),
       _ => r#""""#.to_string(),
     },
     TdTypEnum::TdStringTyp(_) => r#""""#.to_string(),
@@ -200,7 +202,7 @@ pub fn format_default_value(db: &TypedownDatabase, lazy: &LazyTyp) -> String {
           if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
             && let LitValue::String(string) = &lit.value(db).value
           {
-            return Some(format!("\"{string}\""));
+            return Some(format!("\"{}\"", string.as_str()));
           }
           None
         })

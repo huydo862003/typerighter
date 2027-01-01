@@ -10,6 +10,7 @@ use std::{
 
 use crate::syntax::green::{GreenNode, node::SyntaxNode};
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 struct RedNodeData {
   /// The start offset of this red node in the source code
@@ -115,11 +116,43 @@ impl RedNode {
     self.0.parent.clone()
   }
 
+  /// Return true if any token under this node contains a non-whitespace character
+  pub fn has_non_whitespace(&self) -> bool {
+    fn check_green(green: &GreenNode) -> bool {
+      match green.as_token() {
+        Some(token) => token
+          .text_str()
+          .is_some_and(|text| text.chars().any(|ch| !ch.is_whitespace())),
+        None => green
+          .as_node()
+          .is_some_and(|node| node.children().iter().any(check_green)),
+      }
+    }
+    check_green(&self.0.green)
+  }
+
+  /// Return the text of this node as an IStr without allocating when it is or wraps a single token
+  pub fn text(&self) -> IStr {
+    if let Some(token) = self.0.green.as_token()
+      && let Some(text) = token.text()
+    {
+      return text;
+    }
+    let children = self.green_children();
+    if children.len() == 1
+      && let Some(token) = children[0].as_token()
+      && let Some(text) = token.text()
+    {
+      return text;
+    }
+    IStr::new(&self.collect_text())
+  }
+
   /// Collect all token text under this node into a String
-  pub fn text(&self) -> String {
+  fn collect_text(&self) -> String {
     fn write_green_text(green: &GreenNode, out: &mut String) {
       match green.as_token() {
-        Some(token) => out.push_str(token.text().unwrap_or("")),
+        Some(token) => out.push_str(token.text_str().unwrap_or("")),
         None => {
           if let Some(node) = green.as_node() {
             for child in node.children() {

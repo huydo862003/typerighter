@@ -26,7 +26,7 @@ fn string_typ_should_construct_from_matching_obj() {
   let obj = get_string_typ(&db).construct(
     &db,
     project,
-    vec![TdStringObj::new(&db, "hello".to_string()).into()],
+    vec![TdStringObj::new(&db, typedown_types::istr::IStr::new("hello")).into()],
   );
   let output = render_optional_obj(&db, obj);
   assert_eq!(output, r#"Some("hello")"#);

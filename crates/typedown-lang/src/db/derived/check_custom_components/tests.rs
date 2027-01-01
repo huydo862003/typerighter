@@ -1,3 +1,5 @@
+use typedown_types::istr::IStr;
+
 use crate::db::derived::check_custom_components::validate;
 use crate::db::types::{CustomComponentProp, CustomComponentTyp};
 use crate::syntax::ast::{AstNode, MdContainerBlock, MdContainerShorthand};
@@ -56,7 +58,7 @@ fn container_name_simple() {
 :::
 "#,
   );
-  assert_eq!(find_block(&root).label(), Some("note".to_string()));
+  assert_eq!(find_block(&root).label(), Some(IStr::new("note")));
 }
 
 #[test]
@@ -67,7 +69,7 @@ fn container_name_kebab() {
 :::
 "#,
   );
-  assert_eq!(find_block(&root).label(), Some("td-alert".to_string()));
+  assert_eq!(find_block(&root).label(), Some(IStr::new("td-alert")));
 }
 
 #[test]
@@ -78,7 +80,7 @@ fn container_name_no_space() {
 :::
 "#,
   );
-  assert_eq!(find_block(&root).label(), Some("td-alert".to_string()));
+  assert_eq!(find_block(&root).label(), Some(IStr::new("td-alert")));
 }
 
 #[test]
@@ -90,7 +92,7 @@ fn shorthand_name_kebab() {
   );
   assert_eq!(
     find_shorthand(&root).label(),
-    Some("directory-index".to_string())
+    Some(IStr::new("directory-index"))
   );
 }
 
@@ -198,7 +200,7 @@ fn unknown_component_emits_diagnostic() {
   let name = block.label().unwrap();
   let contract: Vec<CustomComponentTyp> = vec![];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -230,7 +232,7 @@ fn known_component_by_kebab_matches_pascal_contract() {
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics.is_empty(),
     "expected no diagnostics, got: {diagnostics:?}"
@@ -261,7 +263,7 @@ fn missing_required_prop_emits_diagnostic() {
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics
       .iter()
@@ -289,7 +291,7 @@ fn unknown_prop_emits_diagnostic() {
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics
       .iter()
@@ -313,7 +315,7 @@ content
   let name = block.label().unwrap();
   let contract: Vec<CustomComponentTyp> = vec![];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics.is_empty(),
     "callouts should produce no diagnostics"
@@ -341,7 +343,7 @@ content
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics
       .iter()
@@ -371,7 +373,7 @@ fn deprecated_component_emits_warning() {
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -408,7 +410,7 @@ the answer
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics.iter().any(|diagnostic| matches!(
       diagnostic,
@@ -440,7 +442,7 @@ the answer
     resource: None,
   }];
   let mut diagnostics = Vec::new();
-  validate(block.syntax(), &name, &contract, &mut diagnostics);
+  validate(block.syntax(), name.as_str(), &contract, &mut diagnostics);
   assert!(
     diagnostics.is_empty(),
     "valid slot should produce no diagnostics, got: {diagnostics:?}"

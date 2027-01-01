@@ -1,4 +1,5 @@
 //! Tracked query for typechecking
+use typedown_types::istr::IStr;
 // I think this is the idea of bidirectional typechecking
 
 use crate::db::derived::typechecker::expected_node_typ::expected_node_typ;
@@ -24,7 +25,6 @@ use crate::syntax::ast::{
 };
 use crate::syntax::red::RedNode;
 use typedown_types::either::Either;
-use typedown_types::istr::IStr;
 
 mod schema;
 
@@ -142,11 +142,12 @@ pub(crate) fn typecheck_body<'db>(
         }
         // Check binary operand types
         _ => {
-          let op_text = binary.op().map(|op| op.syntax().text()).unwrap_or_default();
-          if let (Some(left), Some(right)) = (binary.left(), binary.right()) {
+          if let Some(op_kind) = binary.op().and_then(|op| op.kind())
+            && let (Some(left), Some(right)) = (binary.left(), binary.right())
+          {
             let left_node = ProjectRedNode::new(project, file, left.syntax().clone());
             let right_node = ProjectRedNode::new(project, file, right.syntax().clone());
-            diagnostics.extend(check_binary(db, &op_text, left_node, right_node));
+            diagnostics.extend(check_binary(db, op_kind, left_node, right_node));
           }
         }
       }
@@ -165,21 +166,23 @@ pub(crate) fn typecheck_body<'db>(
     }
     // Check prefix operand type
     Expr::PrefixExpr(prefix) => {
-      let op_text = prefix.op().map(|op| op.syntax().text()).unwrap_or_default();
-      if let Some(operand_expr) = prefix.expr() {
+      if let Some(op_kind) = prefix.op().and_then(|op| op.kind())
+        && let Some(operand_expr) = prefix.expr()
+      {
         let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
-        diagnostics.extend(check_prefix(db, &op_text, operand_node));
+        diagnostics.extend(check_prefix(db, op_kind, operand_node));
       }
     }
     // Check postfix operand type
     Expr::PostfixExpr(postfix) => {
-      let op_text = postfix
-        .op()
-        .map(|op| op.syntax().text())
-        .unwrap_or_default();
+      let op_text = postfix.op().map(|op| op.syntax().text());
       if let Some(operand_expr) = postfix.expr() {
         let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
-        diagnostics.extend(check_postfix(db, &op_text, operand_node));
+        diagnostics.extend(check_postfix(
+          db,
+          op_text.as_ref().map(|text| text.as_str()).unwrap_or(""),
+          operand_node,
+        ));
       }
     }
     // Check index types against container key types
@@ -302,7 +305,7 @@ fn unwrap_nullable<'db>(db: &'db TypedownDatabase, typ: &TdTypEnum<'db>) -> TdTy
 fn check_mapping_fields<'db>(
   db: &'db TypedownDatabase,
   mapping_node: ProjectRedNode,
-  entries: &[(String, ProjectRedNode)],
+  entries: &[(IStr, ProjectRedNode)],
   expected_typ: &TdTypEnum<'db>,
 ) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
@@ -313,12 +316,12 @@ fn check_mapping_fields<'db>(
   // Collect builtin fields and insert to declared fields
   // Skip _type/_extends (handled separately as schema references)
   for (key, _) in entries {
-    if key == "_type" || key == "_extends" {
+    if *key == IStr::constant_builtin_type() || *key == IStr::constant_builtin_extends() {
       continue;
     }
-    if let Some(builtin_typ) = TdSchemaTyp::builtin_field_typ(db, key) {
+    if let Some(builtin_typ) = TdSchemaTyp::builtin_field_typ(db, key.clone()) {
       declared_fields
-        .entry(IStr::new(key))
+        .entry(key.clone())
         .or_insert_with(|| LazyTyp::eager(builtin_typ));
     }
   }
@@ -326,7 +329,7 @@ fn check_mapping_fields<'db>(
   // Type check each entry
   for (key, value_node) in entries {
     // _type and _extends require the value to resolve to a schema symbol
-    if key == "_type" || key == "_extends" {
+    if *key == IStr::constant_builtin_type() || *key == IStr::constant_builtin_extends() {
       let resolved = referee(db, value_node.clone());
       if let Some(symbol) = resolved.value(db).value
         && !symbol.value(db).kind.is_schema()
@@ -334,7 +337,7 @@ fn check_mapping_fields<'db>(
         let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::FieldTypMismatch {
-            field: key.clone(),
+            field: key.to_string(),
             expected: "schema".to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -343,7 +346,7 @@ fn check_mapping_fields<'db>(
       continue;
     }
 
-    if let Some(field_lazy) = declared_fields.get(key.as_str()) {
+    if let Some(field_lazy) = declared_fields.get(key) {
       if let Some(field_typ) = field_lazy.resolve(db) {
         // Recursively typecheck the field value
         let typecheck_result = typecheck(db, value_node.clone());
@@ -358,7 +361,7 @@ fn check_mapping_fields<'db>(
             let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
             diagnostics.push(
               TdDiagnosticKind::FieldTypMismatch {
-                field: key.clone(),
+                field: key.to_string(),
                 expected: field_typ.display_name(db),
               }
               .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -369,7 +372,7 @@ fn check_mapping_fields<'db>(
             let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
             diagnostics.push(
               TdDiagnosticKind::UnresolvedSchema {
-                name: value_node.node.text(),
+                name: value_node.node.text().as_str().to_string(),
               }
               .into_error(trimmed_offset, trimmed_offset + trimmed_len),
             );
@@ -379,7 +382,7 @@ fn check_mapping_fields<'db>(
             let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
             diagnostics.push(
               TdDiagnosticKind::FieldTypMismatch {
-                field: key.clone(),
+                field: key.to_string(),
                 expected: field_typ.display_name(db),
               }
               .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -388,10 +391,10 @@ fn check_mapping_fields<'db>(
           Some(_) | None => {}
         }
       }
-    } else if expected_typ.as_td_schema_typ().is_some() && !key.starts_with('_') {
+    } else if expected_typ.as_td_schema_typ().is_some() && !key.as_str().starts_with('_') {
       // Excess property: key not declared on the schema; highlight the key node
       let (key_start, key_len) = YamlMapping::cast(mapping_node.node.clone())
-        .and_then(|mapping| mapping.find_entry(key))
+        .and_then(|mapping| mapping.find_entry(key.as_str()))
         .map(|entry| {
           entry
             .key_node()
@@ -402,7 +405,7 @@ fn check_mapping_fields<'db>(
 
       diagnostics.push(
         TdDiagnosticKind::UnknownField {
-          field: key.clone(),
+          field: key.to_string(),
           on_typ: expected_typ.display_name(db),
         }
         .into_error(key_start, key_start + key_len),
@@ -671,7 +674,11 @@ fn check_index(
   diagnostics
 }
 
-fn check_prefix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Vec<TdDiagnostic> {
+fn check_prefix(
+  db: &TypedownDatabase,
+  op: YamlOpKind,
+  operand: ProjectRedNode,
+) -> Vec<TdDiagnostic> {
   let mut diagnostics = vec![];
 
   let typecheck_result = typecheck(db, operand.clone());
@@ -684,9 +691,9 @@ fn check_prefix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Vec
   };
 
   let expected_typ: TdTypEnum = match op {
-    "-" | "+" => get_number_typ(db).into(),
+    YamlOpKind::Minus | YamlOpKind::Plus => get_number_typ(db).into(),
     // ~ is logical not: accepts any type (only null and false are falsy)
-    "~" => return diagnostics,
+    YamlOpKind::Tilde => return diagnostics,
     _ => return diagnostics,
   };
 
@@ -694,7 +701,7 @@ fn check_prefix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Vec
     let (trimmed_offset, trimmed_len) = operand.node.trimmed_range();
     diagnostics.push(
       TdDiagnosticKind::OperandTypMismatch {
-        op: op.to_string(),
+        op: op.as_str().to_string(),
         expected: expected_typ.display_name(db),
       }
       .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -730,7 +737,7 @@ fn check_postfix(db: &TypedownDatabase, op: &str, operand: ProjectRedNode) -> Ve
 
 fn check_binary(
   db: &TypedownDatabase,
-  op: &str,
+  op: YamlOpKind,
   left: ProjectRedNode,
   right: ProjectRedNode,
 ) -> Vec<TdDiagnostic> {
@@ -744,9 +751,16 @@ fn check_binary(
   let left_typ_result = actual_node_typ(db, left.clone()).value(db).typ.clone();
   let right_typ_result = actual_node_typ(db, right.clone()).value(db).typ.clone();
 
+  let op_str = op.as_str();
+
   match op {
     // Arithmetic: both operands must be number
-    "+" | "-" | "*" | "/" | "%" | "**" => {
+    YamlOpKind::Plus
+    | YamlOpKind::Minus
+    | YamlOpKind::Mul
+    | YamlOpKind::Div
+    | YamlOpKind::Mod
+    | YamlOpKind::Pow => {
       let number_typ: TdTypEnum = get_number_typ(db).into();
       if let Some(left_typ) = &left_typ_result
         && !is_subtyp_of(db, left_typ, &number_typ)
@@ -754,7 +768,7 @@ fn check_binary(
         let (trimmed_offset, trimmed_len) = left.node.trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::OperandTypMismatch {
-            op: op.to_string(),
+            op: op_str.to_string(),
             expected: "number".to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -766,7 +780,7 @@ fn check_binary(
         let (trimmed_offset, trimmed_len) = right.node.trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::OperandTypMismatch {
-            op: op.to_string(),
+            op: op_str.to_string(),
             expected: "number".to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -774,7 +788,7 @@ fn check_binary(
       }
     }
     // Logical: both operands must be boolean
-    "&&" | "||" => {
+    YamlOpKind::And | YamlOpKind::Or => {
       let bool_typ: TdTypEnum = get_bool_typ(db).into();
       if let Some(left_typ) = &left_typ_result
         && !is_subtyp_of(db, left_typ, &bool_typ)
@@ -782,7 +796,7 @@ fn check_binary(
         let (trimmed_offset, trimmed_len) = left.node.trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::OperandTypMismatch {
-            op: op.to_string(),
+            op: op_str.to_string(),
             expected: "boolean".to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -794,7 +808,7 @@ fn check_binary(
         let (trimmed_offset, trimmed_len) = right.node.trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::OperandTypMismatch {
-            op: op.to_string(),
+            op: op_str.to_string(),
             expected: "boolean".to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -802,7 +816,6 @@ fn check_binary(
       }
     }
     // Comparison: any type can be compared
-    "==" | "!=" | "<" | ">" | "<=" | ">=" => {}
     _ => {}
   }
 

@@ -3,6 +3,7 @@
 use crate::syntax::diagnostic::*;
 use crate::syntax::green::{GreenNode, SyntaxToken};
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 use typedown_types::scratch_arena::ScratchVec;
 use typedown_types::stream::Utf8Stream;
 
@@ -216,9 +217,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   #[inline(always)]
   fn is_js_keyword_literal(token: &SyntaxToken) -> bool {
-    matches!(
-      token.text(),
-      Some("true" | "false" | "null" | "undefined" | "NaN" | "Infinity")
-    )
+    let Some(text) = token.text() else {
+      return false;
+    };
+    text == IStr::constant_kw_true()
+      || text == IStr::constant_kw_false()
+      || text == IStr::constant_kw_null()
+      || text == IStr::constant_kw_undefined()
+      || text == IStr::constant_kw_nan()
+      || text == IStr::constant_kw_infinity()
   }
 }

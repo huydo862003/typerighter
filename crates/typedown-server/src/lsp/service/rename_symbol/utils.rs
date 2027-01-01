@@ -96,12 +96,12 @@ pub fn collect_reference_edits(
         let Some((start, end)) = wiki_link.resource_name_range() else {
           continue;
         };
-        let start_pos = byte_offset_to_lsp_position(&ref_rope, start);
-        let end_pos = byte_offset_to_lsp_position(&ref_rope, end);
+        let start_position = byte_offset_to_lsp_position(&ref_rope, start);
+        let end_position = byte_offset_to_lsp_position(&ref_rope, end);
         TextEdit {
           range: Range {
-            start: start_pos,
-            end: end_pos,
+            start: start_position,
+            end: end_position,
           },
           new_text: new_stem.to_string(),
         }
@@ -114,15 +114,15 @@ pub fn collect_reference_edits(
         let label = footnote_ref.label();
         // Find the label token within the ref node
         let ref_text = reference.node.node.text();
-        let label_start = ref_text.find(&label).unwrap_or(0);
-        let abs_start = reference.node.node.start_offset() + label_start;
-        let abs_end = abs_start + label.len();
-        let start_pos = byte_offset_to_lsp_position(&ref_rope, abs_start);
-        let end_pos = byte_offset_to_lsp_position(&ref_rope, abs_end);
+        let label_start = ref_text.as_str().find(label.as_str()).unwrap_or(0);
+        let absolute_start = reference.node.node.start_offset() + label_start;
+        let absolute_end = absolute_start + label.as_str().len();
+        let start_position = byte_offset_to_lsp_position(&ref_rope, absolute_start);
+        let end_position = byte_offset_to_lsp_position(&ref_rope, absolute_end);
         TextEdit {
           range: Range {
-            start: start_pos,
-            end: end_pos,
+            start: start_position,
+            end: end_position,
           },
           new_text: new_stem.to_string(),
         }
@@ -139,12 +139,12 @@ pub fn collect_reference_edits(
         let Some(url_node) = url_node else {
           continue;
         };
-        let Some(new_relative) = new_absolute.strip_prefix(root_dir).ok() else {
+        let Some(new_relative_path) = new_absolute.strip_prefix(root_dir).ok() else {
           continue;
         };
         TextEdit {
           range: get_node_trimmed_range(&ref_rope, &url_node),
-          new_text: normalize_path(new_relative).to_string(),
+          new_text: normalize_path(new_relative_path).to_string(),
         }
       }
     };
@@ -229,7 +229,7 @@ fn find_reference_link_label_at_offset(
     .clone();
   let node = node_at_offset(root, offset.saturating_sub(1))?;
   let label_node = find_ancestor(&node, SyntaxKind::MdLinkLabel)?;
-  let label = label_node.text().trim().to_lowercase();
+  let label = label_node.text().as_str().trim().to_lowercase();
   (!label.is_empty()).then_some((label_node, label))
 }
 
@@ -296,7 +296,7 @@ fn collect_matching_label_edits(
   edits: &mut Vec<TextEdit>,
 ) {
   if node.kind() == SyntaxKind::MdLinkLabel {
-    if node.text().trim().to_lowercase() == target_label {
+    if node.text().as_str().trim().to_lowercase() == target_label {
       let (start, end) = node.trimmed_range();
       edits.push(TextEdit {
         range: Range {
@@ -411,13 +411,13 @@ pub fn collect_wiki_fragment_edits(
     let Some(wiki_link) = MdWikiLink::cast(reference.node.node.clone()) else {
       continue;
     };
-    let Some((frag_start, frag_end)) = wiki_link.fragment_range() else {
+    let Some((fragment_start, fragment_end)) = wiki_link.fragment_range() else {
       continue;
     };
     edits.entry(ref_path).or_default().push(TextEdit {
       range: Range {
-        start: byte_offset_to_lsp_position(&ref_rope, frag_start),
-        end: byte_offset_to_lsp_position(&ref_rope, frag_end),
+        start: byte_offset_to_lsp_position(&ref_rope, fragment_start),
+        end: byte_offset_to_lsp_position(&ref_rope, fragment_end),
       },
       new_text: fragment_new_text.to_string(),
     });

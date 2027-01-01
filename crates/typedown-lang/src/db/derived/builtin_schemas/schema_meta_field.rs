@@ -15,7 +15,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
 
   let fields = BTreeMap::from([
     (
-      IStr::new("title"),
+      IStr::constant_title(),
       PropertyDescriptor {
         field_typ: optional_string.clone(),
         default_value: None,
@@ -23,7 +23,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
       },
     ),
     (
-      IStr::new("description"),
+      IStr::constant_description(),
       PropertyDescriptor {
         field_typ: optional_string.clone(),
         default_value: None,
@@ -31,7 +31,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
       },
     ),
     (
-      IStr::new("image"),
+      IStr::constant_image(),
       PropertyDescriptor {
         field_typ: optional_string.clone(),
         default_value: None,
@@ -39,7 +39,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
       },
     ),
     (
-      IStr::new("lang"),
+      IStr::constant_lang(),
       PropertyDescriptor {
         field_typ: optional_string,
         default_value: None,
@@ -50,7 +50,7 @@ pub fn get_schema_meta_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSc
 
   TdSchemaTyp::new(
     db,
-    "_meta".to_string(),
+    IStr::constant_builtin_meta(),
     BTreeMap::new(),
     fields,
     BTreeMap::new(),

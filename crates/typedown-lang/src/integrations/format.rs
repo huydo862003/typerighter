@@ -82,7 +82,7 @@ fn emit_verbatim_block(out: &mut String, node: &RedNode, indent: &str) {
   let text = node.text();
   // Only the opening fence needs the depth-based indent
   // Content and closing fence carry the correct source indentation already
-  let mut lines = text.lines();
+  let mut lines = text.as_str().lines();
   if let Some(first) = lines.next() {
     if first.trim().is_empty() {
       out.push('\n');
@@ -105,7 +105,7 @@ fn emit_verbatim_block(out: &mut String, node: &RedNode, indent: &str) {
 /// Format a heading: normalize to exactly one space after `#` symbols
 fn format_heading(out: &mut String, node: &RedNode, indent: &str) {
   let text = node.text();
-  let trimmed = text.trim();
+  let trimmed = text.as_str().trim();
 
   // Count leading `#` symbols
   let hash_count = trimmed.chars().take_while(|char| *char == '#').count();
@@ -130,7 +130,8 @@ fn format_heading(out: &mut String, node: &RedNode, indent: &str) {
 }
 /// Format a blockquote: strip one level of `> ` prefix from source lines and re-emit with proper indent
 fn format_blockquote(out: &mut String, node: &RedNode, indent: &str) {
-  for line in node.text().lines() {
+  let text = node.text();
+  for line in text.as_str().lines() {
     // Strip one level of blockquote marker
     let inner = line
       .strip_prefix("> ")
@@ -154,7 +155,7 @@ fn format_container_block(out: &mut String, node: &RedNode, indent: &str) {
   // Reconstruct the opening line: ::: label {props} title
   // We emit the source text of everything up to the first newline
   let text = node.text();
-  let first_line = text.lines().next().unwrap_or(":::");
+  let first_line = text.as_str().lines().next().unwrap_or(":::");
   push_trimmed_line(out, &format!("{indent}{}", first_line.trim()));
 
   // Format each slot's content
@@ -169,7 +170,7 @@ fn format_container_block(out: &mut String, node: &RedNode, indent: &str) {
       }
       SyntaxKind::MdContainerSlotSeparator => {
         let sep_text = child.text();
-        let sep_line = sep_text.lines().next().unwrap_or("===");
+        let sep_line = sep_text.as_str().lines().next().unwrap_or("===");
         push_trimmed_line(out, &format!("{indent}{}", sep_line.trim()));
       }
       _ => {}
@@ -213,7 +214,7 @@ fn format_bullet_list(out: &mut String, node: &RedNode, indent: &str) {
         let previous = &items[index - 1];
         let previous_end = previous.syntax().end_offset() - list_offset;
         let current_start = item.syntax().start_offset() - list_offset;
-        if list_text[previous_end..current_start].contains("\n\n") {
+        if list_text.as_str()[previous_end..current_start].contains("\n\n") {
           ensure_blank_line(out);
         }
       }
@@ -236,7 +237,7 @@ fn format_bullet_item(out: &mut String, item: &MdBulletListItem, indent: &str) {
   let mut blocks = item.block_elements();
   if let Some(first) = blocks.next() {
     let text = first.syntax().text();
-    let content = text.trim();
+    let content = text.as_str().trim();
     push_trimmed_line(out, &format!("{indent}- {content}"));
   }
 
@@ -258,14 +259,12 @@ fn format_bullet_item(out: &mut String, item: &MdBulletListItem, indent: &str) {
 // Format a task list item: `- [ ] text` or `- [x] text`
 fn format_task_item(out: &mut String, item: &MdTaskListItem, indent: &str) {
   // Emit checkbox + first block inline
-  let checkbox = item
-    .checkbox()
-    .map(|checkbox| checkbox.syntax().text())
-    .unwrap_or_default();
+  let checkbox = item.checkbox().map(|checkbox| checkbox.syntax().text());
+  let checkbox = checkbox.as_ref().map(|text| text.as_str()).unwrap_or("");
   let mut blocks = item.block_elements();
   if let Some(first) = blocks.next() {
     let text = first.syntax().text();
-    let content = text.trim();
+    let content = text.as_str().trim();
     push_trimmed_line(out, &format!("{indent}- {checkbox} {content}"));
   }
 
@@ -295,7 +294,7 @@ fn format_ordered_list(out: &mut String, node: &RedNode, indent: &str) {
         let previous = &items[index - 1];
         let previous_end = previous.syntax().end_offset() - list_offset;
         let current_start = item.syntax().start_offset() - list_offset;
-        if list_text[previous_end..current_start].contains("\n\n") {
+        if list_text.as_str()[previous_end..current_start].contains("\n\n") {
           ensure_blank_line(out);
         }
       }
@@ -311,7 +310,7 @@ fn format_ordered_item(out: &mut String, item: &MdOrderedListItem, indent: &str,
   let mut blocks = item.block_elements();
   if let Some(first) = blocks.next() {
     let text = first.syntax().text();
-    let content = text.trim();
+    let content = text.as_str().trim();
     push_trimmed_line(out, &format!("{indent}{marker}{content}"));
   }
 
@@ -332,7 +331,7 @@ fn format_ordered_item(out: &mut String, item: &MdOrderedListItem, indent: &str,
 /// Emit source text lines with trailing whitespace stripped, at the given indent depth
 fn emit_source_lines(out: &mut String, node: &RedNode, indent: &str) {
   let text = node.text();
-  for line in text.lines() {
+  for line in text.as_str().lines() {
     if indent.is_empty() {
       push_trimmed_line(out, line);
     } else {

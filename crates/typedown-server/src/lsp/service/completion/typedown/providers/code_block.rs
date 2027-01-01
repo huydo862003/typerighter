@@ -10,7 +10,7 @@ pub(super) fn complete(ctx: &CursorContext) -> Option<Vec<CompletionItem>> {
 
   // The opening fence is the first line of the code block
   let relative_offset = ctx.offset.saturating_sub(node_offset);
-  let first_line = text.lines().next().unwrap_or("");
+  let first_line = text.as_str().lines().next().unwrap_or("");
 
   // Only inside {...} on that line
   let brace_open = first_line.find('{')?;

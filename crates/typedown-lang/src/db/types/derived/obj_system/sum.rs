@@ -6,6 +6,7 @@ use super::{TdObjEnum, TdTypEnum};
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_sum_typ;
 use crate::db::types::{CallTypResult, FuncSignature, LazyTyp};
+use typedown_types::istr::IStr;
 
 // A union type: accepts any of its member types
 #[query_derived(TypedownDatabase)]
@@ -27,11 +28,11 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
   }
 
   #[inline]
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     let mut field_types = vec![];
     for member in self.value(db).members.clone() {
       let resolved = member.resolve(db)?;
-      let field_type = resolved.lookup_field_typ(db, name)?;
+      let field_type = resolved.lookup_field_typ(db, name.clone())?;
       field_types.push(LazyTyp::eager(field_type));
     }
     if field_types.is_empty() {
@@ -115,12 +116,12 @@ impl<'db> TdRuntimeObj<'db> for TdSumTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -164,7 +165,7 @@ mod tests {
 
     let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]);
 
-    let value_typ = sum_typ.lookup_field_typ(&db, "val").unwrap();
+    let value_typ = sum_typ.lookup_field_typ(&db, IStr::new("val")).unwrap();
     let expected_members: HashSet<LazyTyp> =
       [LazyTyp::eager(string_typ), LazyTyp::eager(number_typ)]
         .into_iter()
@@ -195,6 +196,6 @@ mod tests {
 
     let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]);
 
-    assert_eq!(sum_typ.lookup_field_typ(&db, "val"), None);
+    assert_eq!(sum_typ.lookup_field_typ(&db, IStr::new("val")), None);
   }
 }

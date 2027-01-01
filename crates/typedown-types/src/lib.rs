@@ -5,6 +5,7 @@ pub use collections::{BuildHasher, DashMap, HashMap, HashSet, Hasher, mapref};
 pub mod either;
 pub mod file_stream;
 pub mod istr;
+mod istr_constants;
 pub mod path;
 pub mod scratch_arena;
 pub mod stream;

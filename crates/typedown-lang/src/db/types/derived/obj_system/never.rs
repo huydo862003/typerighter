@@ -1,4 +1,5 @@
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -16,12 +17,12 @@ impl<'db> TdRuntimeObj<'db> for TdNeverTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -38,7 +39,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
   }
 
   #[inline]
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: IStr) -> Option<TdTypEnum<'db>> {
     Some(get_never_typ(db).into())
   }
 
@@ -101,7 +102,7 @@ mod tests {
 
     // field lookup returns never
     assert_eq!(
-      never_typ.lookup_field_typ(&db, "any_field"),
+      never_typ.lookup_field_typ(&db, IStr::new("any_field")),
       Some(never_enum.clone())
     );
 

@@ -1,5 +1,6 @@
 use typedown_incremental::query_derived;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::typecheck::validate_typ_params;
@@ -34,12 +35,12 @@ impl<'db> TdRuntimeObj<'db> for TdListTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -190,13 +191,13 @@ impl<'db> TdRuntimeObj<'db> for TdListObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    let index: usize = key.parse().ok()?;
+  fn get_owned_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    let index: usize = key.as_str().parse().ok()?;
     self.get(db, index)
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 

@@ -62,7 +62,7 @@ fn serialize_neg_infinity_should_produce_neg_inf_kind() {
 #[test]
 fn serialize_math_should_produce_math_kind_with_value() {
   let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
-  let obj = TdObjEnum::from(TdMathObj::new(&db, "$E = mc^2$".to_string()));
+  let obj = TdObjEnum::from(TdMathObj::new(&db, IStr::new("$E = mc^2$")));
   let value = serialize_value(&db, project, &obj);
   assert_eq!(value["_type"], "math");
   assert_eq!(value["value"], "$E = mc^2$");

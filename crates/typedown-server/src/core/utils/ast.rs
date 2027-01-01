@@ -28,8 +28,9 @@ pub fn is_in_mapping_value_position(node: &RedNode) -> bool {
     match current.kind() {
       SyntaxKind::YamlMappingEntryValue => {
         // When a value has no non-trivia tokens (e.g. `address:\n  |`) or ends with a trailing newline, a cursor on a subsequent line is outside the inline value
-        if !node.text().contains('\n') {
+        if !node.text().as_str().contains('\n') {
           let value_text = current.text();
+          let value_text = value_text.as_str();
           if let Some(first_newline) = value_text.find('\n') {
             let before_newline = &value_text[..first_newline];
             if before_newline.trim().is_empty()
@@ -76,7 +77,7 @@ pub fn is_in_mapping_value_position(node: &RedNode) -> bool {
         if node.kind() == SyntaxKind::Whitespace
           && let Some(previous_entry) =
             get_last_child_ending_before(current, SyntaxKind::YamlMappingEntry, node.start_offset())
-          && !previous_entry.text().ends_with('\n')
+          && !previous_entry.text().as_str().ends_with('\n')
         {
           return true;
         }
@@ -136,17 +137,19 @@ pub fn ident_is_typ_reference(node: &RedNode) -> bool {
     return false;
   };
   // Find the sibling key node
-  let key_text = entry
-    .children()
-    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)
-    .map(|key| key.text().trim().to_string());
-  match key_text.as_deref() {
-    Some("_type") => true,
+  let Some(typed_entry) = YamlMappingEntry::cast(entry.clone()) else {
+    return false;
+  };
+  let Some(key) = typed_entry.key() else {
+    return false;
+  };
+  if key == typedown_types::istr::IStr::constant_builtin_type() {
+    true
+  } else if key == typedown_types::istr::IStr::constant_type() {
     // `type: string` inside a schema property descriptor
-    Some("type") => {
-      YamlMappingEntry::cast(entry.clone()).is_some_and(|entry| entry.is_inside_schema_properties())
-    }
-    _ => false,
+    typed_entry.is_inside_schema_properties()
+  } else {
+    false
   }
 }
 
@@ -185,7 +188,9 @@ pub fn containing_fref_expr(node: &RedNode) -> Option<CallExpr> {
 
   let callee = call.children().next()?;
 
-  if callee.text().trim() != "fref" {
+  if typedown_lang::syntax::ast::IdentLit::cast(callee)?.value()
+    != Some(typedown_types::istr::IStr::constant_fref())
+  {
     return None;
   }
 

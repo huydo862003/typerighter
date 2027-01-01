@@ -1,6 +1,7 @@
 //! YAML parsing for frontmatter (--- delimited) and bare documents (EOF terminated)
 
 use crate::syntax::diagnostic::*;
+use typedown_types::istr::IStr;
 use typedown_types::scratch_arena::ScratchVec;
 use typedown_types::stream::Utf8Stream;
 
@@ -57,7 +58,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.consume_yaml_if(
       children,
       SKIP_NEWLINE | SKIP_WS | SKIP_INDENT,
-      |token| token.kind() == SyntaxKind::YamlOp && token.text() == Some("---"),
+      |token| {
+        token.kind() == SyntaxKind::YamlOp && token.text() == Some(IStr::constant_triple_dash())
+      },
       TdDiagnosticKind::MissingFrontmatterMarker {}.into_error(start_offset, start_offset),
     );
 
@@ -134,7 +137,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     match peek.token.kind() {
       SyntaxKind::Eof => true,
-      SyntaxKind::YamlOp if peek.token.text() == Some("---") => peek.block_indent == 0,
+      SyntaxKind::YamlOp if peek.token.text() == Some(IStr::constant_triple_dash()) => {
+        peek.block_indent == 0
+      }
       _ => false,
     }
   }

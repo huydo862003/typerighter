@@ -97,7 +97,17 @@ pub fn resolve_hover(analysis: &Analysis, params: HoverParams) -> Option<Hover> 
     let value_expr = entry_value.children().find_map(Expr::cast)?;
     let project_node = ProjectRedNode::new(project, file, value_expr.syntax().clone());
     let typ = expected_node_typ(db, project_node).value(db).typ.as_ref()?;
-    let key_text = entry_key.text().trim().to_string();
+    let key_text = entry_key
+      .green_children()
+      .iter()
+      .find_map(|child| {
+        let token = child.as_token()?;
+        (token.kind() == SyntaxKind::Ident)
+          .then(|| token.text())
+          .flatten()
+      })?
+      .as_str()
+      .to_string();
 
     format!("{key_text}: {}", format_typ_label(db, typ))
   } else {
@@ -122,11 +132,11 @@ fn build_fref_hover(db: &TypedownDatabase, project: Project, node: &RedNode) -> 
 
   let config = get_vault_config(db, project);
   let root_dir = &config.value(db).root_dir;
-  let target_path = root_dir.join(&path_string);
+  let target_path = root_dir.join(path_string.as_str());
   let target_file = *project.value(db).files.get(&target_path)?;
   let symbol = file_symbol(db, project, target_file).value(db).value?;
 
-  Some(format_resource_hover(db, symbol, &path_string))
+  Some(format_resource_hover(db, symbol, path_string.as_str()))
 }
 
 // Format hover text for a resolved resource file
@@ -193,7 +203,7 @@ fn resolve_schema_hover(db: &TypedownDatabase, project: Project, node: &RedNode)
     .children()
     .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)?;
   let key_text = key.text();
-  let key_text = key_text.trim();
+  let key_text = key_text.as_str().trim();
   if key_text != "_type" && key_text != "_extends" {
     return None;
   }
@@ -202,12 +212,12 @@ fn resolve_schema_hover(db: &TypedownDatabase, project: Project, node: &RedNode)
     .children()
     .find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)?;
   let schema_name = value.text();
-  let schema_name = schema_name.trim();
+  let schema_name = schema_name.as_str().trim();
 
   let scope = Scope::new(db, ScopeKind::Project(project));
   let project_members = members(db, scope);
   let member_map = &project_members.value(db).members;
-  let symbol = member_map.get(schema_name)?;
+  let symbol = member_map.get(&typedown_types::istr::IStr::new(schema_name))?;
   let typ = evaluate_typ(db, *symbol).value(db).typ.as_ref()?;
   typ.as_td_schema_typ()?;
 
@@ -222,7 +232,7 @@ fn build_schema_hover_text(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
     return name;
   }
 
-  let field_lines: Vec<String> = fields
+  let mut field_lines: Vec<String> = fields
     .iter()
     .map(|(field_name, lazy)| {
       let typ_name = lazy
@@ -232,6 +242,7 @@ fn build_schema_hover_text(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
       format!("  {field_name}: {typ_name}")
     })
     .collect();
+  field_lines.sort();
 
   format!(
     "**{name}**
@@ -250,10 +261,14 @@ fn build_link_hover(
   node: &RedNode,
 ) -> Option<String> {
   let url = if let Some(link_node) = find_ancestor(node, SyntaxKind::MdLink) {
-    MdLink::cast(link_node)?.url().map(|text| text.value())?
+    MdLink::cast(link_node)?
+      .url()
+      .map(|text| text.value().to_string())?
   } else {
     let media_node = find_ancestor(node, SyntaxKind::MdMedia)?;
-    MdMedia::cast(media_node)?.url().map(|text| text.value())?
+    MdMedia::cast(media_node)?
+      .url()
+      .map(|text| text.value().to_string())?
   };
 
   if is_external_url(&url) || url.starts_with('#') {
@@ -300,14 +315,15 @@ fn build_component_hover(
   let component_name = MdContainerBlock::cast(container.clone())
     .and_then(|block| block.label())
     .or_else(|| MdContainerShorthand::cast(container).and_then(|container| container.label()))?;
-  let pascal = kebab_to_pascal(&component_name);
+  let component_name_str = component_name.to_string();
+  let pascal = kebab_to_pascal(&component_name_str);
 
   let contract_file = project.value(db).custom_component_contract?;
   let contract = get_component_contract(db, contract_file);
   let entries = &contract.value(db).entries;
   let entry = entries
     .iter()
-    .find(|entry| entry.name == component_name || entry.name == pascal)?;
+    .find(|entry| entry.name == component_name_str || entry.name == pascal)?;
 
   let mut lines = vec![format!("**{}**", component_name)];
 
@@ -379,7 +395,7 @@ fn build_footnote_hover(
       .map(|definition| {
         definition
           .inline_elements()
-          .map(|inline| inline.syntax().text())
+          .map(|inline| inline.syntax().text().as_str().to_string())
           .collect::<String>()
           .trim()
           .to_string()

@@ -19,7 +19,7 @@ pub fn format_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
       }
       TdTypEnum::TdProductTyp(product) => {
         if let Some(name) = product.value(db).name.clone() {
-          return name;
+          return name.as_str().to_string();
         }
         let fields = &product.value(db).fields;
         if fields.is_empty() {
@@ -121,8 +121,8 @@ pub fn format_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
       },
       TdTypEnum::TdSchemaTyp(schema) => {
         let name = schema.value(db).name.clone();
-        if name == "node_set"
-          && let Some(to_list) = schema.value(db).vtable.get(&IStr::new("to_list"))
+        if name == IStr::constant_node_set()
+          && let Some(to_list) = schema.value(db).vtable.get(&IStr::constant_to_list())
           && let Some(ret) = to_list
             .value(db)
             .signature
@@ -135,7 +135,7 @@ pub fn format_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> String {
         {
           return format!("node_set<{}>", format_typ_inner(db, &element, depth + 1));
         }
-        name
+        name.to_string()
       }
       _ => typ.display_name(db),
     }

@@ -62,6 +62,7 @@ pub use variable::*;
 use ambassador::Delegate;
 use derive_more::From;
 use enum_as_inner::EnumAsInner;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::types::{FuncSignature, InstantiateResult, LazyTyp, TypParams};

@@ -337,7 +337,10 @@ key: (a, b) -> a + b
   // Test params() returning Either::Left(ParamListExpr)
   match closure.params() {
     Some(Either::Left(param_list)) => {
-      let params: Vec<String> = param_list.params().filter_map(|id| id.value()).collect();
+      let params: Vec<String> = param_list
+        .params()
+        .filter_map(|id| id.value().map(|value| value.as_str().to_string()))
+        .collect();
       assert_eq!(params, vec!["a", "b"]);
     }
     _ => panic!("expected ParamListExpr in closure params"),
@@ -369,7 +372,10 @@ key: x -> x + 1
 
   match closure2.params() {
     Some(Either::Right(ident)) => {
-      assert_eq!(ident.value().as_deref(), Some("x"));
+      assert_eq!(
+        ident.value().as_ref().map(|value| value.as_str()),
+        Some("x")
+      );
     }
     _ => panic!("expected IdentLit in closure params"),
   }

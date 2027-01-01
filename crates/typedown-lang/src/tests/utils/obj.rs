@@ -3,6 +3,7 @@
 use typedown_incremental::DependencyId;
 use typedown_types::HashSet;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_node::evaluate_node;
@@ -39,11 +40,11 @@ pub fn render_obj(
     TdObjEnum::TdIconObj(value) => format!("icon({:?})", value.value(db).lucide_name.clone()),
     TdObjEnum::TdBlobObj(value) => {
       let format_str = value
-        .get_owned_field(db, "format")
+        .get_owned_field(db, IStr::constant_format())
         .and_then(|field| {
           field
             .as_td_string_obj()
-            .map(|string| string.value(db).value.clone())
+            .map(|string| string.value(db).value.as_str().to_string())
         })
         .unwrap_or_default();
       format!("blob(format={format_str:?})")
@@ -85,11 +86,15 @@ pub fn render_obj(
         );
       }
       let mut lines = Vec::new();
-      for (key, entry) in &product.value(db).builtins {
+      let mut builtins: Vec<_> = product.value(db).builtins.iter().collect();
+      builtins.sort_by_key(|(key, _)| key.as_str());
+      for (key, entry) in builtins {
         let rendered = render_either_obj(db, entry.clone(), visiting, sort_lists);
         lines.push(indent_field(key.as_str(), &rendered));
       }
-      for (key, entry) in &product.value(db).fields {
+      let mut fields: Vec<_> = product.value(db).fields.iter().collect();
+      fields.sort_by_key(|(key, _)| key.as_str());
+      for (key, entry) in fields {
         let rendered = render_either_obj(db, entry.clone(), visiting, sort_lists);
         lines.push(indent_field(key.as_str(), &rendered));
       }
@@ -115,13 +120,17 @@ pub fn render_obj(
         return format!("<cycle: {}>", schema_obj.value(db).schema.display_name(db));
       }
       let mut lines = Vec::new();
-      for key in schema_obj.value(db).builtins.clone().keys() {
-        if let Some(builtin_value) = schema_obj.get_builtin_field(db, key.as_str()) {
+      let mut builtin_keys: Vec<_> = schema_obj.value(db).builtins.keys().cloned().collect();
+      builtin_keys.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+      for key in builtin_keys {
+        if let Some(builtin_value) = schema_obj.get_builtin_field(db, key.clone()) {
           let rendered = render_obj(db, &builtin_value, visiting, sort_lists);
           lines.push(indent_field(key.as_str(), &rendered));
         }
       }
-      for (key, field_value) in schema_obj.all_fields(db) {
+      let mut all_fields: Vec<_> = schema_obj.all_fields(db).into_iter().collect();
+      all_fields.sort_by(|(left, _), (right, _)| left.as_str().cmp(right.as_str()));
+      for (key, field_value) in all_fields {
         let rendered = render_obj(db, &field_value, visiting, sort_lists);
         lines.push(indent_field(key.as_str(), &rendered));
       }

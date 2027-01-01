@@ -64,10 +64,10 @@ pub fn is_instance_of<'db>(
     TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
       LitValue::String(string) => obj
         .as_td_string_obj()
-        .is_some_and(|obj| &obj.value(db).value == string),
+        .is_some_and(|obj| obj.value(db).value == *string),
       LitValue::Number(number) => obj
         .as_td_number_obj()
-        .is_some_and(|obj| &obj.value(db).value.to_string() == number),
+        .is_some_and(|obj| obj.value(db).value.to_string() == number.as_str()),
       LitValue::Bool(bool) => obj
         .as_td_bool_obj()
         .is_some_and(|obj| obj.value(db).value == *bool),

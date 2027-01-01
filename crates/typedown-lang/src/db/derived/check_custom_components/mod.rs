@@ -32,12 +32,12 @@ pub fn check_custom_components<'db>(
 fn collect(node: &RedNode, contract: &[CustomComponentTyp], diagnostics: &mut Vec<TdDiagnostic>) {
   if let Some(block) = MdContainerBlock::cast(node.clone()) {
     if let Some(name) = block.label() {
-      validate(node, &name, contract, diagnostics);
+      validate(node, name.as_str(), contract, diagnostics);
     }
   } else if let Some(shorthand) = MdContainerShorthand::cast(node.clone())
     && let Some(name) = shorthand.label()
   {
-    validate(node, &name, contract, diagnostics);
+    validate(node, name.as_str(), contract, diagnostics);
   }
 
   for child in node.children() {

@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use typedown_types::istr::IStr;
+
 use crate::db::derived::get_builtin_typs::{
   get_bool_typ, get_dict_typ, get_list_typ, get_lit_typ, get_never_typ, get_null_typ,
   get_number_typ, get_string_typ, get_sum_typ, get_typ_typ,
@@ -53,11 +55,11 @@ fn runtime_typ_should_resolve_constructible_types_and_reject_abstract_types() {
   let cases: Vec<(&str, TdTypEnum<'_>)> = vec![
     (
       "lit_string",
-      get_lit_typ(&db, LitValue::String("hello".into())).into(),
+      get_lit_typ(&db, LitValue::String(IStr::new("hello"))).into(),
     ),
     (
       "lit_number",
-      get_lit_typ(&db, LitValue::Number("42".into())).into(),
+      get_lit_typ(&db, LitValue::Number(IStr::new("42"))).into(),
     ),
     ("lit_bool", get_lit_typ(&db, LitValue::Bool(true)).into()),
     ("string", string_typ),

@@ -1,6 +1,7 @@
 //! Shared utilities for locating and resolving symbols at the cursor position
 
 use std::path::PathBuf;
+use typedown_types::istr::IStr;
 
 use lsp_types::Range;
 use ropey::Rope;
@@ -122,7 +123,7 @@ fn find_md_link_url_symbol(
   }
 
   // Skip external URLs and anchors
-  if is_external_url(&url_text) || url_text.starts_with('#') {
+  if is_external_url(url_text.as_str()) || url_text.as_str().starts_with('#') {
     return None;
   }
 
@@ -137,7 +138,7 @@ fn find_md_link_url_symbol(
     .path()?
     .parent()?
     .to_path_buf();
-  let target_path = resolve_md_link_path(&url_text, &file_dir, &root_dir, &base_path);
+  let target_path = resolve_md_link_path(url_text.as_str(), &file_dir, &root_dir, &base_path);
 
   let target_file = project.value(db).files.clone().get(&target_path).copied()?;
   Some(CursorSymbol::MdLinkUrl {
@@ -223,11 +224,11 @@ pub fn get_string_content_node(string_lit: &RedNode) -> Option<RedNode> {
 // Get the _label string from a resource symbol
 pub fn get_resource_label(db: &TypedownDatabase, symbol: Symbol) -> Option<String> {
   let obj = evaluate_resource(db, symbol).value(db).value.clone()?;
-  let field = obj.get_builtin_field(db, "_label")?;
+  let field = obj.get_builtin_field(db, IStr::constant_builtin_label())?;
   // _label is typed string | null, but the value may be coerced to a date/time obj
   // (e.g. "2026-11-19"), so fall back to to_display_string to avoid losing the label
   if let Some(string_obj) = field.as_td_string_obj() {
-    Some(string_obj.value(db).value.clone())
+    Some(string_obj.value(db).value.as_str().to_string())
   } else {
     Some(field.to_display_string(db))
   }

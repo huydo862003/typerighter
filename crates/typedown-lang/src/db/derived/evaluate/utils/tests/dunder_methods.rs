@@ -4,8 +4,7 @@ use typedown_types::istr::IStr;
 use crate::db::derived::get_builtin_typs::{get_func_typ, get_number_typ, get_string_typ};
 use crate::db::types::derived::obj_system::TdFuncObj;
 use crate::db::types::{
-  FuncKind, FuncSignature, LazyTyp, NativeFuncKind, PROTOCOL_CALL, PROTOCOL_INDEX, TdSchemaTyp,
-  TdStaticTyp, TdTypEnum,
+  FuncKind, FuncSignature, LazyTyp, NativeFuncKind, TdSchemaTyp, TdStaticTyp, TdTypEnum,
 };
 use crate::db::{QueryStorage, TypedownDatabase};
 
@@ -26,20 +25,20 @@ fn dunder_methods_should_expose_call_and_index_signatures() {
   );
   let index_func = TdFuncObj::new(
     &db,
-    PROTOCOL_INDEX.to_string(),
+    IStr::constant_protocol_index(),
     signature,
     FuncKind::Native(NativeFuncKind::ToStringMethod),
   );
   let call_func = TdFuncObj::new(
     &db,
-    PROTOCOL_CALL.to_string(),
+    IStr::constant_protocol_call(),
     signature,
     FuncKind::Native(NativeFuncKind::ToStringMethod),
   );
 
   let mut vtable = BTreeMap::new();
-  vtable.insert(IStr::new(PROTOCOL_INDEX), index_func);
-  vtable.insert(IStr::new(PROTOCOL_CALL), call_func);
+  vtable.insert(IStr::constant_protocol_index(), index_func);
+  vtable.insert(IStr::constant_protocol_call(), call_func);
 
   let schema_typ = TdSchemaTyp::new(
     &db,

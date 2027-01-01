@@ -4,6 +4,7 @@ mod prop;
 
 use crate::syntax::diagnostic::*;
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 use typedown_types::scratch_arena::ScratchVec;
 use typedown_types::stream::Utf8Stream;
 
@@ -181,8 +182,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
       }
       SyntaxKind::MdSymbol => {
-        let text: String = next.token.chars().collect();
-        match text.as_str() {
+        let text = next.token.text();
+        match text.as_ref().map(|text| text.as_str()).unwrap_or("") {
           "***" | "___" => self.parse_bold_italic(),
           "**" | "__" => self.parse_bold(),
           "*" | "_" => self.parse_italic(),
@@ -456,9 +457,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let next = self.lex_ctx.peek_md(SKIP_WS);
     let next2 = self.lex_ctx.peek_md_nth(1, SKIP_WS);
     let is_separator = next.token.kind() == SyntaxKind::MdSymbol
-      && next.token.text() == Some("|")
+      && next.token.text() == Some(IStr::constant_pipe())
       && next2.token.kind() == SyntaxKind::MdSymbol
-      && next2.token.text().is_some_and(|text| text.starts_with('-'));
+      && next2
+        .token
+        .text_str()
+        .is_some_and(|text| text.starts_with('-'));
     if !is_separator {
       self.emit_diagnostic(
         TdDiagnosticKind::MissingTableSeparatorRow {}.into_error(sep_start, self.offset()),
@@ -487,7 +491,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
       // Skip whitespace after prefix to find the `|`
       let peek_offset = self.peek_md_past_whitespace_at(after_prefix);
       let next = self.lex_ctx.peek_md_nth(peek_offset, SKIP_NONE);
-      if next.token.kind() != SyntaxKind::MdSymbol || next.token.text() != Some("|") {
+      if next.token.kind() != SyntaxKind::MdSymbol
+        || next.token.text() != Some(IStr::constant_pipe())
+      {
         break;
       }
       // Confirmed next row, consume newline and prefix
@@ -564,7 +570,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Consume `|` separator
       let next = self.lex_ctx.peek_md(SKIP_NONE);
-      if next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some("|") {
+      if next.token.kind() == SyntaxKind::MdSymbol
+        && next.token.text() == Some(IStr::constant_pipe())
+      {
         self.advance_md(children, SKIP_NONE);
       } else {
         break;
@@ -615,7 +623,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if matches!(next.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
         break;
       }
-      if next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some("|") {
+      if next.token.kind() == SyntaxKind::MdSymbol
+        && next.token.text() == Some(IStr::constant_pipe())
+      {
         break;
       }
 
@@ -735,7 +745,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     debug_assert!(
       {
         let peek = self.lex_ctx.peek_md(SKIP_NONE);
-        peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some(bullet)
+        peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text_str() == Some(bullet)
       },
       "[ParseCtx::parse_bullet_list_item] Expected bullet marker"
     );
@@ -911,7 +921,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       // Verify `.` follows the number
       let dot = self.lex_ctx.peek_md_nth(after_prefix + 1, SKIP_NONE);
-      if dot.token.kind() != SyntaxKind::MdSymbol || dot.token.text() != Some(".") {
+      if dot.token.kind() != SyntaxKind::MdSymbol || dot.token.text() != Some(IStr::constant_dot())
+      {
         break;
       }
       // Confirmed sibling: consume the newlines and prefix
@@ -955,7 +966,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.consume_md_if(
       children,
       SKIP_NONE,
-      |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some("."),
+      |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some(IStr::constant_dot()),
       TdDiagnosticKind::MissingSyntaxNode {
         expected: SyntaxKind::MdOrderedListItem,
       }
@@ -1173,7 +1184,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
         .lex_ctx
         .peek_md_nth(self.expr_ctx_stack.md_prefix_tokens().len(), SKIP_NONE);
       // Find slot separator after prefix
-      if next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some("===") {
+      if next.token.kind() == SyntaxKind::MdSymbol
+        && next.token.text() == Some(IStr::constant_triple_eq())
+      {
         // Consume prefix
         if !self.consume_md_prefix(children) {
           continue;
@@ -1239,7 +1252,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.consume_md_if(
       children,
       SKIP_WS,
-      |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some(":::"),
+      |token| {
+        token.kind() == SyntaxKind::MdSymbol && token.text() == Some(IStr::constant_triple_colon())
+      },
       TdDiagnosticKind::MissingSyntaxNode {
         expected: SyntaxKind::MdContainerBlock,
       }
@@ -1349,7 +1364,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let next = self.lex_ctx.peek_md(SKIP_NONE);
       match next.token.kind() {
         SyntaxKind::Newline | SyntaxKind::Eof => break,
-        SyntaxKind::MdSymbol if next.token.text() == Some("|") => break,
+        SyntaxKind::MdSymbol if next.token.text() == Some(IStr::constant_pipe()) => break,
         SyntaxKind::RBracket => {
           if self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::RBracket {
             break;
@@ -1435,7 +1450,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Also checks that only whitespace/newline/EOF follow the id on the same line.
   fn is_block_id_start(&mut self, skip: usize) -> bool {
     let first = self.lex_ctx.peek_md_nth(skip, SKIP_NONE);
-    if !(first.token.kind() == SyntaxKind::MdSymbol && first.token.text() == Some("^")) {
+    if !(first.token.kind() == SyntaxKind::MdSymbol
+      && first.token.text() == Some(IStr::constant_caret()))
+    {
       return false;
     }
     let second = self.lex_ctx.peek_md_nth(skip + 1, SKIP_NONE);
@@ -1449,7 +1466,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       match token.token.kind() {
         SyntaxKind::Newline | SyntaxKind::Eof | SyntaxKind::Whitespace => return true,
         SyntaxKind::Ident | SyntaxKind::Number => {}
-        SyntaxKind::MdSymbol if token.token.text() == Some("-") => {}
+        SyntaxKind::MdSymbol if token.token.text() == Some(IStr::constant_dash()) => {}
         _ => return false,
       }
       position += 1;
@@ -1462,8 +1479,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_WS);
-      let is_closing =
-        peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some(":::");
+      let is_closing = peek.token.kind() == SyntaxKind::MdSymbol
+        && peek.token.text() == Some(IStr::constant_triple_colon());
       if is_closing || peek.token.kind() == SyntaxKind::Eof {
         break None;
       }
@@ -1612,7 +1629,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       if peek.token.kind() == SyntaxKind::MdSymbol
-        && peek.token.text() == Some("-")
+        && peek.token.text() == Some(IStr::constant_dash())
         && self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::Ident
       {
         self.advance_md(children, SKIP_NONE); // -
@@ -1680,7 +1697,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // `===` is always a slot separator
       let after_nth = self.lex_ctx.peek_md_nth(check_position, SKIP_NONE);
-      if after_nth.token.kind() == SyntaxKind::MdSymbol && after_nth.token.text() == Some("===") {
+      if after_nth.token.kind() == SyntaxKind::MdSymbol
+        && after_nth.token.text() == Some(IStr::constant_triple_eq())
+      {
         break;
       }
       // `:::` closes only if bare (not followed by a label for nested container)
@@ -1941,7 +1960,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let ok = self.consume_md_if(
       children,
       SKIP_NONE,
-      |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some("!"),
+      |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some(IStr::constant_bang()),
       TdDiagnosticKind::MissingSyntaxNode {
         expected: SyntaxKind::MdMedia,
       }
@@ -2179,7 +2198,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
-      let is_closing = peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some("**");
+      let is_closing = peek.token.kind() == SyntaxKind::MdSymbol
+        && peek.token.text() == Some(IStr::constant_double_star());
       if is_closing
         || peek.token.kind() == SyntaxKind::Eof
         || self.should_end_inline_element(children)
@@ -2365,8 +2385,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
-      let is_closing =
-        peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some("***");
+      let is_closing = peek.token.kind() == SyntaxKind::MdSymbol
+        && peek.token.text() == Some(IStr::constant_triple_star());
       if is_closing
         || peek.token.kind() == SyntaxKind::Eof
         || self.should_end_inline_element(children)
@@ -2454,7 +2474,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
-      let is_closing = peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some("~~");
+      let is_closing = peek.token.kind() == SyntaxKind::MdSymbol
+        && peek.token.text() == Some(IStr::constant_double_tilde());
       if is_closing
         || peek.token.kind() == SyntaxKind::Eof
         || self.should_end_inline_element(children)
@@ -2477,7 +2498,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
   fn is_footnote_ref_start(&mut self) -> bool {
     // [^label] where label is one or more Ident/MdNumber/MdSymbol("-") tokens
     let second = self.lex_ctx.peek_md_nth(1, SKIP_NONE);
-    if second.token.kind() != SyntaxKind::MdSymbol || second.token.text() != Some("^") {
+    if second.token.kind() != SyntaxKind::MdSymbol
+      || second.token.text() != Some(IStr::constant_caret())
+    {
       return false;
     }
     // Label must start with Ident or MdNumber
@@ -2499,7 +2522,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let token = &self.lex_ctx.peek_md_nth(index, SKIP_NONE).token;
       match token.kind() {
         SyntaxKind::Ident | SyntaxKind::MdNumber => index += 1,
-        SyntaxKind::MdSymbol if token.text() == Some("-") => index += 1,
+        SyntaxKind::MdSymbol if token.text() == Some(IStr::constant_dash()) => index += 1,
         SyntaxKind::RBracket => return Some(index),
         _ => return None,
       }
@@ -2680,7 +2703,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       // Inside a table cell, pipe is a cell separator, not text
       // FIXME: Handling `|` here is a bit adhoc, assuming that all block elements eventually delegate to parse_text which can stop at `|`
-      if in_table_cell && next_kind == SyntaxKind::MdSymbol && next.token.text() == Some("|") {
+      if in_table_cell
+        && next_kind == SyntaxKind::MdSymbol
+        && next.token.text() == Some(IStr::constant_pipe())
+      {
         break;
       }
       if self.is_md_inline_start() {
@@ -2818,7 +2844,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       if peek.token.kind() == SyntaxKind::MdSymbol
-        && peek.token.text() == Some("-")
+        && peek.token.text() == Some(IStr::constant_dash())
         && self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::Ident
       {
         self.advance_md(children, SKIP_NONE); // -
@@ -2980,7 +3006,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
       // Indented table row
       if after.token.kind() == SyntaxKind::Whitespace {
         let after_ws = self.lex_ctx.peek_md(SKIP_WS);
-        if after_ws.token.kind() == SyntaxKind::MdSymbol && after_ws.token.text() == Some("|") {
+        if after_ws.token.kind() == SyntaxKind::MdSymbol
+          && after_ws.token.text() == Some(IStr::constant_pipe())
+        {
           return true;
         }
       }
@@ -3005,8 +3033,17 @@ impl<S: Utf8Stream> ParseCtx<S> {
       SyntaxKind::InterpStart => true,
       SyntaxKind::InlineMath | SyntaxKind::InlineCode | SyntaxKind::MdEmoji => true,
       SyntaxKind::MdSymbol => {
-        let text: String = next.token.chars().collect();
-        if matches!(text.as_str(), "*" | "_" | "**" | "***" | "~~" | "==" | "%%") {
+        let Some(text) = next.token.text() else {
+          return false;
+        };
+        if text == IStr::constant_star()
+          || text == IStr::constant_underscore()
+          || text == IStr::constant_double_star()
+          || text == IStr::constant_triple_star()
+          || text == IStr::constant_double_tilde()
+          || text == IStr::constant_double_eq()
+          || text == IStr::constant_double_percent()
+        {
           return true;
         }
         // `![` starts a media embed
@@ -3148,10 +3185,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
     if next.token.kind() != SyntaxKind::MdSymbol {
       return false;
     }
-    let text: String = next.token.chars().collect();
+    let Some(text) = next.token.text() else {
+      return false;
+    };
     // Must not skip whitespace here since we need to detect the space after the bullet
     let no_ws = skip & !SKIP_WS;
-    matches!(text.as_str(), "-" | "*" | "+")
+    (text == IStr::constant_dash()
+      || text == IStr::constant_star()
+      || text == IStr::constant_plus())
       && self.lex_ctx.peek_md_nth(1, no_ws).token.kind() == SyntaxKind::Whitespace
   }
 
@@ -3167,7 +3208,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     offset += 1;
     // !
     let bang = &self.lex_ctx.peek_md_nth(offset, SKIP_NONE).token;
-    if bang.kind() != SyntaxKind::MdSymbol || bang.text() != Some("!") {
+    if bang.kind() != SyntaxKind::MdSymbol || bang.text() != Some(IStr::constant_bang()) {
       return false;
     }
     offset += 1;
@@ -3185,7 +3226,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       return false;
     }
     let second = &self.lex_ctx.peek_md_nth(1, skip).token;
-    if second.kind() != SyntaxKind::MdSymbol || second.text() != Some("^") {
+    if second.kind() != SyntaxKind::MdSymbol || second.text() != Some(IStr::constant_caret()) {
       return false;
     }
     if !matches!(
@@ -3199,7 +3240,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       return false;
     };
     let colon = &self.lex_ctx.peek_md_nth(rbracket_index + 1, skip).token;
-    colon.kind() == SyntaxKind::MdSymbol && colon.text() == Some(":")
+    colon.kind() == SyntaxKind::MdSymbol && colon.text() == Some(IStr::constant_colon())
   }
 
   fn is_link_reference_definition_start(&mut self, skip: usize) -> bool {
@@ -3213,7 +3254,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
         SyntaxKind::Newline | SyntaxKind::Eof => return false,
         SyntaxKind::RBracket => {
           let after = &self.lex_ctx.peek_md_nth(index + 1, skip).token;
-          return after.kind() == SyntaxKind::MdSymbol && after.text() == Some(":");
+          return after.kind() == SyntaxKind::MdSymbol
+            && after.text() == Some(IStr::constant_colon());
         }
         _ => index += 1,
       }
@@ -3236,7 +3278,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
       return false;
     }
     let dot = self.lex_ctx.peek_md_nth(1, skip);
-    if !(dot.token.kind() == SyntaxKind::MdSymbol && dot.token.text() == Some(".")) {
+    if !(dot.token.kind() == SyntaxKind::MdSymbol && dot.token.text() == Some(IStr::constant_dot()))
+    {
       return false;
     }
     let after_dot = self.lex_ctx.peek_md_nth(2, skip).token.kind();
@@ -3267,12 +3310,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Skip leading whitespace since table rows can be indented
     let offset = self.peek_md_past_whitespace_at(0);
     let next = self.lex_ctx.peek_md_nth(offset, skip);
-    next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some("|")
+    next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some(IStr::constant_pipe())
   }
 
   fn is_container_start(&mut self, skip: usize) -> bool {
     let next = self.lex_ctx.peek_md(skip);
-    next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some(":::")
+    next.token.kind() == SyntaxKind::MdSymbol
+      && next.token.text() == Some(IStr::constant_triple_colon())
   }
 
   /// Check if `:::` at `position` is a bare closing delimiter vs a nested container opening
@@ -3280,7 +3324,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Opening `:::` is followed by a label (Ident) or props (`{`)
   fn is_container_close_at(&mut self, position: usize) -> bool {
     let token = self.lex_ctx.peek_md_nth(position, SKIP_NONE);
-    if token.token.kind() != SyntaxKind::MdSymbol || token.token.text() != Some(":::") {
+    if token.token.kind() != SyntaxKind::MdSymbol
+      || token.token.text() != Some(IStr::constant_triple_colon())
+    {
       return false;
     }
     // Skip whitespace after `:::` to check for a label
@@ -3303,7 +3349,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     if next.token.kind() != SyntaxKind::MdSymbol {
       return false;
     }
-    next.token.text() == Some("!")
+    next.token.text() == Some(IStr::constant_bang())
       && self.lex_ctx.peek_md_nth(1, skip).token.kind() == SyntaxKind::LBracket
   }
 
@@ -3360,7 +3406,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       SyntaxKind::MdNumber => {
         let dot = self.lex_ctx.peek_md_nth(offset + 1, SKIP_NONE);
-        dot.token.kind() == SyntaxKind::MdSymbol && dot.token.text() == Some(".")
+        dot.token.kind() == SyntaxKind::MdSymbol && dot.token.text() == Some(IStr::constant_dot())
       }
       SyntaxKind::LBracket => {
         let next = self.lex_ctx.peek_md_nth(offset + 1, SKIP_NONE);
@@ -3371,7 +3417,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
       SyntaxKind::Whitespace => {
         let past_ws = self.peek_md_past_whitespace_at(offset);
         let after_ws = self.lex_ctx.peek_md_nth(past_ws, SKIP_NONE);
-        after_ws.token.kind() == SyntaxKind::MdSymbol && after_ws.token.text() == Some("|")
+        after_ws.token.kind() == SyntaxKind::MdSymbol
+          && after_ws.token.text() == Some(IStr::constant_pipe())
       }
       _ => false,
     }

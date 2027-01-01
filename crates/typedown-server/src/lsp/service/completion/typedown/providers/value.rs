@@ -13,6 +13,7 @@ use typedown_lang::db::types::{
 };
 use typedown_lang::syntax::ast::AstNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 use super::fref::collect_fref_wrapped_completions;
 use crate::core::utils::ast::{find_ancestor, get_nearest_expr_ancestor};
@@ -58,18 +59,20 @@ fn push_scope_symbols(ctx: &CursorContext, inside_str: bool, items: &mut Vec<Com
 
   for (name, symbol) in all_visible_members(ctx.db, current_scope) {
     // Assets are not valid expression values
-    if name.starts_with('_') || matches!(symbol.value(ctx.db).kind.clone(), SymbolKind::Asset(..)) {
+    if name.as_str().starts_with('_')
+      || matches!(symbol.value(ctx.db).kind.clone(), SymbolKind::Asset(..))
+    {
       continue;
     }
     // fref is usable in any expression position outside string literals
-    if name == "fref" && inside_str {
+    if name == IStr::constant_fref() && inside_str {
       continue;
     }
     let kind = scope_symbol_kind(ctx.db, symbol);
     // fref inserts a snippet with quotes and the cursor inside
-    if name == "fref" {
+    if name == IStr::constant_fref() {
       items.push(CompletionItem {
-        label: name,
+        label: name.as_str().to_string(),
         kind: Some(kind),
         insert_text: Some(r#"fref("$1")"#.to_string()),
         insert_text_format: Some(InsertTextFormat::SNIPPET),
@@ -77,7 +80,7 @@ fn push_scope_symbols(ctx: &CursorContext, inside_str: bool, items: &mut Vec<Com
       });
     } else {
       items.push(CompletionItem {
-        label: name,
+        label: name.as_str().to_string(),
         kind: Some(kind),
         ..Default::default()
       });
@@ -214,15 +217,18 @@ fn push_lit_item(
 ) {
   let (label, insert_text, detail) = match &lit.value(db).value {
     LitValue::String(string) => {
-      let label = format!("\"{string}\"");
+      let label = format!("\"{}\"", string.as_str());
       let insert = if inside_str {
-        string.clone()
+        string.as_str().to_string()
       } else {
         label.clone()
       };
       (label, insert, "string".to_string())
     }
-    LitValue::Number(number) => (number.clone(), number.clone(), "number".to_string()),
+    LitValue::Number(number) => {
+      let s = number.as_str().to_string();
+      (s.clone(), s, "number".to_string())
+    }
     LitValue::Bool(bool) => (bool.to_string(), bool.to_string(), "boolean".to_string()),
     LitValue::Typ(typ) => {
       let name = typ.display_name(db);

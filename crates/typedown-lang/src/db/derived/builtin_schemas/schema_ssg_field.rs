@@ -14,7 +14,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
 
   let fields = BTreeMap::from([
     (
-      IStr::new("show_in_sidebar"),
+      IStr::constant_show_in_sidebar(),
       PropertyDescriptor {
         field_typ: bool_typ.clone(),
         default_value: Some(default_true.clone()),
@@ -22,7 +22,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
       },
     ),
     (
-      IStr::new("show_in_search"),
+      IStr::constant_show_in_search(),
       PropertyDescriptor {
         field_typ: bool_typ.clone(),
         default_value: Some(default_true.clone()),
@@ -30,7 +30,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
       },
     ),
     (
-      IStr::new("crawlable"),
+      IStr::constant_crawlable(),
       PropertyDescriptor {
         field_typ: bool_typ,
         default_value: Some(default_true),
@@ -41,7 +41,7 @@ pub fn get_schema_ssg_builtin_field_typ<'db>(db: &'db TypedownDatabase) -> TdSch
 
   TdSchemaTyp::new(
     db,
-    "_ssg".to_string(),
+    IStr::constant_builtin_ssg(),
     BTreeMap::new(),
     fields,
     BTreeMap::new(),

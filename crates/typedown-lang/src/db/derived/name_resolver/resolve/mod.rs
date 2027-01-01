@@ -1,4 +1,5 @@
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use crate::db::derived::name_resolver::members::members;
 use crate::db::derived::name_resolver::scope::scope;
@@ -55,7 +56,7 @@ fn collect_unresolved(
   let project_node = ProjectRedNode::new(project, file, node);
   if let Some(entries) = project_node.mapping_entries() {
     for (key, value_node) in entries {
-      if key == "_imports" {
+      if key == IStr::constant_builtin_imports() {
         check_imports(db, project_node.clone(), value_node, diagnostics);
         continue;
       }
@@ -77,15 +78,18 @@ fn collect_unresolved(
   // Identifier: check if it resolves
   let node = match IdentLit::cast_or_recover(node) {
     Either::Left(ident) => {
-      let name = ident.value().unwrap_or_default();
-      // self, null, true, false are keywords, not free variables
-      if !matches!(name.as_str(), "self" | "null" | "true" | "false") {
+      if let Some(name) = ident.value()
+        && name != IStr::constant_kw_self()
+        && name != IStr::constant_kw_null()
+        && name != IStr::constant_kw_true()
+        && name != IStr::constant_kw_false()
+      {
         let project_node = ProjectRedNode::new(project, file, ident.syntax().clone());
         if referee(db, project_node.clone()).value(db).value.is_none() {
           let (trimmed_offset, trimmed_len) = project_node.node.trimmed_range();
           diagnostics.push(
             TdDiagnosticKind::UnresolvedIdentifier {
-              name: project_node.node.text(),
+              name: project_node.node.text().as_str().to_string(),
             }
             .into_error(trimmed_offset, trimmed_offset + trimmed_len),
           );
@@ -165,7 +169,7 @@ fn collect_unresolved(
         .callee()
         .and_then(|callee| IdentLit::cast(callee.syntax().clone()))
         .and_then(|id| id.value())
-        .map(|value| value == "fref")
+        .map(|value| value == IStr::constant_fref())
         .unwrap_or(false);
       if is_fref {
         // Only emit when the path is a plain non-empty string (interpolated/missing args are already implicitly invalid and caught by other diagnostics)
@@ -177,17 +181,25 @@ fn collect_unresolved(
         {
           let call_node = call.syntax().clone();
           let (trimmed_offset, trimmed_len) = call_node.trimmed_range();
-          if !path.starts_with('/') && !path.starts_with("./") && !path.starts_with("../") {
+          let path_str = path.as_str();
+          if !path_str.starts_with('/')
+            && !path_str.starts_with("./")
+            && !path_str.starts_with("../")
+          {
             diagnostics.push(
-              TdDiagnosticKind::InvalidFrefPath { path }
-                .into_error(trimmed_offset, trimmed_offset + trimmed_len),
+              TdDiagnosticKind::InvalidFrefPath {
+                path: path.into_string(),
+              }
+              .into_error(trimmed_offset, trimmed_offset + trimmed_len),
             );
           } else {
             let call_project_node = ProjectRedNode::new(project, file, call_node);
             if referee(db, call_project_node).value(db).value.is_none() {
               diagnostics.push(
-                TdDiagnosticKind::UnresolvedFileRef { path }
-                  .into_error(trimmed_offset, trimmed_offset + trimmed_len),
+                TdDiagnosticKind::UnresolvedFileRef {
+                  path: path.into_string(),
+                }
+                .into_error(trimmed_offset, trimmed_offset + trimmed_len),
               );
             }
           }
@@ -279,7 +291,7 @@ fn collect_unresolved_in_md_body(
         let (start, end) = reference_link.syntax().trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::UnresolvedLinkReference {
-            label: reference_link.label(),
+            label: reference_link.label().to_string(),
           }
           .into_error(start, end),
         );
@@ -317,7 +329,7 @@ fn check_duplicate_link_reference_definition(
   };
   let file_scope = scope(db, ProjectRedNode::new(project, file, node.clone()));
   let scope_members = members(db, file_scope).value(db).members.clone();
-  let Some(symbol) = scope_members.get(&format!("@link_ref:{label}")) else {
+  let Some(symbol) = scope_members.get(&IStr::new(&format!("@link_ref:{label}"))) else {
     return;
   };
   if let SymbolKind::DocumentReferenceLink(_, _, first_definition, _) =
@@ -325,7 +337,12 @@ fn check_duplicate_link_reference_definition(
     && first_definition.node.start_offset() != node.start_offset()
   {
     let (start, end) = label_node.trimmed_range();
-    diagnostics.push(TdDiagnosticKind::DuplicateLinkReference { label }.into_error(start, end));
+    diagnostics.push(
+      TdDiagnosticKind::DuplicateLinkReference {
+        label: label.to_string(),
+      }
+      .into_error(start, end),
+    );
   }
 }
 
@@ -356,15 +373,26 @@ fn check_imports(
       continue;
     };
     let (start, len) = path_node.node.trimmed_range();
-    if !path.starts_with('/') && !path.starts_with("./") && !path.starts_with("../") {
-      diagnostics.push(TdDiagnosticKind::InvalidImportPath { path }.into_error(start, start + len));
+    let path_str = path.as_str();
+    if !path_str.starts_with('/') && !path_str.starts_with("./") && !path_str.starts_with("../") {
+      diagnostics.push(
+        TdDiagnosticKind::InvalidImportPath {
+          path: path.into_string(),
+        }
+        .into_error(start, start + len),
+      );
       continue;
     }
-    let Some(target_path) = resolve_fref_path(&path, &source_file_dir, &root_dir) else {
+    let Some(target_path) = resolve_fref_path(path_str, &source_file_dir, &root_dir) else {
       continue;
     };
     if !project.value(db).files.contains_key(&target_path) {
-      diagnostics.push(TdDiagnosticKind::UnresolvedImport { path }.into_error(start, start + len));
+      diagnostics.push(
+        TdDiagnosticKind::UnresolvedImport {
+          path: path.into_string(),
+        }
+        .into_error(start, start + len),
+      );
     }
   }
 }

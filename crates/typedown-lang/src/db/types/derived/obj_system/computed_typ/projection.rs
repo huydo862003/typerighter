@@ -1,5 +1,3 @@
-use typedown_types::istr::IStr;
-
 use crate::db::TypedownDatabase;
 use crate::db::types::{LitValue, TdTypEnum};
 
@@ -15,14 +13,14 @@ pub fn resolve_projection<'db>(
 ) -> Option<TdTypEnum<'db>> {
   let key = match key_typ {
     TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
-      LitValue::String(string) => IStr::new(string),
+      LitValue::String(string) => string.clone(),
       _ => return None,
     },
     _ => return None,
   };
 
   // Try direct lookup first
-  if let Some(result) = object_typ.lookup_field_typ(db, key.as_str()) {
+  if let Some(result) = object_typ.lookup_field_typ(db, key.clone()) {
     return Some(result);
   }
 
@@ -32,14 +30,14 @@ pub fn resolve_projection<'db>(
       .value(db)
       .upper_bound
       .resolve(db)?
-      .lookup_field_typ(db, key.as_str()),
+      .lookup_field_typ(db, key.clone()),
     TdTypEnum::TdFreeVariableTyp(free) => (*free)
       .value(db)
       .bound_origin
       .value(db)
       .upper_bound
       .resolve(db)?
-      .lookup_field_typ(db, key.as_str()),
+      .lookup_field_typ(db, key.clone()),
     _ => None,
   }
 }

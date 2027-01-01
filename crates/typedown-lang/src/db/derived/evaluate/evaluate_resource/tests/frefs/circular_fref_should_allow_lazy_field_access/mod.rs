@@ -4,6 +4,7 @@ use crate::db::types::TdRuntimeObj;
 use crate::tests::utils::fixture::load_local_vault;
 use crate::tests::utils::obj::render_obj;
 use typedown_types::HashSet;
+use typedown_types::istr::IStr;
 
 // lazy fref field access traverses the circular reference without panicking
 #[test]
@@ -23,12 +24,12 @@ fn circular_fref_should_allow_lazy_field_access() {
     None => "none".to_string(),
   };
   let friend_name = root
-    .get_owned_field(&db, "friend")
-    .and_then(|friend| friend.get_owned_field(&db, "name"));
+    .get_owned_field(&db, IStr::new("friend"))
+    .and_then(|friend| friend.get_owned_field(&db, IStr::constant_name()));
   let friend_friend_name = root
-    .get_owned_field(&db, "friend")
-    .and_then(|friend| friend.get_owned_field(&db, "friend"))
-    .and_then(|friend| friend.get_owned_field(&db, "name"));
+    .get_owned_field(&db, IStr::new("friend"))
+    .and_then(|friend| friend.get_owned_field(&db, IStr::new("friend")))
+    .and_then(|friend| friend.get_owned_field(&db, IStr::constant_name()));
   let output = format!(
     "friend.name: {}\nfriend.friend.name: {}",
     render(friend_name),

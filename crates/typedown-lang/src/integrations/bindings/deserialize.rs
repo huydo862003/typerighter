@@ -27,7 +27,7 @@ pub fn deserialize_value<'db>(
     serde_json::Value::Null => Some(TdNullObj::get(db).into()),
     serde_json::Value::Bool(bool) => Some(TdBoolObj::new(db, bool).into()),
     serde_json::Value::Number(number) => Some(TdNumberObj::new(db, number.as_f64()?).into()),
-    serde_json::Value::String(string) => Some(TdStringObj::new(db, string).into()),
+    serde_json::Value::String(string) => Some(TdStringObj::new(db, IStr::new(&string)).into()),
     serde_json::Value::Array(array) => {
       let items: Vec<_> = array
         .into_iter()
@@ -161,16 +161,16 @@ fn deserialize_tagged<'db>(
     "inf" => Some(TdNumberObj::new(db, f64::INFINITY).into()),
     "-inf" => Some(TdNumberObj::new(db, f64::NEG_INFINITY).into()),
 
-    "math" => Some(TdMathObj::new(db, map.get("value")?.as_str()?.to_string()).into()),
-    "date" => Some(TdDateObj::new(db, map.get("value")?.as_str()?.to_string()).into()),
-    "datetime" => Some(TdDateTimeObj::new(db, map.get("value")?.as_str()?.to_string()).into()),
-    "time" => Some(TdTimeObj::new(db, map.get("value")?.as_str()?.to_string()).into()),
+    "math" => Some(TdMathObj::new(db, IStr::new(map.get("value")?.as_str()?)).into()),
+    "date" => Some(TdDateObj::new(db, IStr::new(map.get("value")?.as_str()?)).into()),
+    "datetime" => Some(TdDateTimeObj::new(db, IStr::new(map.get("value")?.as_str()?)).into()),
+    "time" => Some(TdTimeObj::new(db, IStr::new(map.get("value")?.as_str()?)).into()),
 
     "icon" => Some(
       TdIconObj::new(
         db,
-        map.get("name")?.as_str()?.to_string(),
-        map.get("lucide_name")?.as_str()?.to_string(),
+        IStr::new(map.get("name")?.as_str()?),
+        IStr::new(map.get("lucide_name")?.as_str()?),
       )
       .into(),
     ),
@@ -219,5 +219,5 @@ fn deserialize_tagged<'db>(
 
 /// Deserialize a JSON string value that carries math notation
 pub fn deserialize_math<'db>(db: &'db TypedownDatabase, latex: String) -> TdObjEnum<'db> {
-  TdMathObj::new(db, latex).into()
+  TdMathObj::new(db, IStr::new(&latex)).into()
 }

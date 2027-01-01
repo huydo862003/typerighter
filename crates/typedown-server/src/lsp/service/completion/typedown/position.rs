@@ -3,6 +3,7 @@
 //! `classify` returns exactly one `CursorPosition`
 //! Precedence is the order of the checks in it
 
+use typedown_lang::syntax::ast::YamlMappingEntry;
 use typedown_lang::syntax::ast::{AstNode, BinaryExpr, YamlOpKind};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
@@ -158,13 +159,8 @@ fn is_typ_value_position(node: &RedNode) -> bool {
   let Some(entry) = find_ancestor(node, SyntaxKind::YamlMappingEntry) else {
     return false;
   };
-  let Some(key) = entry
-    .children()
-    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)
-  else {
-    return false;
-  };
-  key.text().trim() == "_type"
+  YamlMappingEntry::cast(entry).and_then(|typed| typed.key())
+    == Some(typedown_types::istr::IStr::constant_builtin_type())
 }
 
 // Returns true if the cursor is inside a ${} interpolation
@@ -195,11 +191,8 @@ fn is_imports_value_position(node: &RedNode) -> bool {
   if outer_entry.kind() != SyntaxKind::YamlMappingEntry {
     return false;
   }
-  outer_entry
-    .children()
-    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)
-    .map(|key| key.text().trim() == "_imports")
-    .unwrap_or(false)
+  YamlMappingEntry::cast(outer_entry).and_then(|typed| typed.key())
+    == Some(typedown_types::istr::IStr::constant_builtin_imports())
 }
 
 // Cursor is in a markdown body position where `:` was typed (emoji trigger)
@@ -228,7 +221,7 @@ fn is_emoji_position(node: &RedNode) -> bool {
         break;
       }
       previous_kind = Some(child.kind());
-      previous_text = child.text();
+      previous_text = child.text().as_str().to_string();
     }
   }
   false

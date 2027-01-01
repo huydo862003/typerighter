@@ -2,6 +2,7 @@
 mod tests;
 
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use strum::FromRepr;
 use typedown_incremental::{query_derived, query_interned};
@@ -12,7 +13,7 @@ use crate::db::derived::name_resolver::scope::{
   get_builtin_runtime_scope, get_file_runtime_scope, get_project_runtime_scope, parent_scope,
 };
 use crate::db::types::{File, Project, ProjectRedNode, TdObjEnum};
-use crate::syntax::ast::AstNode;
+use crate::syntax::ast::{AstNode, MdLinkReferenceDefinition};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SymbolKind {
@@ -22,11 +23,11 @@ pub enum SymbolKind {
   BuiltinSchema(BuiltinSchemaKind),
   BuiltinMacro(BuiltinMacroKind),
   BuiltinGlobal(BuiltinGlobalKind),
-  FuncParam(Project, File, ProjectRedNode, String),
+  FuncParam(Project, File, ProjectRedNode, IStr),
   DocumentHeading(Project, File, ProjectRedNode, String, u8),
-  DocumentReferenceLink(Project, File, ProjectRedNode, String),
-  DocumentBlockId(Project, File, ProjectRedNode, String),
-  DocumentFootnoteDefinition(Project, File, ProjectRedNode, String),
+  DocumentReferenceLink(Project, File, ProjectRedNode, IStr),
+  DocumentBlockId(Project, File, ProjectRedNode, IStr),
+  DocumentFootnoteDefinition(Project, File, ProjectRedNode, IStr),
 }
 
 impl SymbolKind {
@@ -94,14 +95,14 @@ impl AssetKind {
     )
   }
 
-  pub fn as_format_str(&self) -> &'static str {
+  pub fn as_format_str(&self) -> IStr {
     match self {
-      AssetKind::Pdf => "pdf",
-      AssetKind::Svg => "svg",
-      AssetKind::Png => "png",
-      AssetKind::Jpg => "jpg",
-      AssetKind::Webp => "webp",
-      AssetKind::UnknownBinary => "unknown",
+      AssetKind::Pdf => IStr::constant_format_pdf(),
+      AssetKind::Svg => IStr::constant_format_svg(),
+      AssetKind::Png => IStr::constant_format_png(),
+      AssetKind::Jpg => IStr::constant_format_jpg(),
+      AssetKind::Webp => IStr::constant_format_webp(),
+      AssetKind::UnknownBinary => IStr::constant_format_unknown(),
     }
   }
 }
@@ -118,6 +119,12 @@ impl BuiltinMacroKind {
       BuiltinMacroKind::Fref => "fref",
     }
   }
+
+  pub fn name_istr(&self) -> IStr {
+    match self {
+      BuiltinMacroKind::Fref => IStr::constant_fref(),
+    }
+  }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, FromRepr)]
@@ -132,6 +139,13 @@ impl BuiltinGlobalKind {
     match self {
       BuiltinGlobalKind::Vault => "vault",
       BuiltinGlobalKind::Icon => "icon",
+    }
+  }
+
+  pub fn name_istr(&self) -> IStr {
+    match self {
+      BuiltinGlobalKind::Vault => IStr::constant_vault(),
+      BuiltinGlobalKind::Icon => IStr::constant_icon(),
     }
   }
 }
@@ -172,6 +186,25 @@ impl BuiltinSchemaKind {
       BuiltinSchemaKind::SchemaProperty => "schema_prop",
       BuiltinSchemaKind::Obj => "obj",
       BuiltinSchemaKind::NodeSet => "node_set",
+    }
+  }
+
+  pub fn name_istr(&self) -> IStr {
+    match self {
+      BuiltinSchemaKind::TypTyp => IStr::constant_type(),
+      BuiltinSchemaKind::Schema => IStr::constant_schema(),
+      BuiltinSchemaKind::String => IStr::constant_string(),
+      BuiltinSchemaKind::Number => IStr::constant_number(),
+      BuiltinSchemaKind::Bool => IStr::constant_boolean(),
+      BuiltinSchemaKind::Date => IStr::constant_date(),
+      BuiltinSchemaKind::DateTime => IStr::constant_datetime(),
+      BuiltinSchemaKind::Time => IStr::constant_time(),
+      BuiltinSchemaKind::List => IStr::constant_list(),
+      BuiltinSchemaKind::Dict => IStr::constant_dict(),
+      BuiltinSchemaKind::Math => IStr::constant_math(),
+      BuiltinSchemaKind::SchemaProperty => IStr::constant_schema_prop(),
+      BuiltinSchemaKind::Obj => IStr::constant_obj(),
+      BuiltinSchemaKind::NodeSet => IStr::constant_node_set(),
     }
   }
 }
@@ -225,14 +258,14 @@ impl<'db> Scope {
 #[query_derived(TypedownDatabase)]
 pub struct RuntimeScope<'db> {
   scope: Scope,
-  bindings: Vec<(String, TdObjEnum<'db>)>,
+  bindings: Vec<(IStr, TdObjEnum<'db>)>,
   parent: Option<Box<RuntimeScope<'db>>>,
 }
 
 impl<'db> RuntimeScope<'db> {
-  pub fn lookup(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdObjEnum<'db>> {
+  pub fn lookup(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdObjEnum<'db>> {
     for (key, value) in &self.value(db).bindings {
-      if key == name {
+      if *key == name {
         return Some(value.clone());
       }
     }
@@ -249,30 +282,34 @@ pub struct Symbol {
 }
 
 impl Symbol {
-  pub fn name(&self, db: &TypedownDatabase) -> String {
+  pub fn name(&self, db: &TypedownDatabase) -> IStr {
     match self.value(db).kind.clone() {
       SymbolKind::UserDefinedSchema(_, file)
       | SymbolKind::UserDefinedResource(_, file)
-      | SymbolKind::Asset(_, _, file) => file
-        .value(db)
-        .handle
-        .path()
-        .and_then(|path| path.file_stem())
-        .and_then(|stem| stem.to_str())
-        .unwrap_or_default()
-        .to_string(),
-      SymbolKind::BuiltinSchema(kind) => kind.name_str().to_string(),
-      SymbolKind::BuiltinMacro(kind) => kind.name_str().to_string(),
-      SymbolKind::BuiltinGlobal(kind) => kind.name_str().to_string(),
+      | SymbolKind::Asset(_, _, file) => IStr::new(
+        file
+          .value(db)
+          .handle
+          .path()
+          .and_then(|path| path.file_stem())
+          .and_then(|stem| stem.to_str())
+          .unwrap_or_default(),
+      ),
+      SymbolKind::BuiltinSchema(kind) => kind.name_istr(),
+      SymbolKind::BuiltinMacro(kind) => kind.name_istr(),
+      SymbolKind::BuiltinGlobal(kind) => kind.name_istr(),
       SymbolKind::FuncParam(_, _, _, name) => name,
-      SymbolKind::DocumentHeading(_, _, _, name, _) => format!("#{name}"),
-      SymbolKind::DocumentBlockId(_, _, _, name) => format!("^{name}"),
-      SymbolKind::DocumentFootnoteDefinition(_, _, _, name) => format!("[^{name}]"),
+      SymbolKind::DocumentHeading(_, _, _, name, _) => IStr::new(&format!("#{name}")),
+      SymbolKind::DocumentBlockId(_, _, _, name) => IStr::new(&format!("^{name}")),
+      SymbolKind::DocumentFootnoteDefinition(_, _, _, name) => IStr::new(&format!("[^{name}]")),
       SymbolKind::DocumentReferenceLink(_, _, definition_node, name) => {
-        crate::syntax::ast::MdLinkReferenceDefinition::cast(definition_node.node)
-          .and_then(|def| def.url_and_title())
-          .map(|(url, _)| url)
-          .unwrap_or(name)
+        let url = MdLinkReferenceDefinition::cast(definition_node.node)
+          .and_then(|definition| definition.url_and_title())
+          .map(|(url, _)| url);
+        match url {
+          Some(url) => IStr::new(&url),
+          None => name,
+        }
       }
     }
   }
@@ -300,15 +337,30 @@ impl Symbol {
       SymbolKind::DocumentHeading(project, file, definition_node, name, _) => {
         doc_node_id(db, project, file, &definition_node, "heading", &name)
       }
-      SymbolKind::DocumentReferenceLink(project, file, definition_node, name) => {
-        doc_node_id(db, project, file, &definition_node, "link_ref", &name)
-      }
-      SymbolKind::DocumentBlockId(project, file, definition_node, name) => {
-        doc_node_id(db, project, file, &definition_node, "block_id", &name)
-      }
-      SymbolKind::DocumentFootnoteDefinition(project, file, definition_node, name) => {
-        doc_node_id(db, project, file, &definition_node, "footnote", &name)
-      }
+      SymbolKind::DocumentReferenceLink(project, file, definition_node, name) => doc_node_id(
+        db,
+        project,
+        file,
+        &definition_node,
+        "link_ref",
+        name.as_str(),
+      ),
+      SymbolKind::DocumentBlockId(project, file, definition_node, name) => doc_node_id(
+        db,
+        project,
+        file,
+        &definition_node,
+        "block_id",
+        name.as_str(),
+      ),
+      SymbolKind::DocumentFootnoteDefinition(project, file, definition_node, name) => doc_node_id(
+        db,
+        project,
+        file,
+        &definition_node,
+        "footnote",
+        name.as_str(),
+      ),
     }
   }
 }
@@ -340,5 +392,5 @@ pub struct ProjectSchemaResult<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct MembersResult<'db> {
-  members: BTreeMap<String, Symbol>,
+  members: BTreeMap<IStr, Symbol>,
 }

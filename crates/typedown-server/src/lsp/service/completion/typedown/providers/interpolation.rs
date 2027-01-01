@@ -13,11 +13,11 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
 
   let file_scope = Scope::new(ctx.db, ScopeKind::File(ctx.project, ctx.file));
   for (name, symbol) in all_visible_members(ctx.db, file_scope) {
-    if name.starts_with('_') {
+    if name.as_str().starts_with('_') {
       continue;
     }
     items.push(CompletionItem {
-      label: name,
+      label: name.as_str().to_string(),
       kind: Some(scope_symbol_kind(ctx.db, symbol)),
       ..Default::default()
     });

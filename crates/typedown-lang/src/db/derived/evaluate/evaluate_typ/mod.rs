@@ -1,4 +1,6 @@
 //! Evaluate a schema symbol to extract the type it defines
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeMap;
 use typedown_types::HashSet;
@@ -81,7 +83,7 @@ pub(crate) fn evaluate_typ_unvalidated<'db>(
 
 fn evaluate_user_defined_schema<'db>(
   db: &'db TypedownDatabase,
-  schema_name: String,
+  schema_name: IStr,
   project: Project,
   file: File,
 ) -> TypResult<'db> {
@@ -96,16 +98,18 @@ fn evaluate_user_defined_schema<'db>(
 
   // Resolve _extends if present
   let (inherited_fields, parent_typ) =
-    resolve_parent_schema(db, &schema_name, &child_entries, &mut diagnostics);
+    resolve_parent_schema(db, schema_name.clone(), &child_entries, &mut diagnostics);
 
   let child_builtins: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum>> = child_entries
     .iter()
-    .filter(|(key, _)| key.starts_with('_'))
-    .map(|(key, value)| (IStr::new(key), Either::Left(value.clone())))
+    .filter(|(key, _)| key.as_str().starts_with('_'))
+    .map(|(key, value)| (key.clone(), Either::Left(value.clone())))
     .collect();
 
   // Find the "properties" entry
-  let child_properties_node = child_entries.iter().find(|(key, _)| key == "properties");
+  let child_properties_node = child_entries
+    .iter()
+    .find(|(key, _)| *key == IStr::constant_properties());
   let child_properties_entries = match child_properties_node {
     Some((_, props_node)) => match props_node.mapping_entries() {
       Some(entries) => entries,
@@ -152,7 +156,7 @@ fn evaluate_user_defined_schema<'db>(
     if !seen_child_props.insert(prop_name.as_str()) {
       diagnostics.push(
         TdDiagnosticKind::DuplicateKey {
-          key: prop_name.clone(),
+          key: prop_name.to_string(),
         }
         .into_error(trimmed_offset, trimmed_offset + trimmed_len),
       );
@@ -161,7 +165,7 @@ fn evaluate_user_defined_schema<'db>(
     if let Some(child_descriptor) =
       resolve_property_descriptor(db, prop_node.clone(), &mut diagnostics)
     {
-      child_fields.insert(IStr::new(prop_name), child_descriptor);
+      child_fields.insert(prop_name.clone(), child_descriptor);
     }
   }
 
@@ -212,7 +216,10 @@ pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -
   let Some(entries) = root_node.mapping_entries() else {
     return TypResult::new(db, None, diagnostics);
   };
-  let Some((_, props_node)) = entries.iter().find(|(key, _)| key == "properties") else {
+  let Some((_, props_node)) = entries
+    .iter()
+    .find(|(key, _)| *key == IStr::constant_properties())
+  else {
     return TypResult::new(db, None, diagnostics);
   };
   let Some(prop_entries) = props_node.mapping_entries() else {
@@ -224,7 +231,7 @@ pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -
   for (prop_name, prop_node) in &prop_entries {
     let (trimmed_offset, trimmed_len) = prop_node.node.trimmed_range();
 
-    let prop_istr = IStr::new(prop_name);
+    let prop_istr = prop_name.clone();
     let Some(parent_descriptor) = parent_fields.get(&prop_istr) else {
       continue;
     };
@@ -240,8 +247,8 @@ pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -
     {
       diagnostics.push(
         TdDiagnosticKind::FieldRefinementViolation {
-          field: prop_name.clone(),
-          parent_schema: parent_schema.value(db).name.clone(),
+          field: prop_name.to_string(),
+          parent_schema: parent_schema.value(db).name.as_str().to_string(),
           expected: parent_field_typ.display_name(db),
           got: child_field_typ.display_name(db),
         }
@@ -256,14 +263,17 @@ pub(crate) fn validate_subtype<'db>(db: &'db TypedownDatabase, symbol: Symbol) -
 // Resolve _extends parent, pre-walking to detect cycles
 fn resolve_parent_schema<'db>(
   db: &'db TypedownDatabase,
-  child_name: &str,
-  child_entries: &[(String, ProjectRedNode)],
+  child_name: IStr,
+  child_entries: &[(IStr, ProjectRedNode)],
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> (
   BTreeMap<IStr, PropertyDescriptor<'db>>, // Inherited fields
   Option<TdTypEnum<'db>>,                  // The parent schema
 ) {
-  let Some((_, extends_node)) = child_entries.iter().find(|(key, _)| key == "_extends") else {
+  let Some((_, extends_node)) = child_entries
+    .iter()
+    .find(|(key, _)| *key == IStr::constant_builtin_extends())
+  else {
     return (BTreeMap::new(), None);
   };
 
@@ -273,7 +283,7 @@ fn resolve_parent_schema<'db>(
     let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
     diagnostics.push(
       TdDiagnosticKind::UnresolvedExtends {
-        name: red_node.text(),
+        name: red_node.text().as_str().to_string(),
       }
       .into_error(trimmed_offset, trimmed_offset + trimmed_len),
     );
@@ -288,7 +298,7 @@ fn resolve_parent_schema<'db>(
     let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
     diagnostics.push(
       TdDiagnosticKind::UnresolvedExtends {
-        name: red_node.text(),
+        name: red_node.text().as_str().to_string(),
       }
       .into_error(trimmed_offset, trimmed_offset + trimmed_len),
     );
@@ -296,12 +306,12 @@ fn resolve_parent_schema<'db>(
   }
 
   // Pre-walk the _extends chain to detect cycles before calling evaluate_typ
-  if let Some(cycle) = detect_extends_cycle(db, child_name, parent_symbol) {
+  if let Some(cycle) = detect_extends_cycle(db, child_name.clone(), parent_symbol) {
     let red_node = &extends_node.node;
     let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
     diagnostics.push(
       TdDiagnosticKind::CircularExtension {
-        name: child_name.to_string(),
+        name: child_name.into_string(),
         cycle,
       }
       .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -326,18 +336,18 @@ fn resolve_parent_schema<'db>(
 // Walk _extends by reading raw AST to detect cycles without triggering evaluate_typ
 fn detect_extends_cycle(
   db: &TypedownDatabase,
-  start_name: &str,
+  start_name: IStr,
   mut current_symbol: Symbol,
 ) -> Option<Vec<String>> {
   let mut visited = HashSet::default();
-  visited.insert(start_name.to_string());
+  visited.insert(start_name);
 
   loop {
     let name = current_symbol.name(db);
     if visited.contains(&name) {
-      let mut cycle: Vec<String> = visited.into_iter().collect();
+      let mut cycle: Vec<String> = visited.into_iter().map(|istr| istr.into_string()).collect();
       cycle.sort();
-      cycle.push(name);
+      cycle.push(name.into_string());
       return Some(cycle);
     }
     visited.insert(name);
@@ -348,7 +358,9 @@ fn detect_extends_cycle(
 
     let root_node = parse_file(db, project, file).value(db).ast.clone();
     let entries = root_node.mapping_entries()?;
-    let (_, extends_node) = entries.iter().find(|(key, _)| key == "_extends")?;
+    let (_, extends_node) = entries
+      .iter()
+      .find(|(key, _)| *key == IStr::constant_builtin_extends())?;
 
     let resolved = referee(db, extends_node.clone());
     let next_symbol = resolved.value(db).value?;
@@ -453,11 +465,8 @@ pub(crate) fn resolve_typ_lazy<'db>(
 
   // PostfixExpr: T? -> Sum([T, null])
   if let Some(postfix) = PostfixExpr::cast(node.clone()) {
-    let op_text = postfix
-      .op()
-      .map(|op| op.syntax().text())
-      .unwrap_or_default();
-    if op_text == "?" {
+    let op_text = postfix.op().map(|op| op.syntax().text());
+    if op_text == Some(IStr::constant_question()) {
       let operand_expr = postfix.expr()?;
       let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
       let inner = resolve_typ_lazy(db, operand_node, diagnostics)?;
@@ -471,12 +480,14 @@ pub(crate) fn resolve_typ_lazy<'db>(
   // IdentLit: simple type reference like `type: string`
   // Also covers YAML null/bool special values
   if let Some(ident) = IdentLit::cast(node.clone()) {
-    match ident.value().as_deref() {
-      Some("null") => return Some(LazyTyp::eager(get_null_typ(db).into())),
-      Some("true") => {
+    match ident.value() {
+      Some(value) if value == IStr::constant_kw_null() => {
+        return Some(LazyTyp::eager(get_null_typ(db).into()));
+      }
+      Some(value) if value == IStr::constant_kw_true() => {
         return Some(LazyTyp::eager(get_lit_typ(db, LitValue::Bool(true)).into()));
       }
-      Some("false") => {
+      Some(value) if value == IStr::constant_kw_false() => {
         return Some(LazyTyp::eager(
           get_lit_typ(db, LitValue::Bool(false)).into(),
         ));
@@ -496,8 +507,10 @@ pub(crate) fn resolve_typ_lazy<'db>(
       None => {
         let (trimmed_offset, trimmed_len) = node.trimmed_range();
         diagnostics.push(
-          TdDiagnosticKind::UnresolvedSchema { name: node.text() }
-            .into_error(trimmed_offset, trimmed_offset + trimmed_len),
+          TdDiagnosticKind::UnresolvedSchema {
+            name: node.text().as_str().to_string(),
+          }
+          .into_error(trimmed_offset, trimmed_offset + trimmed_len),
         );
         None
       }
@@ -506,29 +519,19 @@ pub(crate) fn resolve_typ_lazy<'db>(
 
   // StrLit: lit type like `type: "draft"`
   if let Some(string_lit) = StringLit::cast(node.clone())
-    && !string_lit.is_interpolated()
+    && let Some(value) = string_lit.plain_value()
   {
-    let value: String = string_lit
-      .fragments()
-      .filter_map(|fragment| match fragment {
-        Either::Left(string) => Some(string),
-        _ => None,
-      })
-      .collect::<Vec<_>>()
-      .concat();
     return Some(LazyTyp::eager(
       get_lit_typ(db, LitValue::String(value)).into(),
     ));
   }
 
   // NumberLit: lit type like `type: 42`
-  if let Some(number) = NumberLit::cast(node.clone()) {
-    let value = number
-      .value()
-      .map(|value| value.to_string())
-      .unwrap_or_default();
+  if let Some(number) = NumberLit::cast(node.clone())
+    && let Some(text) = number.raw_text()
+  {
     return Some(LazyTyp::eager(
-      get_lit_typ(db, LitValue::Number(value)).into(),
+      get_lit_typ(db, LitValue::Number(text)).into(),
     ));
   }
 
@@ -554,7 +557,7 @@ pub(crate) fn resolve_typ_lazy<'db>(
     let mut fields = BTreeMap::new();
     for (key, value_node) in entries {
       if let Some(descriptor) = resolve_property_descriptor(db, value_node, diagnostics) {
-        fields.insert(IStr::new(&key), descriptor.field_typ);
+        fields.insert(key, descriptor.field_typ);
       }
     }
     return Some(LazyTyp::eager(TdProductTyp::new(db, None, fields).into()));
@@ -596,7 +599,7 @@ pub(crate) fn resolve_typ_lazy<'db>(
     Either::Left(prefix) => {
       if let Some(op) = prefix.op()
         && let Some(YamlOpKind::Tag(ref tag_name)) = op.kind()
-        && tag_name == "type"
+        && *tag_name == IStr::constant_type()
         && let Some(inner_expr) = prefix.expr()
       {
         let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
@@ -617,6 +620,3 @@ pub(crate) fn resolve_typ_lazy<'db>(
   );
   None
 }
-
-#[cfg(test)]
-mod tests;

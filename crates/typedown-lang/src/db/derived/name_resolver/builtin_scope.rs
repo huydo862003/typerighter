@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{
@@ -12,33 +13,33 @@ use crate::db::types::{BuiltinGlobalKind, BuiltinMacroKind, Symbol, SymbolKind};
 
 #[query_derived(TypedownDatabase)]
 pub struct BuiltinScopeMembers<'db> {
-  pub members: BTreeMap<String, Symbol>,
+  pub members: BTreeMap<IStr, Symbol>,
 }
 
 #[query_derived(TypedownDatabase)]
 pub fn builtin_scope<'db>(db: &'db TypedownDatabase) -> BuiltinScopeMembers<'db> {
   let members = BTreeMap::from([
-    ("schema".to_string(), get_schema_symbol(db)),
-    ("string".to_string(), get_string_symbol(db)),
-    ("number".to_string(), get_number_symbol(db)),
-    ("boolean".to_string(), get_bool_symbol(db)),
-    ("date".to_string(), get_date_symbol(db)),
-    ("datetime".to_string(), get_datetime_symbol(db)),
-    ("time".to_string(), get_time_symbol(db)),
-    ("list".to_string(), get_list_symbol(db)),
-    ("dict".to_string(), get_dict_symbol(db)),
-    ("math".to_string(), get_math_symbol(db)),
-    ("type".to_string(), get_typ_typ_symbol(db)),
+    (IStr::constant_schema(), get_schema_symbol(db)),
+    (IStr::constant_string(), get_string_symbol(db)),
+    (IStr::constant_number(), get_number_symbol(db)),
+    (IStr::constant_boolean(), get_bool_symbol(db)),
+    (IStr::constant_date(), get_date_symbol(db)),
+    (IStr::constant_datetime(), get_datetime_symbol(db)),
+    (IStr::constant_time(), get_time_symbol(db)),
+    (IStr::constant_list(), get_list_symbol(db)),
+    (IStr::constant_dict(), get_dict_symbol(db)),
+    (IStr::constant_math(), get_math_symbol(db)),
+    (IStr::constant_type(), get_typ_typ_symbol(db)),
     (
-      "fref".to_string(),
+      IStr::constant_fref(),
       Symbol::new(db, SymbolKind::BuiltinMacro(BuiltinMacroKind::Fref)),
     ),
     (
-      "vault".to_string(),
+      IStr::constant_vault(),
       Symbol::new(db, SymbolKind::BuiltinGlobal(BuiltinGlobalKind::Vault)),
     ),
     (
-      "icon".to_string(),
+      IStr::constant_icon(),
       Symbol::new(db, SymbolKind::BuiltinGlobal(BuiltinGlobalKind::Icon)),
     ),
   ]);

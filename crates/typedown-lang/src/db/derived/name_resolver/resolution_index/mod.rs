@@ -1,7 +1,8 @@
 //! Per-file index mapping each symbol to the AST nodes that reference it
 
-use std::collections::BTreeMap;
+use typedown_types::HashMap;
 use typedown_types::HashSet;
+use typedown_types::istr::IStr;
 
 use strum::FromRepr;
 use typedown_incremental::query_derived;
@@ -47,7 +48,7 @@ pub struct Reference {
 #[query_derived(TypedownDatabase)]
 pub struct ResolutionIndex<'db> {
   // Keyed by Symbol.def_id for stable ordering (Symbol is interned with session-local IDs)
-  references: BTreeMap<String, Vec<Reference>>,
+  references: HashMap<Symbol, Vec<Reference>>,
 }
 
 #[query_derived(TypedownDatabase)]
@@ -58,7 +59,7 @@ impl<'db> ResolutionIndex<'db> {
     self
       .value(db)
       .references
-      .get(&symbol.definition_id(db).to_string())
+      .get(&symbol)
       .cloned()
       .unwrap_or_default()
   }
@@ -66,7 +67,12 @@ impl<'db> ResolutionIndex<'db> {
   /// Get all def_ids referenced in this file
   #[query_derived]
   pub fn definition_ids(&self, db: &'db TypedownDatabase) -> Vec<String> {
-    self.value(db).references.keys().cloned().collect()
+    self
+      .value(db)
+      .references
+      .keys()
+      .map(|symbol| symbol.definition_id(db))
+      .collect()
   }
 }
 
@@ -77,7 +83,7 @@ pub fn resolution_index<'db>(
   project: Project,
   file: File,
 ) -> ResolutionIndex<'db> {
-  let mut map: BTreeMap<String, Vec<Reference>> = BTreeMap::new();
+  let mut map: HashMap<Symbol, Vec<Reference>> = HashMap::default();
   let root = parse_file(db, project, file).value(db).ast.clone();
   collect_references_in_source(db, root, &mut map);
   ResolutionIndex::new(db, map)
@@ -86,7 +92,7 @@ pub fn resolution_index<'db>(
 fn collect_references_in_source(
   db: &TypedownDatabase,
   project_node: ProjectRedNode,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   let source_file = match SourceFile::cast(project_node.node.clone()) {
     Some(source_file) => source_file,
@@ -111,7 +117,7 @@ fn collect_references_in_frontmatter(
   frontmatter: YamlFrontmatter,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   if let Some(mapping) = frontmatter.mapping() {
     collect_references_in_mapping(db, mapping, project, file, map);
@@ -123,7 +129,7 @@ fn collect_references_in_mapping(
   mapping: YamlMapping,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   for (_, value_expr) in mapping.entries() {
     let child = ProjectRedNode::new(project, file, value_expr.syntax().clone());
@@ -136,7 +142,7 @@ fn collect_references_in_md_body(
   body: MdBody,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   for block in body.block_elements() {
     collect_references_in_md_block(db, block, project, file, map);
@@ -148,7 +154,7 @@ fn collect_references_in_md_block(
   block: MdBlockElement,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   match block {
     MdBlockElement::MdParagraph(paragraph) => {
@@ -214,7 +220,7 @@ fn collect_references_in_md_node(
   node: MdNode,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   match node {
     MdNode::MdHeading(heading) => {
@@ -284,7 +290,7 @@ fn collect_references_in_md_inline(
   inline: MdInlineElement,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   match inline {
     MdInlineElement::InterpFragment(frag) => {
@@ -322,13 +328,10 @@ fn collect_references_in_md_inline(
     MdInlineElement::MdFootnoteRef(footnote_ref) => {
       let project_node = ProjectRedNode::new(project, file, footnote_ref.syntax().clone());
       if let Some(target_symbol) = referee(db, project_node.clone()).value(db).value {
-        map
-          .entry(target_symbol.definition_id(db).to_string())
-          .or_default()
-          .push(Reference {
-            node: project_node,
-            kind: ReferenceKind::FootnoteRef,
-          });
+        map.entry(target_symbol).or_default().push(Reference {
+          node: project_node,
+          kind: ReferenceKind::FootnoteRef,
+        });
       }
     }
     MdInlineElement::MdLink(link) => {
@@ -356,7 +359,7 @@ fn collect_references_in_md_link_url(
   project: Project,
   file: File,
   node: &RedNode,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   let url_text = match MdLink::cast_or_recover(node.clone()) {
     Either::Left(link) => link.url().map(|text| text.value()),
@@ -370,7 +373,7 @@ fn collect_references_in_md_link_url(
   };
 
   // Skip external URLs and anchors
-  if is_external_url(&url_text) || url_text.starts_with('#') {
+  if is_external_url(url_text.as_str()) || url_text.as_str().starts_with('#') {
     return;
   }
 
@@ -385,7 +388,7 @@ fn collect_references_in_md_link_url(
     Some(dir) => dir.to_path_buf(),
     None => return,
   };
-  let target_path = resolve_md_link_path(&url_text, &file_dir, root_dir, base_path);
+  let target_path = resolve_md_link_path(url_text.as_str(), &file_dir, root_dir, base_path);
 
   let target_file = match project.value(db).files.get(&target_path) {
     Some(file) => *file,
@@ -398,13 +401,10 @@ fn collect_references_in_md_link_url(
   };
 
   let project_node = ProjectRedNode::new(project, file, node.clone());
-  map
-    .entry(target_symbol.definition_id(db).to_string())
-    .or_default()
-    .push(Reference {
-      node: project_node,
-      kind: ReferenceKind::MdLink,
-    });
+  map.entry(target_symbol).or_default().push(Reference {
+    node: project_node,
+    kind: ReferenceKind::MdLink,
+  });
 }
 
 /// Collect references for a wiki link: delegates to referee for target resolution
@@ -413,25 +413,22 @@ fn collect_references_in_md_wiki_link(
   wiki_link: &MdWikiLink,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   let project_node = ProjectRedNode::new(project, file, wiki_link.syntax().clone());
   let Some(target_symbol) = referee(db, project_node.clone()).value(db).value else {
     return;
   };
-  map
-    .entry(target_symbol.definition_id(db).to_string())
-    .or_default()
-    .push(Reference {
-      node: project_node,
-      kind: ReferenceKind::WikiLink,
-    });
+  map.entry(target_symbol).or_default().push(Reference {
+    node: project_node,
+    kind: ReferenceKind::WikiLink,
+  });
 }
 
 fn collect_references_in_expr(
   db: &TypedownDatabase,
   project_node: ProjectRedNode,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   let project = project_node.project;
   let file = project_node.file;
@@ -503,21 +500,23 @@ fn collect_references_in_ident(
   db: &TypedownDatabase,
   ident: IdentLit,
   project_node: ProjectRedNode,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
-  let name = ident.value().unwrap_or_default();
-  if matches!(name.as_str(), "null" | "true" | "false") {
+  let Some(name) = ident.value() else {
+    return;
+  };
+  if name == IStr::constant_kw_null()
+    || name == IStr::constant_kw_true()
+    || name == IStr::constant_kw_false()
+  {
     return;
   }
   let resolved = referee(db, project_node.clone());
   if let Some(symbol) = resolved.value(db).value {
-    map
-      .entry(symbol.definition_id(db).to_string())
-      .or_default()
-      .push(Reference {
-        node: project_node,
-        kind: ReferenceKind::Ident,
-      });
+    map.entry(symbol).or_default().push(Reference {
+      node: project_node,
+      kind: ReferenceKind::Ident,
+    });
   }
 }
 
@@ -526,7 +525,7 @@ fn collect_references_in_string_lit(
   string_lit: StringLit,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   for fragment in string_lit.fragments() {
     if let Either::Right(interp) = fragment
@@ -542,7 +541,7 @@ fn collect_references_in_call(
   db: &TypedownDatabase,
   call: CallExpr,
   call_project_node: ProjectRedNode,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   let project = call_project_node.project;
   let file = call_project_node.file;
@@ -559,13 +558,10 @@ fn collect_references_in_call(
     && matches!(callee_symbol.value(db).kind, SymbolKind::BuiltinMacro(_))
     && let Some(target_symbol) = referee(db, call_project_node.clone()).value(db).value
   {
-    map
-      .entry(target_symbol.definition_id(db).to_string())
-      .or_default()
-      .push(Reference {
-        node: call_project_node,
-        kind: ReferenceKind::Fref,
-      });
+    map.entry(target_symbol).or_default().push(Reference {
+      node: call_project_node,
+      kind: ReferenceKind::Fref,
+    });
   }
 
   collect_references_in_expr(db, callee_project_node, map);
@@ -580,7 +576,7 @@ fn collect_references_in_binary(
   binary: BinaryExpr,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   if let Some(left) = binary.left() {
     let child = ProjectRedNode::new(project, file, left.syntax().clone());
@@ -597,7 +593,7 @@ fn collect_references_in_prefix(
   prefix: PrefixExpr,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   if let Some(operand) = prefix.expr() {
     let child = ProjectRedNode::new(project, file, operand.syntax().clone());
@@ -610,7 +606,7 @@ fn collect_references_in_postfix(
   postfix: PostfixExpr,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   if let Some(operand) = postfix.expr() {
     let child = ProjectRedNode::new(project, file, operand.syntax().clone());
@@ -623,7 +619,7 @@ fn collect_references_in_index(
   index: IndexExpr,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   if let Some(expr) = index.expr() {
     let child = ProjectRedNode::new(project, file, expr.syntax().clone());
@@ -640,7 +636,7 @@ fn collect_references_in_closure(
   closure: ClosureExpr,
   project: Project,
   file: File,
-  map: &mut BTreeMap<String, Vec<Reference>>,
+  map: &mut HashMap<Symbol, Vec<Reference>>,
 ) {
   if let Some(body) = closure.body() {
     let child = ProjectRedNode::new(project, file, body.syntax().clone());

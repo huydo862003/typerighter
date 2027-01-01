@@ -4,6 +4,7 @@
 #![allow(clippy::crate_in_macro_def)]
 
 use std::collections::BTreeMap;
+use typedown_types::istr::IStr;
 
 use ambassador::delegatable_trait;
 
@@ -87,10 +88,7 @@ pub trait TdStaticTyp<'x0> {
   }
 
   #[inline]
-  fn runtime_vtable(
-    &self,
-    db: &'x0 TypedownDatabase,
-  ) -> BTreeMap<typedown_types::istr::IStr, TdFuncObj<'x0>> {
+  fn runtime_vtable(&self, db: &'x0 TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'x0>> {
     self
       .parent_typ(db)
       .map(|parent| parent.runtime_vtable(db))
@@ -98,10 +96,7 @@ pub trait TdStaticTyp<'x0> {
   }
 
   #[inline]
-  fn static_vtable(
-    &self,
-    db: &'x0 TypedownDatabase,
-  ) -> BTreeMap<typedown_types::istr::IStr, TdTypEnum<'x0>> {
+  fn static_vtable(&self, db: &'x0 TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'x0>> {
     self
       .parent_typ(db)
       .map(|parent| parent.static_vtable(db))
@@ -109,24 +104,21 @@ pub trait TdStaticTyp<'x0> {
   }
 
   #[inline]
-  fn get_fields(
-    &self,
-    _db: &'x0 TypedownDatabase,
-  ) -> BTreeMap<typedown_types::istr::IStr, LazyTyp<'x0>> {
+  fn get_fields(&self, _db: &'x0 TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'x0>> {
     BTreeMap::new()
   }
 
   #[inline]
-  fn get_owned_field_typ(&self, db: &'x0 TypedownDatabase, name: &str) -> Option<TdTypEnum<'x0>> {
-    self.get_fields(db).get(name)?.resolve(db)
+  fn get_owned_field_typ(&self, db: &'x0 TypedownDatabase, name: IStr) -> Option<TdTypEnum<'x0>> {
+    self.get_fields(db).get(&name)?.resolve(db)
   }
 
   #[inline]
-  fn lookup_field_typ(&self, db: &'x0 TypedownDatabase, name: &str) -> Option<TdTypEnum<'x0>> {
-    if let Some(field) = self.get_owned_field_typ(db, name) {
+  fn lookup_field_typ(&self, db: &'x0 TypedownDatabase, name: IStr) -> Option<TdTypEnum<'x0>> {
+    if let Some(field) = self.get_owned_field_typ(db, name.clone()) {
       return Some(field);
     }
-    self.static_vtable(db).get(name).cloned()
+    self.static_vtable(db).get(&name).cloned()
   }
 
   #[inline]
@@ -140,7 +132,9 @@ pub trait TdStaticTyp<'x0> {
     db: &'x0 TypedownDatabase,
     _key_typ: &TdTypEnum<'x0>,
   ) -> Option<FuncSignature<'x0>> {
-    if let Some(TdTypEnum::TdFuncTyp(func)) = self.lookup_field_typ(db, PROTOCOL_INDEX) {
+    if let Some(TdTypEnum::TdFuncTyp(func)) =
+      self.lookup_field_typ(db, IStr::constant_protocol_index())
+    {
       return Some(func.value(db).signature);
     }
     None
@@ -151,7 +145,9 @@ pub trait TdStaticTyp<'x0> {
     db: &'x0 TypedownDatabase,
     _arg_typs: Vec<TdTypEnum<'x0>>,
   ) -> ::typedown_lang::db::types::CallTypResult<'x0> {
-    if let Some(TdTypEnum::TdFuncTyp(func)) = self.lookup_field_typ(db, PROTOCOL_CALL) {
+    if let Some(TdTypEnum::TdFuncTyp(func)) =
+      self.lookup_field_typ(db, IStr::constant_protocol_call())
+    {
       return CallTypResult {
         signature: Some(func.value(db).signature),
         diagnostics: vec![],
@@ -170,10 +166,10 @@ pub trait TdRuntimeObj<'x0>: QueryDependencyId {
   fn get_typ(&self, db: &'x0 TypedownDatabase) -> TdTypEnum<'x0>;
 
   #[inline]
-  fn lookup_method(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdFuncObj<'x0>> {
+  fn lookup_method(&self, db: &'x0 TypedownDatabase, key: IStr) -> Option<TdFuncObj<'x0>> {
     let mut current = Some(self.get_typ(db));
     while let Some(typ) = current {
-      if let Some(func) = typ.runtime_vtable(db).get(key) {
+      if let Some(func) = typ.runtime_vtable(db).get(&key) {
         return Some(*func);
       }
       current = typ.parent_typ(db);
@@ -182,18 +178,18 @@ pub trait TdRuntimeObj<'x0>: QueryDependencyId {
   }
 
   #[inline]
-  fn lookup_field(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdObjEnum<'x0>> {
-    if let Some(field) = self.get_owned_field(db, key) {
+  fn lookup_field(&self, db: &'x0 TypedownDatabase, key: IStr) -> Option<TdObjEnum<'x0>> {
+    if let Some(field) = self.get_owned_field(db, key.clone()) {
       return Some(field);
     }
     self.lookup_method(db, key).map(TdObjEnum::from)
   }
 
-  fn get_owned_field(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdObjEnum<'x0>>;
+  fn get_owned_field(&self, db: &'x0 TypedownDatabase, key: IStr) -> Option<TdObjEnum<'x0>>;
 
   // Access builtin fields (_icon, _label, etc.)
   // Schema instances fall back to schema type builtins
-  fn get_builtin_field(&self, db: &'x0 TypedownDatabase, key: &str) -> Option<TdObjEnum<'x0>>;
+  fn get_builtin_field(&self, db: &'x0 TypedownDatabase, key: IStr) -> Option<TdObjEnum<'x0>>;
 
   fn source_path(&self, db: &'x0 TypedownDatabase) -> String;
 
@@ -261,12 +257,12 @@ impl<'db> TdRuntimeObj<'db> for TdTypTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 

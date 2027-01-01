@@ -12,9 +12,11 @@ use typedown_lang::db::derived::typechecker::expected_node_typ::expected_node_ty
 use typedown_lang::db::types::{File, Project, ProjectRedNode, SymbolKind, TdStaticTyp, TdTypEnum};
 use typedown_lang::db::types::{Scope, ScopeKind};
 use typedown_lang::db::utils::get_mapping_schema_name;
+use typedown_lang::syntax::ast::YamlMappingEntry;
 use typedown_lang::syntax::ast::{AstNode, Expr, SourceFile};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 use crate::core::analysis::Analysis;
 use crate::core::utils::ast::{find_ancestor, is_in_mapping_value_position, node_at_offset};
@@ -164,10 +166,10 @@ fn create_linked_for_typed_field(
   params: &CodeActionParams,
 ) -> Option<CodeAction> {
   let entry = find_ancestor(node, SyntaxKind::YamlMappingEntry)?;
-  let entry_key = entry
-    .children()
-    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)?;
-  let key_text = entry_key.text().trim().to_string();
+  let key_text = YamlMappingEntry::cast(entry.clone())?
+    .key()?
+    .as_str()
+    .to_string();
 
   let typ = resolve_entry_type(db, project, file, node, &entry)?;
   let schema_name = extract_schema_name(db, &typ)?;
@@ -367,19 +369,14 @@ fn resolve_entry_type<'db>(
   }
 
   // Fall back to schema field lookup
-  let key_text = entry
-    .children()
-    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)?
-    .text()
-    .trim()
-    .to_string();
+  let key = YamlMappingEntry::cast(entry.clone())?.key()?;
   let mapping = find_ancestor(entry, SyntaxKind::YamlMapping)?;
   let schema_name = get_mapping_schema_name(&mapping)?;
   let scope = Scope::new(db, ScopeKind::Project(project));
   let symbol = *members(db, scope).value(db).members.get(&schema_name)?;
   let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
-  let prop = schema.value(db).fields.get(key_text.as_str())?.clone();
+  let prop = schema.value(db).fields.get(&key)?.clone();
   prop.field_typ.resolve(db)
 }
 
@@ -427,9 +424,9 @@ fn get_file_schema_name(db: &TypedownDatabase, project: Project, file: File) -> 
   let mapping = SourceFile::cast(root)?.frontmatter()?.mapping()?;
   let type_value = mapping
     .entries()
-    .find(|(key, _)| key == "_type")
+    .find(|(key, _)| *key == IStr::constant_builtin_type())
     .map(|(_, value)| value)?;
-  Some(type_value.syntax().text().trim().to_string())
+  Some(type_value.syntax().text().as_str().trim().to_string())
 }
 
 // Find schemas with a field typed as the given schema name
@@ -459,11 +456,12 @@ fn find_schemas_with_field_typed_as(
         .resolve(db)
         .is_some_and(|field_typ| references_schema(db, &field_typ, source_schema));
       if field_references_source {
-        results.push((name.clone(), field_name.to_string()));
+        results.push((name.as_str().to_string(), field_name.to_string()));
       }
     }
   }
 
+  results.sort_by(|left, right| left.0.cmp(&right.0));
   results
 }
 

@@ -83,7 +83,7 @@ fn export_lazy_to_descriptor(db: &TypedownDatabase, lazy: &LazyTyp) -> serde_jso
         if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
           && let LitValue::String(string) = lit.value(db).value.clone()
         {
-          Some(string)
+          Some(string.as_str().to_string())
         } else {
           None
         }
@@ -110,7 +110,7 @@ fn export_lazy_to_descriptor(db: &TypedownDatabase, lazy: &LazyTyp) -> serde_jso
             if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
               && let LitValue::String(string) = lit.value(db).value.clone()
             {
-              Some(string)
+              Some(string.as_str().to_string())
             } else {
               None
             }
@@ -153,7 +153,7 @@ fn export_simple_typ_to_descriptor(db: &TypedownDatabase, typ: &TdTypEnum) -> se
       None => serde_json::json!({ "widget": Widget::List }),
     },
     TdTypEnum::TdSchemaTyp(schema) => {
-      serde_json::json!({ "widget": Widget::Relation, "schema": schema.value(db).name })
+      serde_json::json!({ "widget": Widget::Relation, "schema": schema.value(db).name.as_str() })
     }
     _ => serde_json::json!({ "widget": Widget::Text }),
   }

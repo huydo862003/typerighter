@@ -24,7 +24,7 @@ pub struct PropertyDescriptor<'db> {
 // Structural data bag with optional display name
 #[query_derived(TypedownDatabase)]
 pub struct TdProductTyp<'db> {
-  pub name: Option<String>,
+  pub name: Option<IStr>,
   pub fields: BTreeMap<IStr, LazyTyp<'db>>,
 }
 
@@ -37,12 +37,12 @@ impl<'db> TdRuntimeObj<'db> for TdProductTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -56,7 +56,7 @@ impl<'db> TdStaticTyp<'db> for TdProductTyp<'db> {
   #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     if let Some(name) = self.value(db).name.clone() {
-      return name;
+      return name.as_str().to_string();
     }
     format_field_map(db, &self.value(db).fields)
   }
@@ -96,8 +96,8 @@ impl<'db> TdRuntimeObj<'db> for TdProductObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.value(db).fields.get(key).cloned() {
+  fn get_owned_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    match self.value(db).fields.get(&key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
@@ -111,8 +111,8 @@ impl<'db> TdRuntimeObj<'db> for TdProductObj<'db> {
   }
 
   #[inline]
-  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.value(db).builtins.get(key).cloned() {
+  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    match self.value(db).builtins.get(&key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)

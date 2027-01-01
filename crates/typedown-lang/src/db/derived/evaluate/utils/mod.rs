@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 use typedown_types::istr::IStr;
 
@@ -78,7 +81,7 @@ pub(crate) fn construct_from_node<'db>(
         let left_node = ProjectRedNode::new(project, file, left.syntax().clone());
         let left_result = evaluate_node(db, left_node, runtime_scope);
         let this = left_result.value(db).value.clone()?;
-        return this.lookup_field(db, &field_name);
+        return this.lookup_field(db, field_name);
       }
       None
     }
@@ -206,18 +209,18 @@ fn construct_from_ident<'db>(
   project_node: ProjectRedNode,
   runtime_scope: RuntimeScope<'db>,
 ) -> Option<TdObjEnum<'db>> {
-  let name = ident.value().unwrap_or_default();
-  if name == "null" {
+  let name = ident.value()?;
+  if name == IStr::constant_kw_null() {
     return Some(TdNullObj::get(db).into());
   }
-  if name == "true" {
+  if name == IStr::constant_kw_true() {
     return Some(TdBoolObj::new(db, true).into());
   }
-  if name == "false" {
+  if name == IStr::constant_kw_false() {
     return Some(TdBoolObj::new(db, false).into());
   }
   // Check runtime scope first (for closure params)
-  if let Some(obj) = runtime_scope.lookup(db, &name) {
+  if let Some(obj) = runtime_scope.lookup(db, name) {
     return Some(obj);
   }
   let project = project_node.project;
@@ -229,9 +232,12 @@ fn construct_from_ident<'db>(
           BuiltinGlobalKind::Vault => Some(TdVaultObj::new(db, project).into()),
           BuiltinGlobalKind::Icon => {
             let mut fields = BTreeMap::new();
-            for entry in ICON_ENTRIES {
-              let obj = TdIconObj::new(db, entry.name.to_string(), entry.lucide_name.to_string());
-              fields.insert(IStr::new(entry.name), Either::Right(obj.into()));
+            for (entry, name) in ICON_ENTRIES
+              .iter()
+              .zip(crate::db::derived::icon::interned_icon_names())
+            {
+              let obj = TdIconObj::new(db, IStr::new(entry.name), IStr::new(entry.lucide_name));
+              fields.insert(name.clone(), Either::Right(obj.into()));
             }
             let module_typ = get_icon_module_typ(db).into();
             Some(TdProductObj::new(db, module_typ, None, BTreeMap::new(), fields).into())
@@ -279,7 +285,7 @@ fn construct_from_call<'db>(
     let left_node = ProjectRedNode::new(project, file, left.syntax().clone());
     let left_result = evaluate_node(db, left_node, runtime_scope);
     let this = left_result.value(db).value.clone()?;
-    let func_obj = this.lookup_method(db, &method_name)?;
+    let func_obj = this.lookup_method(db, method_name)?;
     let mut arg_objs: Vec<_> = call
       .args()
       .into_iter()
@@ -366,7 +372,7 @@ fn construct_from_closure<'db>(
   };
   let func_obj = TdFuncObj::new(
     db,
-    "<closure>".to_string(),
+    IStr::constant_closure(),
     func_typ.value(db).signature,
     FuncKind::UserDefined(project_node, runtime_scope),
   );
@@ -376,7 +382,7 @@ fn construct_from_closure<'db>(
 fn construct_from_mapping_expr<'db>(
   db: &'db TypedownDatabase,
   mapping_project_node: ProjectRedNode,
-  entries: Vec<(String, ProjectRedNode)>,
+  entries: Vec<(IStr, ProjectRedNode)>,
   diagnostics: &mut Vec<TdDiagnostic>,
 ) -> Option<TdObjEnum<'db>> {
   let typ_result = actual_node_typ(db, mapping_project_node.clone());
@@ -389,10 +395,10 @@ fn construct_from_mapping_expr<'db>(
     let mut builtins = BTreeMap::new();
     let mut fields = BTreeMap::new();
     for (key, value_node) in entries {
-      if key.starts_with('_') {
-        builtins.insert(IStr::new(&key), Either::Left(value_node));
+      if key.as_str().starts_with('_') {
+        builtins.insert(key, Either::Left(value_node));
       } else {
-        fields.insert(IStr::new(&key), Either::Left(value_node));
+        fields.insert(key, Either::Left(value_node));
       }
     }
     let product_typ = typ_result.value(db).typ.clone().unwrap();
@@ -521,7 +527,7 @@ fn construct_from_string_lit<'db>(
       matches!(
         child.kind(),
         SyntaxKind::DqStrContent | SyntaxKind::SqStrContent
-      ) && !child.text().trim().is_empty()
+      ) && child.has_non_whitespace()
     });
     if !has_text
       && let Some(math_node) = children
@@ -531,13 +537,7 @@ fn construct_from_string_lit<'db>(
     {
       return typ.construct(db, project, vec![TdMathObj::new(db, value).into()]);
     }
-    let text: String = string_lit
-      .fragments()
-      .filter_map(|fragment| match fragment {
-        Either::Left(string) => Some(string),
-        _ => None,
-      })
-      .collect::<String>();
+    let text = string_lit.plain_value().unwrap_or_default();
     typ.construct(db, project, vec![TdStringObj::new(db, text).into()])
   }
 }
@@ -608,12 +608,9 @@ fn evaluate_prefix<'db>(
   runtime_scope: RuntimeScope<'db>,
 ) -> Option<TdObjEnum<'db>> {
   let op = prefix.op()?.kind()?;
-  let op_string = match &op {
-    YamlOpKind::Minus => "-",
-    YamlOpKind::Plus => "+",
-    YamlOpKind::Tilde => "~",
-    _ => return None,
-  };
+  if !matches!(op, YamlOpKind::Minus | YamlOpKind::Plus | YamlOpKind::Tilde) {
+    return None;
+  }
   let operand_expr = prefix.expr()?;
   let operand_node = ProjectRedNode::new(project, file, operand_expr.syntax().clone());
   let operand_obj = evaluate_node(db, operand_node, runtime_scope)
@@ -621,18 +618,19 @@ fn evaluate_prefix<'db>(
     .value
     .clone()
     .clone()?;
-  match op_string {
-    "-" | "+" => {
+
+  match op {
+    YamlOpKind::Minus | YamlOpKind::Plus => {
       let number = operand_obj.as_td_number_obj()?;
       let number_val = number.value(db).value;
-      let result = if op_string == "-" {
+      let result = if matches!(op, YamlOpKind::Minus) {
         -number_val
       } else {
         number_val
       };
       Some(TdNumberObj::new(db, result).into())
     }
-    "~" => {
+    YamlOpKind::Tilde => {
       let is_falsy = operand_obj
         .as_td_bool_obj()
         .is_some_and(|bool_obj| !bool_obj.value(db).value);
@@ -682,8 +680,7 @@ fn evaluate_binary<'db>(
   file: File,
   runtime_scope: RuntimeScope<'db>,
 ) -> Option<TdObjEnum<'db>> {
-  let op_kind = binary.op()?.kind()?;
-  let op_string = yaml_op_to_str(&op_kind)?;
+  let op = binary.op()?.kind()?;
 
   let left_expr = binary.left()?;
   let right_expr = binary.right()?;
@@ -700,36 +697,41 @@ fn evaluate_binary<'db>(
     .value
     .clone()?;
 
-  match op_string {
-    "+" | "-" | "*" | "/" | "%" | "**" => {
-      let left_number = left_obj.as_td_number_obj()?;
-      let right_number = right_obj.as_td_number_obj()?;
-
-      let left_val = left_number.value(db).value;
-      let right_val = right_number.value(db).value;
-
-      let result = match op_string {
-        "+" => left_val + right_val,
-        "-" => left_val - right_val,
-        "*" => left_val * right_val,
-        "/" => left_val / right_val,
-        "%" => left_val % right_val,
-        "**" => left_val.powf(right_val),
+  match op {
+    YamlOpKind::Plus
+    | YamlOpKind::Minus
+    | YamlOpKind::Mul
+    | YamlOpKind::Div
+    | YamlOpKind::Mod
+    | YamlOpKind::Pow => {
+      let left_val = left_obj.as_td_number_obj()?.value(db).value;
+      let right_val = right_obj.as_td_number_obj()?.value(db).value;
+      let result = match op {
+        YamlOpKind::Plus => left_val + right_val,
+        YamlOpKind::Minus => left_val - right_val,
+        YamlOpKind::Mul => left_val * right_val,
+        YamlOpKind::Div => left_val / right_val,
+        YamlOpKind::Mod => left_val % right_val,
+        YamlOpKind::Pow => left_val.powf(right_val),
         _ => unreachable!(),
       };
       Some(TdNumberObj::new(db, result).into())
     }
-    "==" | "!=" | "<" | ">" | "<=" | ">=" => {
-      let result = compare_objects(db, op_string, &left_obj, &right_obj);
+    YamlOpKind::Eq
+    | YamlOpKind::NotEq
+    | YamlOpKind::Lt
+    | YamlOpKind::Gt
+    | YamlOpKind::LtEq
+    | YamlOpKind::GtEq => {
+      let result = compare_objects(db, &op, &left_obj, &right_obj);
       Some(TdBoolObj::new(db, result).into())
     }
-    "&&" | "||" => {
+    YamlOpKind::And | YamlOpKind::Or => {
       let left_bool = left_obj.as_td_bool_obj()?;
       let right_bool = right_obj.as_td_bool_obj()?;
-
-      let result = match op_string {
-        "&&" => left_bool.value(db).value && right_bool.value(db).value,
-        "||" => left_bool.value(db).value || right_bool.value(db).value,
+      let result = match op {
+        YamlOpKind::And => left_bool.value(db).value && right_bool.value(db).value,
+        YamlOpKind::Or => left_bool.value(db).value || right_bool.value(db).value,
         _ => unreachable!(),
       };
       Some(TdBoolObj::new(db, result).into())
@@ -738,39 +740,19 @@ fn evaluate_binary<'db>(
   }
 }
 
-fn yaml_op_to_str(op: &YamlOpKind) -> Option<&'static str> {
-  Some(match op {
-    YamlOpKind::Plus => "+",
-    YamlOpKind::Minus => "-",
-    YamlOpKind::Mul => "*",
-    YamlOpKind::Div => "/",
-    YamlOpKind::Mod => "%",
-    YamlOpKind::Pow => "**",
-    YamlOpKind::Eq => "==",
-    YamlOpKind::NotEq => "!=",
-    YamlOpKind::Lt => "<",
-    YamlOpKind::Gt => ">",
-    YamlOpKind::LtEq => "<=",
-    YamlOpKind::GtEq => ">=",
-    YamlOpKind::And => "&&",
-    YamlOpKind::Or => "||",
-    _ => return None,
-  })
-}
-
 fn compare_objects<'db>(
   db: &'db TypedownDatabase,
-  op: &str,
+  op: &YamlOpKind,
   left: &TdObjEnum<'db>,
   right: &TdObjEnum<'db>,
 ) -> bool {
   match op {
-    "==" => TdRuntimeObj::eq(left, db, right),
-    "!=" => !TdRuntimeObj::eq(left, db, right),
-    "<" => left.lt(db, right),
-    ">" => left.gt(db, right),
-    "<=" => left.le(db, right),
-    ">=" => left.ge(db, right),
+    YamlOpKind::Eq => TdRuntimeObj::eq(left, db, right),
+    YamlOpKind::NotEq => !TdRuntimeObj::eq(left, db, right),
+    YamlOpKind::Lt => left.lt(db, right),
+    YamlOpKind::Gt => left.gt(db, right),
+    YamlOpKind::LtEq => left.le(db, right),
+    YamlOpKind::GtEq => left.ge(db, right),
     _ => false,
   }
 }
@@ -839,7 +821,7 @@ fn evaluate_interpolated<'db>(
   let mut value = String::new();
   for fragment in string_lit.fragments() {
     match fragment {
-      Either::Left(text) => value.push_str(&text),
+      Either::Left(text) => value.push_str(text.as_str()),
       Either::Right(interp) => {
         let inner_expr = interp.expr()?;
         let inner_node = ProjectRedNode::new(project, file, inner_expr.syntax().clone());
@@ -847,17 +829,17 @@ fn evaluate_interpolated<'db>(
           .value(db)
           .value
           .clone()?;
-        let to_string_func = obj.lookup_method(db, "to_string")?;
+        let to_string_func = obj.lookup_method(db, IStr::constant_to_string())?;
         let call_project = runtime_scope.value(db).scope.clone().project(db);
         let string_obj = to_string_func
           .call(db, call_project, Some(obj), vec![])
           .ok()?;
         let string_value = string_obj.as_td_string_obj()?;
-        value.push_str(&string_value.value(db).value);
+        value.push_str(string_value.value(db).value.as_str());
       }
     }
   }
-  Some(TdStringObj::new(db, value).into())
+  Some(TdStringObj::new(db, IStr::new(&value)).into())
 }
 
 // Walk an MdBody tree, collecting text and evaluating interpolations
@@ -865,7 +847,7 @@ fn evaluate_markdown_text<'db>(
   db: &'db TypedownDatabase,
   project_node: ProjectRedNode,
   runtime_scope: RuntimeScope<'db>,
-) -> String {
+) -> IStr {
   fn collect(
     db: &TypedownDatabase,
     project: Project,
@@ -885,13 +867,13 @@ fn evaluate_markdown_text<'db>(
           .value(db)
           .value
           .clone()
-          && let Some(to_string) = obj.lookup_method(db, "to_string")
+          && let Some(to_string) = obj.lookup_method(db, IStr::constant_to_string())
         {
           let call_project = runtime_scope.value(db).scope.clone().project(db);
           if let Ok(string) = to_string.call(db, call_project, Some(obj), vec![])
             && let Some(string_value) = string.as_td_string_obj()
           {
-            out.push_str(&string_value.value(db).value);
+            out.push_str(string_value.value(db).value.as_str());
             return;
           }
         }
@@ -906,14 +888,15 @@ fn evaluate_markdown_text<'db>(
         | SyntaxKind::InlineMath
         | SyntaxKind::InlineCode
     ) {
-      out.push_str(&node.text());
+      out.push_str(node.text().as_str());
       return;
     }
     // Leaf token: append text
     if node.is_token() {
       let text = node.text();
-      if !text.is_empty() {
-        out.push_str(&text);
+      let text_str = text.as_str();
+      if !text_str.is_empty() {
+        out.push_str(text_str);
       }
       return;
     }
@@ -931,14 +914,14 @@ fn evaluate_markdown_text<'db>(
     runtime_scope,
     &mut result,
   );
-  result
+  IStr::new(&result)
 }
 
 fn mapping_entries_from_yaml_mapping(
   mapping: YamlMapping,
   project: Project,
   file: File,
-) -> Vec<(String, ProjectRedNode)> {
+) -> Vec<(IStr, ProjectRedNode)> {
   mapping
     .entries()
     .map(|(key, value)| {
@@ -954,7 +937,7 @@ fn mapping_entries_from_dict_lit(
   dict: DictLit,
   project: Project,
   file: File,
-) -> Vec<(String, ProjectRedNode)> {
+) -> Vec<(IStr, ProjectRedNode)> {
   dict
     .entries()
     .filter_map(|entry| {
@@ -971,13 +954,13 @@ fn mapping_entries_from_dict_lit(
 fn evaluate_mapping<'db>(
   db: &'db TypedownDatabase,
   typ: &TdTypEnum<'db>,
-  entries: Vec<(String, ProjectRedNode)>,
+  entries: Vec<(IStr, ProjectRedNode)>,
 ) -> Option<TdObjEnum<'db>> {
   // Schema meta type: build schema type
   if typ.is_td_schema_meta_typ() {
     let prop_entries = entries
       .iter()
-      .find(|(key, _)| key == "properties")
+      .find(|(key, _)| *key == IStr::constant_properties())
       .and_then(|(_, props_node)| {
         let mapping = YamlMapping::cast(props_node.node.clone()).or_else(|| {
           DictLit::cast(props_node.node.clone()).and_then(|_| {
@@ -994,9 +977,11 @@ fn evaluate_mapping<'db>(
       .unwrap_or_default();
     let mut fields = BTreeMap::new();
     for (prop_name, prop_node) in prop_entries {
-      if prop_name.starts_with('_') && TdSchemaTyp::builtin_field_typ(db, &prop_name).is_none() {
+      if prop_name.as_str().starts_with('_')
+        && TdSchemaTyp::builtin_field_typ(db, prop_name.clone()).is_none()
+      {
         fields.insert(
-          IStr::new(&prop_name),
+          prop_name,
           PropertyDescriptor {
             field_typ: LazyTyp::eager(get_never_typ(db).into()),
             default_value: None,
@@ -1006,13 +991,13 @@ fn evaluate_mapping<'db>(
         continue;
       }
       if let Some(descriptor) = resolve_property_descriptor(db, prop_node, &mut vec![]) {
-        fields.insert(IStr::new(&prop_name), descriptor);
+        fields.insert(prop_name, descriptor);
       }
     }
     return Some(
       TdSchemaTyp::new(
         db,
-        "anonymous".to_string(),
+        IStr::new("anonymous"),
         BTreeMap::new(),
         fields,
         BTreeMap::new(),
@@ -1028,10 +1013,10 @@ fn evaluate_mapping<'db>(
     let mut builtins = BTreeMap::new();
     let mut fields = BTreeMap::new();
     for (key, value_node) in &entries {
-      if key.starts_with('_') {
-        builtins.insert(IStr::new(key), Either::Left(value_node.clone()));
+      if key.as_str().starts_with('_') {
+        builtins.insert(key.clone(), Either::Left(value_node.clone()));
       } else {
-        fields.insert(IStr::new(key), Either::Left(value_node.clone()));
+        fields.insert(key.clone(), Either::Left(value_node.clone()));
       }
     }
     let project = entries.first().map(|(_, node)| node.project)?;
@@ -1045,10 +1030,10 @@ fn evaluate_mapping<'db>(
     let mut builtins = BTreeMap::new();
     let mut fields = BTreeMap::new();
     for (key, value_node) in entries {
-      if key.starts_with('_') {
-        builtins.insert(IStr::new(&key), Either::Left(value_node));
+      if key.as_str().starts_with('_') {
+        builtins.insert(key, Either::Left(value_node));
       } else {
-        fields.insert(IStr::new(&key), Either::Left(value_node));
+        fields.insert(key, Either::Left(value_node));
       }
     }
     return Some(TdProductObj::new(db, (*product_typ).into(), None, builtins, fields).into());
@@ -1056,7 +1041,7 @@ fn evaluate_mapping<'db>(
 
   let dict_entries: BTreeMap<_, _> = entries
     .into_iter()
-    .map(|(key, value_node)| (IStr::new(&key), Either::Left(value_node)))
+    .map(|(key, value_node)| (key, Either::Left(value_node)))
     .collect();
   Some(TdDictObj::new(db, dict_entries).into())
 }
@@ -1079,13 +1064,10 @@ fn construct_fref<'db>(
     .path()
     .and_then(|path| path.parent().map(|path| path.to_path_buf()))
     .unwrap_or_else(|| root_dir.clone());
-  let target_path = resolve_fref_path(&path_string, &file_dir, &root_dir)?;
+  let target_path = resolve_fref_path(path_string.as_str(), &file_dir, &root_dir)?;
 
   let target_file = *files.get(&target_path)?;
   let target_symbol = file_symbol(db, project, target_file).value(db).value?;
 
   evaluate_resource(db, target_symbol).value(db).value.clone()
 }
-
-#[cfg(test)]
-mod tests;

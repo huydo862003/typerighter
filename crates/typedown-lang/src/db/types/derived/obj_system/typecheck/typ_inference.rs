@@ -217,12 +217,8 @@ pub(crate) fn substitute_bound_variables<'db>(
             .unwrap_or(signature.value(db).ret.clone());
           let new_signature =
             FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret);
-          let new_func = TdFuncObj::new(
-            db,
-            name.as_str().to_string(),
-            new_signature,
-            func.value(db).func.clone(),
-          );
+          let new_func =
+            TdFuncObj::new(db, name.clone(), new_signature, func.value(db).func.clone());
           (name, new_func)
         })
         .collect();
@@ -497,26 +493,22 @@ pub fn substitute_variables<'db>(
             .unwrap_or(signature.value(db).ret.clone());
           let new_signature =
             FuncSignature::new(db, signature.value(db).typ_params, new_params, new_ret);
-          let new_func = TdFuncObj::new(
-            db,
-            name.as_str().to_string(),
-            new_signature,
-            func.value(db).func.clone(),
-          );
+          let new_func =
+            TdFuncObj::new(db, name.clone(), new_signature, func.value(db).func.clone());
           (name, new_func)
         })
         .collect();
       let new_name = {
-        let base = schema.value(db).name.clone();
+        let base = schema.value(db).name.as_str().to_string();
         let substituted_display: Vec<String> = bindings
           .values()
           .filter_map(|lazy| lazy.resolve(db))
           .map(|typ| typ.display_name(db))
           .collect();
         if substituted_display.is_empty() {
-          base
+          IStr::new(&base)
         } else {
-          format!(
+          IStr::new(&format!(
             "{}[{}]",
             base
               .trim_end_matches(']')
@@ -524,7 +516,7 @@ pub fn substitute_variables<'db>(
               .next()
               .unwrap_or(&base),
             substituted_display.join(", ")
-          )
+          ))
         }
       };
       TdSchemaTyp::new(

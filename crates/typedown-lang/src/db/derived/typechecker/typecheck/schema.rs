@@ -1,3 +1,4 @@
+use typedown_types::istr::IStr;
 // Schema file variant of the typecheck query
 
 use crate::db::TypedownDatabase;
@@ -41,7 +42,9 @@ pub fn typecheck_schema<'db>(
   // 3. Top-level schema mapping: handle _type/_extends/properties directly
   // Only the root frontmatter mapping has _type in schema files
   if let Some(entries) = project_node.mapping_entries()
-    && entries.iter().any(|(key, _)| key == "_type")
+    && entries
+      .iter()
+      .any(|(key, _)| *key == IStr::constant_builtin_type())
   {
     return typecheck_schema_top_level(db, &entries);
   }
@@ -68,13 +71,13 @@ pub fn typecheck_schema<'db>(
 
 fn typecheck_schema_top_level<'db>(
   db: &'db TypedownDatabase,
-  entries: &[(String, ProjectRedNode)],
+  entries: &[(IStr, ProjectRedNode)],
 ) -> TypecheckResult<'db> {
   let mut diagnostics = vec![];
 
   for (key, value_node) in entries {
     // 1. Validate _type/_extends resolve to schema symbols
-    if key == "_type" || key == "_extends" {
+    if *key == IStr::constant_builtin_type() || *key == IStr::constant_builtin_extends() {
       let resolved = referee(db, value_node.clone());
       if let Some(symbol) = resolved.value(db).value
         && !symbol.value(db).kind.is_schema()
@@ -82,7 +85,7 @@ fn typecheck_schema_top_level<'db>(
         let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::FieldTypMismatch {
-            field: key.clone(),
+            field: key.to_string(),
             expected: "schema".to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -92,7 +95,7 @@ fn typecheck_schema_top_level<'db>(
     }
 
     // 2. Validate properties structure and typecheck each descriptor
-    if key == "properties" {
+    if *key == IStr::constant_properties() {
       let Some(descriptor_entries) = value_node.mapping_entries() else {
         let (trimmed_offset, trimmed_len) = value_node.node.trimmed_range();
         diagnostics.push(
@@ -109,7 +112,7 @@ fn typecheck_schema_top_level<'db>(
         if let Some(descriptor_fields) = descriptor_node.mapping_entries() {
           let has_typ_field = descriptor_fields
             .iter()
-            .any(|(field_key, _)| field_key == "type");
+            .any(|(field_key, _)| *field_key == IStr::constant_type());
           if !has_typ_field {
             let (offset, len) = descriptor_node.node.trimmed_range();
             diagnostics.push(
@@ -165,7 +168,7 @@ fn typecheck_descriptor_fields(
       let (trimmed_offset, trimmed_len) = field_value_node.node.trimmed_range();
       diagnostics.push(
         TdDiagnosticKind::FieldTypMismatch {
-          field: field_key.clone(),
+          field: field_key.to_string(),
           expected: expected.display_name(db),
         }
         .into_error(trimmed_offset, trimmed_offset + trimmed_len),

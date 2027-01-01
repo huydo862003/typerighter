@@ -1,5 +1,6 @@
 //! Derived types for the incremental database
 
+use typedown_types::istr::IStr;
 pub mod obj_system;
 pub mod symbol;
 
@@ -77,7 +78,7 @@ impl ProjectRedNode {
     )
   }
 
-  pub fn mapping_entries(&self) -> Option<Vec<(String, ProjectRedNode)>> {
+  pub fn mapping_entries(&self) -> Option<Vec<(IStr, ProjectRedNode)>> {
     let project = self.project;
     let file = self.file;
     let node = self.node.clone();
