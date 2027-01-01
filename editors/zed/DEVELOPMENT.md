@@ -37,7 +37,7 @@ Zed's `install dev extension` requires `rustup`, which is not available on NixOS
 pnpm run build:local
 ```
 
-This builds the extension WASM and grammar WASMs (using wasi-sdk clang, same pattern as [nix-zed-extensions](https://github.com/DuskSystems/nix-zed-extensions)) into `editors/zed/`. Then use `zed: install dev extension` pointing to `editors/zed/`.
+This builds the extension WASM and grammar WASMs (using wasi-sdk clang, same pattern as [nix-zed-extensions](https://github.com/SwornSystems/nix-zed-extensions)) into `editors/zed/`. Then use `zed: install dev extension` pointing to `editors/zed/`.
 
 For a release build, pass `--release`.
 
