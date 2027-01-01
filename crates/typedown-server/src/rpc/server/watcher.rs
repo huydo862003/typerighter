@@ -9,7 +9,12 @@ use notify::event::{ModifyKind, RenameMode};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
 use typedown_incremental::Cancelled;
+use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
+use typedown_lang::db::derived::name_resolver::resolve::resolve;
+use typedown_lang::db::derived::parse_file::parse_file;
+use typedown_lang::db::derived::typechecker::typecheck::typecheck;
+use typedown_lang::db::types::{File, Project};
 use typedown_lang::db::utils::{is_content_file, is_typ_file};
 use typedown_types::path::normalize_path;
 
@@ -283,6 +288,13 @@ fn emit_schema_notification(
     return;
   };
 
+  if let Some(file) = project.value(db).files.get(path)
+    && does_file_have_errors(db, project, *file)
+  {
+    /* Skip cascading HMR updates while the schema file has errors */
+    return;
+  }
+
   let affected_files = collect_affected_files(db, project, path, root_dir);
 
   if path.exists() {
@@ -355,6 +367,13 @@ fn emit_content_notification(
   }
 
   // Existing file modified: compare old/new sidebar metadata
+  if let Some(file) = files.get(path)
+    && does_file_have_errors(db, project, *file)
+  {
+    /* Skip cascading HMR updates while the content file has errors */
+    return;
+  }
+
   let affected_files = collect_affected_files(db, project, path, root_dir);
   let new_sidebar = files
     .get(path)
@@ -412,4 +431,21 @@ pub(super) fn has_sidebar_metadata_changed(
         || old.ssg != new.ssg
     }
   }
+}
+
+/* Check whether a file has parse, name resolution, or typecheck errors */
+fn does_file_have_errors(db: &TypedownDatabase, project: Project, file: File) -> bool {
+  let parse_result = parse_file(db, project, file);
+  if !parse_result.value(db).diagnostics.is_empty() {
+    return true;
+  }
+  let project_node = parse_result.value(db).ast.clone();
+  if !resolve(db, project_node.clone())
+    .value(db)
+    .diagnostics
+    .is_empty()
+  {
+    return true;
+  }
+  !typecheck(db, project_node).value(db).diagnostics.is_empty()
 }

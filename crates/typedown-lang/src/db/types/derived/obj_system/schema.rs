@@ -144,6 +144,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaTyp<'db> {
   }
 }
 
+#[query_derived(TypedownDatabase)]
 impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     self.value(db).name.clone()
@@ -171,6 +172,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     let fields = product.value(db).fields.clone();
     Some(TdSchemaObj::new(db, (*self).into(), project, None, builtins, fields).into())
   }
+  #[query_derived]
   fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     let mut result = self
       .parent_typ(db)
@@ -189,6 +191,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     result.extend(self.value(db).vtable.clone());
     result
   }
+  #[query_derived]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     let mut result = self
       .parent_typ(db)
@@ -204,6 +207,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     }
     result
   }
+  #[query_derived]
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     // Include inherited fields from parent schema
     let mut result = self
