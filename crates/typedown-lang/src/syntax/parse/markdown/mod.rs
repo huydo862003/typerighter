@@ -4,6 +4,7 @@ mod prop;
 
 use crate::syntax::diagnostic::*;
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::scratch_arena::ScratchVec;
 use typedown_types::stream::Utf8Stream;
 
 use super::ctx::ParseCtx;
@@ -25,13 +26,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
       self.lex_ctx.mode() == LexMode::MarkdownBody,
       "[ParseCtx::parse_markdown_body] Lex mode must be MarkdownBody"
     );
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     self.expr_ctx_stack.enter(ExprCtx::MarkdownBody);
 
     loop {
       // Skip blank lines
       while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
       }
 
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Eof {
@@ -39,42 +40,48 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       let (block, early_exit) = self.parse_md_block_element(0);
-      children.push(block);
+      self.children_arena.push(children, block);
 
       if early_exit == Some(ExprCtx::MarkdownBody) {
         // Consume erroneous tokens until EOF
-        let mut error_children = vec![];
+        let error_children = self.children_arena.new_frame();
         loop {
           let next = self.lex_ctx.peek_md(SKIP_NONE);
           if next.token.kind() == SyntaxKind::Eof {
             break;
           }
-          self.advance_md(&mut error_children, SKIP_NONE);
+          self.advance_md(error_children, SKIP_NONE);
         }
-        if !error_children.is_empty() {
-          children.push(self.emit(SyntaxKind::Error, &error_children));
+        if !self.children_arena.slice(error_children).is_empty() {
+          let node = self.emit_from(SyntaxKind::Error, error_children);
+          self.children_arena.push(children, node);
+        } else {
+          self.children_arena.finish(error_children);
         }
         break;
       }
       if early_exit.is_some() {
         // Unexpected early exit from a child: consume as error
-        let mut error_children = vec![];
+        let error_children = self.children_arena.new_frame();
         loop {
           let next = self.lex_ctx.peek_md(SKIP_NONE);
           if next.token.kind() == SyntaxKind::Eof {
             break;
           }
-          self.advance_md(&mut error_children, SKIP_NONE);
+          self.advance_md(error_children, SKIP_NONE);
         }
-        if !error_children.is_empty() {
-          children.push(self.emit(SyntaxKind::Error, &error_children));
+        if !self.children_arena.slice(error_children).is_empty() {
+          let node = self.emit_from(SyntaxKind::Error, error_children);
+          self.children_arena.push(children, node);
+        } else {
+          self.children_arena.finish(error_children);
         }
         break;
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MarkdownBody);
-    self.emit(SyntaxKind::MdBody, &children)
+    self.emit_from(SyntaxKind::MdBody, children)
   }
 
   /// Parse a block-level element
@@ -92,20 +99,20 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let next = self.lex_ctx.peek_md(SKIP_NONE);
     let (node, early_exit) = match next.token.kind() {
       SyntaxKind::Eof => {
-        let mut children = vec![];
-        self.advance_md(&mut children, SKIP_NONE);
-        (self.emit(SyntaxKind::Error, &children), None)
+        let children = self.children_arena.new_frame();
+        self.advance_md(children, SKIP_NONE);
+        (self.emit_from(SyntaxKind::Error, children), None)
       }
       SyntaxKind::Newline => {
         // Blank line separator between blocks
-        let mut children = vec![];
-        self.advance_md(&mut children, SKIP_NONE);
-        (self.emit(SyntaxKind::MdBlankLine, &children), None)
+        let children = self.children_arena.new_frame();
+        self.advance_md(children, SKIP_NONE);
+        (self.emit_from(SyntaxKind::MdBlankLine, children), None)
       }
       _ if self.is_horizontal_rule_start(SKIP_NONE) => {
-        let mut children = vec![];
-        self.advance_md(&mut children, SKIP_NONE);
-        (self.emit(SyntaxKind::MdHorizontalRule, &children), None)
+        let children = self.children_arena.new_frame();
+        self.advance_md(children, SKIP_NONE);
+        (self.emit_from(SyntaxKind::MdHorizontalRule, children), None)
       }
       _ if self.is_heading_start(SKIP_NONE) => self.parse_heading(),
       _ if self.is_blockquote_start(SKIP_NONE) => self.parse_blockquote(),
@@ -120,10 +127,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
         self.parse_link_reference_definition()
       }
       _ if self.is_code_or_math_block_start(SKIP_NONE) => {
-        let mut children = vec![];
+        let children = self.children_arena.new_frame();
         let kind = next.token.kind();
-        self.advance_md(&mut children, SKIP_NONE);
-        (self.emit(kind, &children), None)
+        self.advance_md(children, SKIP_NONE);
+        (self.emit_from(kind, children), None)
       }
       _ => self.parse_paragraph(),
     };
@@ -185,9 +192,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
             if self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() != SyntaxKind::Whitespace {
               self.parse_highlight()
             } else {
-              let mut children = vec![];
-              self.advance_md(&mut children, SKIP_NONE);
-              (self.emit(SyntaxKind::MdText, &children), None)
+              let children = self.children_arena.new_frame();
+              self.advance_md(children, SKIP_NONE);
+              (self.emit_from(SyntaxKind::MdText, children), None)
             }
           }
           "%%" => self.parse_comment(),
@@ -215,9 +222,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       SyntaxKind::InlineMath | SyntaxKind::InlineCode | SyntaxKind::MdEmoji => {
         let kind = next.token.kind();
-        let mut children = vec![];
-        self.advance_md(&mut children, SKIP_NONE);
-        (self.emit(kind, &children), None)
+        let children = self.children_arena.new_frame();
+        self.advance_md(children, SKIP_NONE);
+        (self.emit_from(kind, children), None)
       }
       _ => self.parse_text(),
     }
@@ -233,10 +240,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
       is_hash(&self.lex_ctx.peek_md(SKIP_NONE).token),
       "[ParseCtx::parse_heading] Expect the next immediate token to be a hash"
     );
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.consume_md_if(
-      &mut children,
+      children,
       SKIP_NONE,
       is_hash,
       TdDiagnosticKind::MissingMarkdownHeadingHash {}.into_error(self.offset(), self.offset()),
@@ -248,7 +255,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
         TdDiagnosticKind::MissingRequiredSpace {}.into_error(self.offset(), self.offset()),
       );
     } else {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Require at least one inline element
@@ -271,32 +278,35 @@ impl<S: Utf8Stream> ParseCtx<S> {
           break;
         }
         let (inline, early_exit) = self.parse_md_inline_element();
-        children.push(inline);
+        self.children_arena.push(children, inline);
         if early_exit.is_some() {
-          return (self.emit(SyntaxKind::MdHeading, &children), early_exit);
+          return (self.emit_from(SyntaxKind::MdHeading, children), early_exit);
         }
       }
     }
 
-    (self.emit(SyntaxKind::MdHeading, &children), None)
+    (self.emit_from(SyntaxKind::MdHeading, children), None)
   }
 
   /// Parse a paragraph: consecutive non-blank text lines
   /// INVARIANT: The current line is not blank (caller must ensure there is content)
   pub(in crate::syntax::parse) fn parse_paragraph(&mut self) -> (GreenNode, Option<ExprCtx>) {
     self.expr_ctx_stack.enter(ExprCtx::MdParagraph);
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     loop {
       // Nested indented blocks (e.g. `  - item`) are only valid at the start of a line
       let block_indent = self.peek_md_past_whitespace_at(0);
       if block_indent > 0 && self.is_md_block_start_at(block_indent) {
-        self.consume_md_indent(&mut children);
+        self.consume_md_indent(children);
         let (item, early_exit) = self.parse_md_block_element(block_indent);
-        children.push(item);
+        self.children_arena.push(children, item);
         if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdParagraph)) {
           self.expr_ctx_stack.exit(ExprCtx::MdParagraph);
-          return (self.emit(SyntaxKind::MdParagraph, &children), early_exit);
+          return (
+            self.emit_from(SyntaxKind::MdParagraph, children),
+            early_exit,
+          );
         }
       } else {
         // Consume all inline elements until end of line
@@ -307,10 +317,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
           }
 
           let (inline, early_exit) = self.parse_md_inline_element();
-          children.push(inline);
+          self.children_arena.push(children, inline);
           if early_exit.is_some() {
             self.expr_ctx_stack.exit(ExprCtx::MdParagraph);
-            return (self.emit(SyntaxKind::MdParagraph, &children), early_exit);
+            return (
+              self.emit_from(SyntaxKind::MdParagraph, children),
+              early_exit,
+            );
           }
         }
       }
@@ -333,11 +346,11 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       // Paragraph continues onto the next line, consume the newline
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdParagraph);
-    (self.emit(SyntaxKind::MdParagraph, &children), None)
+    (self.emit_from(SyntaxKind::MdParagraph, children), None)
   }
 
   /// Parse a blockquote: `> ...`
@@ -361,16 +374,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
       return self.parse_obsidian_callout();
     }
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdBlockQuote);
 
     // Consume `>`
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Consume the optional space after `>`
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Parse block elements until the blockquote ends
@@ -383,15 +396,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
         if self.peek_md_newline_and_prefix(MD_PREFIX_LAX).is_none() {
           break;
         }
-        self.consume_md_newline_and_prefix(&mut children);
+        self.consume_md_newline_and_prefix(children);
         continue;
       }
 
       let (block, early_exit) = self.parse_md_block_element(0);
-      children.push(block);
+      self.children_arena.push(children, block);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdBlockQuote) {
         self.expr_ctx_stack.exit(ExprCtx::MdBlockQuote);
-        return (self.emit(SyntaxKind::MdBlockquote, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdBlockquote, children),
+          early_exit,
+        );
       }
       if early_exit == Some(ExprCtx::MdBlockQuote) {
         break;
@@ -399,7 +415,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdBlockQuote);
-    (self.emit(SyntaxKind::MdBlockquote, &children), None)
+    (self.emit_from(SyntaxKind::MdBlockquote, children), None)
   }
 
   /// Parse a table: `| ... | ... |`
@@ -410,31 +426,31 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_table] Expected |"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdTable);
 
-    self.consume_md_whitespace(&mut children);
+    self.consume_md_whitespace(children);
 
     // Parse header row
     let (row, col_count, early_exit) = self.parse_table_row(false);
     let expected_cols = col_count;
-    children.push(row);
+    self.children_arena.push(children, row);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdTable) {
       self.expr_ctx_stack.exit(ExprCtx::MdTable);
-      return (self.emit(SyntaxKind::MdTable, &children), early_exit);
+      return (self.emit_from(SyntaxKind::MdTable, children), early_exit);
     }
 
     // Parse required separator row
     let sep_start = self.offset();
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() != SyntaxKind::Newline
-      || !self.consume_md_newline_and_prefix(&mut children)
+      || !self.consume_md_newline_and_prefix(children)
     {
       self.emit_diagnostic(
         TdDiagnosticKind::MissingTableSeparatorRow {}.into_error(sep_start, self.offset()),
       );
       self.expr_ctx_stack.exit(ExprCtx::MdTable);
-      return (self.emit(SyntaxKind::MdTable, &children), None);
+      return (self.emit_from(SyntaxKind::MdTable, children), None);
     }
     // Verify separator row starts with `|` followed by `-`
     let next = self.lex_ctx.peek_md(SKIP_WS);
@@ -448,15 +464,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
         TdDiagnosticKind::MissingTableSeparatorRow {}.into_error(sep_start, self.offset()),
       );
       self.expr_ctx_stack.exit(ExprCtx::MdTable);
-      return (self.emit(SyntaxKind::MdTable, &children), None);
+      return (self.emit_from(SyntaxKind::MdTable, children), None);
     }
     // Consume indentation before separator row
-    self.consume_md_whitespace(&mut children);
+    self.consume_md_whitespace(children);
     let (sep, early_exit) = self.parse_table_separator_row();
-    children.push(sep);
+    self.children_arena.push(children, sep);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdTable) {
       self.expr_ctx_stack.exit(ExprCtx::MdTable);
-      return (self.emit(SyntaxKind::MdTable, &children), early_exit);
+      return (self.emit_from(SyntaxKind::MdTable, children), early_exit);
     }
 
     // Parse body rows
@@ -475,9 +491,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
         break;
       }
       // Confirmed next row, consume newline and prefix
-      self.consume_md_newline_and_prefix(&mut children);
+      self.consume_md_newline_and_prefix(children);
       // Consume indentation before data row
-      self.consume_md_whitespace(&mut children);
+      self.consume_md_whitespace(children);
       let row_start = self.offset();
       let (row, col_count, early_exit) = self.parse_table_row(true);
       if col_count != expected_cols {
@@ -489,15 +505,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
           .into_error(row_start, self.offset()),
         );
       }
-      children.push(row);
+      self.children_arena.push(children, row);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdTable) {
         self.expr_ctx_stack.exit(ExprCtx::MdTable);
-        return (self.emit(SyntaxKind::MdTable, &children), early_exit);
+        return (self.emit_from(SyntaxKind::MdTable, children), early_exit);
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdTable);
-    (self.emit(SyntaxKind::MdTable, &children), None)
+    (self.emit_from(SyntaxKind::MdTable, children), None)
   }
 
   /// Parse a table row: `| cell | cell |`
@@ -522,13 +538,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
       SyntaxKind::MdTableHeaderRow
     };
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let mut cell_count = 0;
 
     self.expr_ctx_stack.enter(ExprCtx::MdTableRow);
 
     // Consume leading `|`
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       // Check for end of row
@@ -539,30 +555,30 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Parse a cell
       let (cell, early_exit) = self.parse_table_cell();
-      children.push(cell);
+      self.children_arena.push(children, cell);
       cell_count += 1;
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdTableRow) {
         self.expr_ctx_stack.exit(ExprCtx::MdTableRow);
-        return (self.emit(row_kind, &children), cell_count, early_exit);
+        return (self.emit_from(row_kind, children), cell_count, early_exit);
       }
 
       // Consume `|` separator
       let next = self.lex_ctx.peek_md(SKIP_NONE);
       if next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some("|") {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
       } else {
         break;
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdTableRow);
-    (self.emit(row_kind, &children), cell_count, None)
+    (self.emit_from(row_kind, children), cell_count, None)
   }
 
   /// Parse a table separator row: `| --- | --- |`
   /// INVARIANT: Next token must be MdSymbol `|`
   fn parse_table_separator_row(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdTableRow);
 
@@ -572,22 +588,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if matches!(next.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
         break;
       }
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdTableRow);
-    (self.emit(SyntaxKind::MdTableSeparatorRow, &children), None)
+    (
+      self.emit_from(SyntaxKind::MdTableSeparatorRow, children),
+      None,
+    )
   }
 
   /// Parse a table cell: inline content until `|` or end of line
   fn parse_table_cell(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdTableCell);
 
     // Skip leading whitespace
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     loop {
@@ -601,10 +620,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       let (inline, early_exit) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdTableCell) {
         self.expr_ctx_stack.exit(ExprCtx::MdTableCell);
-        return (self.emit(SyntaxKind::MdTableCell, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdTableCell, children),
+          early_exit,
+        );
       }
       if early_exit == Some(ExprCtx::MdTableCell) {
         break;
@@ -612,7 +634,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdTableCell);
-    (self.emit(SyntaxKind::MdTableCell, &children), None)
+    (self.emit_from(SyntaxKind::MdTableCell, children), None)
   }
 
   /// Parse a bullet list: `- ...` or `* ...` or `+ ...`
@@ -632,7 +654,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_bullet_list] Expected -, *, or +"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let bullet: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
 
     let list_ctx = ExprCtx::MdUnorderedList { indent };
@@ -640,10 +662,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     // Parse first list item
     let (item, early_exit) = self.parse_next_bullet_item(&bullet);
-    children.push(item);
+    self.children_arena.push(children, item);
     if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdUnorderedList { .. })) {
       self.expr_ctx_stack.exit(list_ctx);
-      return (self.emit(SyntaxKind::MdBulletList, &children), early_exit);
+      return (
+        self.emit_from(SyntaxKind::MdBulletList, children),
+        early_exit,
+      );
     }
 
     // Parse remaining list items
@@ -669,18 +694,21 @@ impl<S: Utf8Stream> ParseCtx<S> {
         break;
       }
       // Confirmed sibling: consume the newlines and prefix
-      self.consume_md_multinewline_and_prefix(&mut children);
+      self.consume_md_multinewline_and_prefix(children);
 
       let (item, early_exit) = self.parse_next_bullet_item(&bullet);
-      children.push(item);
+      self.children_arena.push(children, item);
       if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdUnorderedList { .. })) {
         self.expr_ctx_stack.exit(list_ctx);
-        return (self.emit(SyntaxKind::MdBulletList, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdBulletList, children),
+          early_exit,
+        );
       }
     }
 
     self.expr_ctx_stack.exit(list_ctx);
-    (self.emit(SyntaxKind::MdBulletList, &children), None)
+    (self.emit_from(SyntaxKind::MdBulletList, children), None)
   }
 
   fn parse_next_bullet_item(&mut self, bullet: &str) -> (GreenNode, Option<ExprCtx>) {
@@ -712,17 +740,17 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_bullet_list_item] Expected bullet marker"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdUnorderedListItem);
 
     // Consume the bullet marker
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Require a space after the bullet
     let after_bullet = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
     if after_bullet == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     } else if !matches!(after_bullet, SyntaxKind::Newline | SyntaxKind::Eof) {
       self.emit_diagnostic(
         TdDiagnosticKind::MissingRequiredSpace {}.into_error(self.offset(), self.offset()),
@@ -744,8 +772,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
         {
           break;
         }
-        self.consume_md_multinewline_and_prefix(&mut children);
-        block_indent = self.consume_md_indent(&mut children);
+        self.consume_md_multinewline_and_prefix(children);
+        block_indent = self.consume_md_indent(children);
         let next = self.lex_ctx.peek_md(SKIP_NONE);
         if matches!(next.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
           break;
@@ -754,11 +782,11 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       let (block, early_exit) = self.parse_md_block_element(block_indent);
-      children.push(block);
+      self.children_arena.push(children, block);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdUnorderedListItem) {
         self.expr_ctx_stack.exit(ExprCtx::MdUnorderedListItem);
         return (
-          self.emit(SyntaxKind::MdBulletListItem, &children),
+          self.emit_from(SyntaxKind::MdBulletListItem, children),
           early_exit,
         );
       }
@@ -768,28 +796,29 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdUnorderedListItem);
-    (self.emit(SyntaxKind::MdBulletListItem, &children), None)
+    (self.emit_from(SyntaxKind::MdBulletListItem, children), None)
   }
 
   fn parse_task_list_item(&mut self, _bullet: &str) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdTaskListItem);
 
     // Consume the bullet marker
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Consume the space after the bullet
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Consume the checkbox: `[` inner `]`
-    let mut checkbox_children = vec![];
-    self.advance_md(&mut checkbox_children, SKIP_NONE); // `[`
-    self.advance_md(&mut checkbox_children, SKIP_NONE); // ` ` or `x`
-    self.advance_md(&mut checkbox_children, SKIP_NONE); // `]`
-    children.push(self.emit(SyntaxKind::MdCheckbox, &checkbox_children));
+    let checkbox_children = self.children_arena.new_frame();
+    self.advance_md(checkbox_children, SKIP_NONE); // `[`
+    self.advance_md(checkbox_children, SKIP_NONE); // ` ` or `x`
+    self.advance_md(checkbox_children, SKIP_NONE); // `]`
+    let node = self.emit_from(SyntaxKind::MdCheckbox, checkbox_children);
+    self.children_arena.push(children, node);
 
     // Parse block elements until end of task list item
     let mut block_indent: usize = 0;
@@ -809,8 +838,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
         {
           break;
         }
-        self.consume_md_multinewline_and_prefix(&mut children);
-        block_indent = self.consume_md_indent(&mut children);
+        self.consume_md_multinewline_and_prefix(children);
+        block_indent = self.consume_md_indent(children);
         let next = self.lex_ctx.peek_md(SKIP_NONE);
         if matches!(next.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
           break;
@@ -819,10 +848,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       let (block, early_exit) = self.parse_md_block_element(block_indent);
-      children.push(block);
+      self.children_arena.push(children, block);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdTaskListItem) {
         self.expr_ctx_stack.exit(ExprCtx::MdTaskListItem);
-        return (self.emit(SyntaxKind::MdTaskListItem, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdTaskListItem, children),
+          early_exit,
+        );
       }
       if early_exit == Some(ExprCtx::MdTaskListItem) {
         break;
@@ -830,7 +862,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdTaskListItem);
-    (self.emit(SyntaxKind::MdTaskListItem, &children), None)
+    (self.emit_from(SyntaxKind::MdTaskListItem, children), None)
   }
 
   /// Parse an ordered list: `1. ...`
@@ -855,17 +887,20 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_ordered_list] Expected . after MdNumber"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     let list_ctx = ExprCtx::MdOrderedList { indent };
     self.expr_ctx_stack.enter(list_ctx);
 
     // Parse first list item
     let (item, early_exit) = self.parse_ordered_list_item();
-    children.push(item);
+    self.children_arena.push(children, item);
     if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdOrderedList { .. })) {
       self.expr_ctx_stack.exit(list_ctx);
-      return (self.emit(SyntaxKind::MdOrderedList, &children), early_exit);
+      return (
+        self.emit_from(SyntaxKind::MdOrderedList, children),
+        early_exit,
+      );
     }
 
     // Parse remaining list items
@@ -880,18 +915,21 @@ impl<S: Utf8Stream> ParseCtx<S> {
         break;
       }
       // Confirmed sibling: consume the newlines and prefix
-      self.consume_md_multinewline_and_prefix(&mut children);
+      self.consume_md_multinewline_and_prefix(children);
 
       let (item, early_exit) = self.parse_ordered_list_item();
-      children.push(item);
+      self.children_arena.push(children, item);
       if early_exit.is_some_and(|ctx| !matches!(ctx, ExprCtx::MdOrderedList { .. })) {
         self.expr_ctx_stack.exit(list_ctx);
-        return (self.emit(SyntaxKind::MdOrderedList, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdOrderedList, children),
+          early_exit,
+        );
       }
     }
 
     self.expr_ctx_stack.exit(list_ctx);
-    (self.emit(SyntaxKind::MdOrderedList, &children), None)
+    (self.emit_from(SyntaxKind::MdOrderedList, children), None)
   }
 
   /// Parse an ordered list item: `1. content`
@@ -902,7 +940,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_ordered_list_item] Expected MdNumber"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     // Marker width = number width + `.` + space (e.g. `1. ` = 3, `10. ` = 4)
     let number_width = self.lex_ctx.peek_md(SKIP_NONE).token.text_len();
@@ -911,11 +949,11 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.expr_ctx_stack.enter(item_ctx);
 
     // Consume the number
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Consume `.`
     self.consume_md_if(
-      &mut children,
+      children,
       SKIP_NONE,
       |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some("."),
       TdDiagnosticKind::MissingSyntaxNode {
@@ -927,7 +965,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Require a space after `.`
     let after_dot = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
     if after_dot == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     } else if !matches!(after_dot, SyntaxKind::Newline | SyntaxKind::Eof) {
       self.emit_diagnostic(
         TdDiagnosticKind::MissingRequiredSpace {}.into_error(self.offset(), self.offset()),
@@ -950,8 +988,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
         {
           break;
         }
-        self.consume_md_multinewline_and_prefix(&mut children);
-        block_indent = self.consume_md_indent(&mut children);
+        self.consume_md_multinewline_and_prefix(children);
+        block_indent = self.consume_md_indent(children);
         let next = self.lex_ctx.peek_md(SKIP_NONE);
         if matches!(next.token.kind(), SyntaxKind::Newline | SyntaxKind::Eof) {
           break;
@@ -960,11 +998,11 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       let (block, early_exit) = self.parse_md_block_element(block_indent);
-      children.push(block);
+      self.children_arena.push(children, block);
       if early_exit.is_some_and(|ctx| ctx != item_ctx) {
         self.expr_ctx_stack.exit(item_ctx);
         return (
-          self.emit(SyntaxKind::MdOrderedListItem, &children),
+          self.emit_from(SyntaxKind::MdOrderedListItem, children),
           early_exit,
         );
       }
@@ -974,7 +1012,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(item_ctx);
-    (self.emit(SyntaxKind::MdOrderedListItem, &children), None)
+    (
+      self.emit_from(SyntaxKind::MdOrderedListItem, children),
+      None,
+    )
   }
 
   /// Parse a container block: `::: label ... :::`
@@ -995,11 +1036,11 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_container_block] Expected :::"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     // Consume `:::`
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Create context based on indentation
     let container_ctx = ExprCtx::MdContainerBlock { indent };
@@ -1007,7 +1048,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     // Consume optional space between `:::` and the label
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Require a label identifier (supports kebab-case like directory-index)
@@ -1019,26 +1060,26 @@ impl<S: Utf8Stream> ParseCtx<S> {
         .into_error(self.offset(), self.offset()),
       );
     } else {
-      self.consume_kebab_ident(&mut children);
+      self.consume_kebab_ident(children);
     }
 
     // Container props (`{key=value key=value}`)
     if self.lex_ctx.peek_md(SKIP_WS).token.kind() == SyntaxKind::LBrace {
       let (props, early_exit) = self.parse_container_prop_block();
-      children.push(props);
+      self.children_arena.push(children, props);
       if early_exit.is_some_and(|ctx| ctx != container_ctx) {
         self.expr_ctx_stack.exit(container_ctx);
         return (
-          self.emit(SyntaxKind::MdContainerBlock, &children),
+          self.emit_from(SyntaxKind::MdContainerBlock, children),
           early_exit,
         );
       }
       if early_exit == Some(container_ctx)
-        && let Some(ctx) = self.synchronize_container_block(&mut children)
+        && let Some(ctx) = self.synchronize_container_block(children)
       {
         self.expr_ctx_stack.exit(container_ctx);
         return (
-          self.emit(SyntaxKind::MdContainerBlock, &children),
+          self.emit_from(SyntaxKind::MdContainerBlock, children),
           Some(ctx),
         );
       }
@@ -1051,12 +1092,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if next.token.kind() == SyntaxKind::Newline || next.token.kind() == SyntaxKind::Eof {
         break;
       }
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Consume the newline after the label/title
     self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::Newline,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1096,25 +1137,28 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Parse slot
       let (slot, early_exit) = self.parse_container_slot();
-      children.push(slot);
+      self.children_arena.push(children, slot);
 
       // Not handler ctx, delegate
       if early_exit.is_some_and(|ctx| ctx != container_ctx) {
         self.expr_ctx_stack.exit(container_ctx);
         return (
-          self.emit(SyntaxKind::MdContainerBlock, &children),
+          self.emit_from(SyntaxKind::MdContainerBlock, children),
           early_exit,
         );
       } else if early_exit.is_some() {
-        let mut error_children = vec![];
-        let ctx = self.consume_or_delegate_md(container_ctx, &mut error_children); // Consume at least 1 token
-        if !error_children.is_empty() {
-          children.push(self.emit(SyntaxKind::Error, &error_children));
+        let error_children = self.children_arena.new_frame();
+        let ctx = self.consume_or_delegate_md(container_ctx, error_children); // Consume at least 1 token
+        if !self.children_arena.slice(error_children).is_empty() {
+          let node = self.emit_from(SyntaxKind::Error, error_children);
+          self.children_arena.push(children, node);
+        } else {
+          self.children_arena.finish(error_children);
         }
         if ctx.is_some() {
           self.expr_ctx_stack.exit(container_ctx);
           return (
-            self.emit(SyntaxKind::MdContainerBlock, &children),
+            self.emit_from(SyntaxKind::MdContainerBlock, children),
             early_exit,
           );
         }
@@ -1122,7 +1166,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Eat the newline after slot
       if self.lex_ctx.peek_md(SKIP_WS).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_WS);
+        self.advance_md(children, SKIP_WS);
       }
 
       let next = self
@@ -1131,18 +1175,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
       // Find slot separator after prefix
       if next.token.kind() == SyntaxKind::MdSymbol && next.token.text() == Some("===") {
         // Consume prefix
-        if !self.consume_md_prefix(&mut children) {
+        if !self.consume_md_prefix(children) {
           continue;
         }
 
-        let mut separator_children = vec![];
-        self.advance_md(&mut separator_children, SKIP_NONE); // Consume ===
+        let separator_children = self.children_arena.new_frame();
+        self.advance_md(separator_children, SKIP_NONE); // Consume ===
 
         // Consume Ident
         let start_offset = self.offset();
         let end_offset = start_offset + self.lex_ctx.peek_md(SKIP_WS).token.text_len();
         self.consume_md_if(
-          &mut separator_children,
+          separator_children,
           SKIP_WS,
           |token| token.kind() == SyntaxKind::Ident,
           TdDiagnosticKind::MissingSyntaxNode {
@@ -1152,46 +1196,48 @@ impl<S: Utf8Stream> ParseCtx<S> {
         );
 
         // Consume redundant tokens till end of line
-        let mut error_children = vec![];
+        let error_children = self.children_arena.new_frame();
         while !matches!(
           self.lex_ctx.peek_md(SKIP_WS).token.kind(),
           SyntaxKind::Newline | SyntaxKind::Eof
         ) {
           let start_offset = self.offset();
           let end_offset = start_offset + self.lex_ctx.peek_md(SKIP_WS).token.text_len();
-          self.advance_md(&mut error_children, SKIP_WS);
+          self.advance_md(error_children, SKIP_WS);
           self.emit_diagnostic(
             TdDiagnosticKind::UnexpectedContainerSlotSeparatorToken {}
               .into_error(start_offset, end_offset),
           )
         }
 
-        if !error_children.is_empty() {
-          let error_node = self.emit(SyntaxKind::Error, &error_children);
-          separator_children.push(error_node);
+        if !self.children_arena.slice(error_children).is_empty() {
+          let error_node = self.emit_from(SyntaxKind::Error, error_children);
+          self.children_arena.push(separator_children, error_node);
+        } else {
+          self.children_arena.finish(error_children);
         }
 
         // Consume the newline of the separator
         if self.lex_ctx.peek_md(SKIP_WS).token.kind() == SyntaxKind::Newline {
-          self.advance_md(&mut separator_children, SKIP_WS);
+          self.advance_md(separator_children, SKIP_WS);
         }
 
-        let separator = self.emit(SyntaxKind::MdContainerSlotSeparator, &separator_children);
-        children.push(separator);
+        let separator = self.emit_from(SyntaxKind::MdContainerSlotSeparator, separator_children);
+        self.children_arena.push(children, separator);
       }
     }
 
     // Consume newlines and prefix before the closing `:::`
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-      self.consume_md_multinewline_and_prefix(&mut children);
+      self.consume_md_multinewline_and_prefix(children);
     } else if !self.expr_ctx_stack.md_prefix_tokens().is_empty() {
       // The newline was already consumed by the slot loop; consume just the prefix
-      self.consume_md_prefix(&mut children);
+      self.consume_md_prefix(children);
     }
 
     // Consume closing `:::`
     self.consume_md_if(
-      &mut children,
+      children,
       SKIP_WS,
       |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some(":::"),
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1201,7 +1247,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     );
 
     self.expr_ctx_stack.exit(container_ctx);
-    (self.emit(SyntaxKind::MdContainerBlock, &children), None)
+    (self.emit_from(SyntaxKind::MdContainerBlock, children), None)
   }
 
   /// Parse [[[identifier {props}]]] as a self-closing container shorthand
@@ -1216,16 +1262,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_container_shorthand] Expected [[["
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     // Consume [[[
-    self.advance_md(&mut children, SKIP_NONE);
-    self.advance_md(&mut children, SKIP_NONE);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Drain whitespace between [[ and the label (e.g. [[ toc ]])
     while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Require a label identifier (supports kebab-case like directory-index)
@@ -1237,18 +1283,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
         .into_error(self.offset(), self.offset()),
       );
     } else {
-      self.consume_kebab_ident(&mut children);
+      self.consume_kebab_ident(children);
     }
 
     // Optional props block {key=value key="quoted string value"}
     if self.lex_ctx.peek_md(SKIP_WS).token.kind() == SyntaxKind::LBrace {
       let (props, _) = self.parse_container_prop_block();
-      children.push(props);
+      self.children_arena.push(children, props);
     }
 
     // Consume ]]] - skip whitespace before first ] to allow [[[ label ]]] spacing
     self.consume_md(
-      &mut children,
+      children,
       SKIP_WS,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1257,7 +1303,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .into_error(self.offset(), self.offset()),
     );
     self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1266,7 +1312,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .into_error(self.offset(), self.offset()),
     );
     self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1275,7 +1321,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .into_error(self.offset(), self.offset()),
     );
 
-    (self.emit(SyntaxKind::MdContainerShorthand, &children), None)
+    (
+      self.emit_from(SyntaxKind::MdContainerShorthand, children),
+      None,
+    )
   }
 
   #[inline]
@@ -1287,15 +1336,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_wiki_link] Expected [["
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     // Consume `[[`
-    self.advance_md(&mut children, SKIP_NONE);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Parse target: everything up to `|`, `]]`, newline or EOF
     // Target may contain `#` separating note name from fragment
-    let mut target_children = vec![];
+    let target_children = self.children_arena.new_frame();
     loop {
       let next = self.lex_ctx.peek_md(SKIP_NONE);
       match next.token.kind() {
@@ -1305,14 +1354,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
           if self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::RBracket {
             break;
           }
-          self.advance_md(&mut target_children, SKIP_NONE);
+          self.advance_md(target_children, SKIP_NONE);
         }
         _ => {
-          self.advance_md(&mut target_children, SKIP_NONE);
+          self.advance_md(target_children, SKIP_NONE);
         }
       }
     }
-    children.push(self.emit(SyntaxKind::MdWikiLinkTarget, &target_children));
+    let node = self.emit_from(SyntaxKind::MdWikiLinkTarget, target_children);
+    self.children_arena.push(children, node);
 
     // Parse optional display text after `|`
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
@@ -1325,9 +1375,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
         == "|"
     {
       // Consume `|`
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
 
-      let mut display_children = vec![];
+      let display_children = self.children_arena.new_frame();
       loop {
         let next = self.lex_ctx.peek_md(SKIP_NONE);
         match next.token.kind() {
@@ -1336,19 +1386,20 @@ impl<S: Utf8Stream> ParseCtx<S> {
             if self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::RBracket {
               break;
             }
-            self.advance_md(&mut display_children, SKIP_NONE);
+            self.advance_md(display_children, SKIP_NONE);
           }
           _ => {
-            self.advance_md(&mut display_children, SKIP_NONE);
+            self.advance_md(display_children, SKIP_NONE);
           }
         }
       }
-      children.push(self.emit(SyntaxKind::MdWikiLinkDisplay, &display_children));
+      let node = self.emit_from(SyntaxKind::MdWikiLinkDisplay, display_children);
+      self.children_arena.push(children, node);
     }
 
     // Consume `]]`
     self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1357,7 +1408,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .into_error(self.offset(), self.offset()),
     );
     self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1366,18 +1417,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .into_error(self.offset(), self.offset()),
     );
 
-    (self.emit(SyntaxKind::MdWikiLink, &children), None)
+    (self.emit_from(SyntaxKind::MdWikiLink, children), None)
   }
 
   /// Parse a block ID: `^blockid` (caret followed by `[a-zA-Z0-9-]+`)
   /// INVARIANT: `is_block_id_start(0)` must return true
   pub(in crate::syntax::parse) fn parse_block_id(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     // Consume `^`
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     // Consume the identifier part (letters, digits, hyphens)
-    self.consume_kebab_ident(&mut children);
-    (self.emit(SyntaxKind::MdBlockId, &children), None)
+    self.consume_kebab_ident(children);
+    (self.emit_from(SyntaxKind::MdBlockId, children), None)
   }
 
   /// Check whether a block ID (`^[a-zA-Z0-9-]+`) starts at the given offset.
@@ -1406,9 +1457,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on `:::` at matching indent, or EOF
-  fn synchronize_container_block(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
+  fn synchronize_container_block(&mut self, children: ScratchVec) -> Option<ExprCtx> {
     let current = self.expr_ctx_stack.current().unwrap();
-    let mut error_children = vec![];
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_WS);
       let is_closing =
@@ -1416,12 +1467,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if is_closing || peek.token.kind() == SyntaxKind::Eof {
         break None;
       }
-      if let Some(ctx) = self.consume_or_delegate_md(current, &mut error_children) {
+      if let Some(ctx) = self.consume_or_delegate_md(current, error_children) {
         break Some(ctx);
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -1436,12 +1490,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_container_prop_block] Expected {{",
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdContainerPropBlock);
 
     // Consume `{`
-    self.advance_md(&mut children, SKIP_WS);
+    self.advance_md(children, SKIP_WS);
 
     loop {
       // Consume all trivia
@@ -1453,7 +1507,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
         ) {
           break next;
         }
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
       };
 
       if matches!(
@@ -1465,21 +1519,20 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Look for possible key
       if !matches!(next_token.token.kind(), SyntaxKind::Ident) {
-        let mut error_children = vec![];
+        let error_children = self.children_arena.new_frame();
 
         let start_offset = self.offset();
 
-        let early_exit =
-          self.consume_or_delegate_md(ExprCtx::MdContainerPropBlock, &mut error_children);
+        let early_exit = self.consume_or_delegate_md(ExprCtx::MdContainerPropBlock, error_children);
 
         // No match, emit diagnostic
         self.emit_diagnostic(
           TdDiagnosticKind::UnexpectedContainerPropItem {}.into_error(start_offset, self.offset()),
         );
 
-        let error_node = self.emit(SyntaxKind::Error, &error_children);
+        let error_node = self.emit_from(SyntaxKind::Error, error_children);
 
-        children.push(error_node);
+        self.children_arena.push(children, error_node);
 
         if early_exit.is_some() {
           let start_offset = self.offset();
@@ -1490,7 +1543,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
           self.expr_ctx_stack.exit(ExprCtx::MdContainerPropBlock);
           return (
-            self.emit(SyntaxKind::MdContainerPropBlock, &children),
+            self.emit_from(SyntaxKind::MdContainerPropBlock, children),
             early_exit,
           );
         }
@@ -1498,16 +1551,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
 
       let (prop_item, early_exit) = self.parse_container_prop_item();
-      children.push(prop_item);
+      self.children_arena.push(children, prop_item);
 
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdContainerPropBlock) {
         self.expr_ctx_stack.exit(ExprCtx::MdContainerPropBlock);
         return (
-          self.emit(SyntaxKind::MdContainerPropBlock, &children),
+          self.emit_from(SyntaxKind::MdContainerPropBlock, children),
           early_exit,
         );
       } else if early_exit.is_some()
-        && let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdContainerPropBlock, &mut children)
+        && let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdContainerPropBlock, children)
       {
         let start_offset = self.offset();
         let end_offset = self.offset() + self.lex_ctx.peek_md(SKIP_WCN).token.text_len();
@@ -1517,7 +1570,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
         self.expr_ctx_stack.exit(ExprCtx::MdContainerPropBlock);
         return (
-          self.emit(SyntaxKind::MdContainerPropBlock, &children),
+          self.emit_from(SyntaxKind::MdContainerPropBlock, children),
           Some(ctx),
         );
       }
@@ -1526,7 +1579,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let start_offset = self.offset();
     let end_offset = self.offset() + self.lex_ctx.peek_md(SKIP_WCN).token.text_len();
     self.consume_md(
-      &mut children,
+      children,
       SKIP_WCN,
       SyntaxKind::RBrace,
       TdDiagnosticKind::UnclosedContainerPropBlock {}.into_error(start_offset, end_offset),
@@ -1534,7 +1587,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     self.expr_ctx_stack.exit(ExprCtx::MdContainerPropBlock);
 
-    (self.emit(SyntaxKind::MdContainerPropBlock, &children), None)
+    (
+      self.emit_from(SyntaxKind::MdContainerPropBlock, children),
+      None,
+    )
   }
 
   /// Parse a container prop item: `key=value`
@@ -1547,20 +1603,20 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_container_prop_item] Expected prop item",
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdContainerPropItem);
 
     // Consume identifier (supports kebab-case like col-span)
-    self.advance_md(&mut children, SKIP_WCN);
+    self.advance_md(children, SKIP_WCN);
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       if peek.token.kind() == SyntaxKind::MdSymbol
         && peek.token.text() == Some("-")
         && self.lex_ctx.peek_md_nth(1, SKIP_NONE).token.kind() == SyntaxKind::Ident
       {
-        self.advance_md(&mut children, SKIP_NONE); // -
-        self.advance_md(&mut children, SKIP_NONE); // ident
+        self.advance_md(children, SKIP_NONE); // -
+        self.advance_md(children, SKIP_NONE); // ident
       } else {
         break;
       }
@@ -1572,26 +1628,33 @@ impl<S: Utf8Stream> ParseCtx<S> {
     {
       self.expr_ctx_stack.exit(ExprCtx::MdContainerPropItem);
 
-      return (self.emit(SyntaxKind::MdContainerPropItem, &children), None); // It's ok to not have eq
+      return (
+        self.emit_from(SyntaxKind::MdContainerPropItem, children),
+        None,
+      ); // It's ok to not have eq
     }
 
-    self.advance_md(&mut children, SKIP_NONE); // Consume eq
+    self.advance_md(children, SKIP_NONE); // Consume eq
 
     // Enter prop_value_mode BEFORE peeking so the formula lexer handles full numbers (2.5, 1e3) as single tokens
     self.lex_ctx.enter_prop_value_mode();
-    children.push(self.parse_js_prop_value());
+    let node = self.parse_js_prop_value();
+    self.children_arena.push(children, node);
     self.lex_ctx.exit_prop_value_mode();
 
     self.expr_ctx_stack.exit(ExprCtx::MdContainerPropItem);
 
-    (self.emit(SyntaxKind::MdContainerPropItem, &children), None)
+    (
+      self.emit_from(SyntaxKind::MdContainerPropItem, children),
+      None,
+    )
   }
 
   /// Parse a container slot: `=== <name>\n<content>\n=== <name>`
   /// INVARIANT: Expect content to be next
   /// INVARIANT: It must not consume the ending newline (except if there is an EOF)
   pub(in crate::syntax::parse) fn parse_container_slot(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdContainerSlot);
 
@@ -1627,33 +1690,36 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Consume newline and prefix before parsing the next block element
       if next_kind == SyntaxKind::Newline {
-        if !self.consume_md_multinewline_and_prefix(&mut children) {
+        if !self.consume_md_multinewline_and_prefix(children) {
           break;
         }
       } else if !self.expr_ctx_stack.md_prefix_tokens().is_empty()
-        && !self.consume_md_prefix(&mut children)
+        && !self.consume_md_prefix(children)
       {
         break;
       }
 
       let (block, early_exit) = self.parse_md_block_element(0);
-      children.push(block);
+      self.children_arena.push(children, block);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdContainerSlot) {
         self.expr_ctx_stack.exit(ExprCtx::MdContainerSlot);
         return (
-          self.emit(SyntaxKind::MdContainerSlot, &children),
+          self.emit_from(SyntaxKind::MdContainerSlot, children),
           early_exit,
         );
       } else if early_exit.is_some()
-        && let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdContainerSlot, &mut children)
+        && let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdContainerSlot, children)
       {
         self.expr_ctx_stack.exit(ExprCtx::MdContainerSlot);
-        return (self.emit(SyntaxKind::MdContainerSlot, &children), Some(ctx));
+        return (
+          self.emit_from(SyntaxKind::MdContainerSlot, children),
+          Some(ctx),
+        );
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdContainerSlot);
-    (self.emit(SyntaxKind::MdContainerSlot, &children), None)
+    (self.emit_from(SyntaxKind::MdContainerSlot, children), None)
   }
 
   /// Parse a link: `[text](url)`
@@ -1664,12 +1730,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_link] Expected ["
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     // Consume `[`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::LBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1681,14 +1747,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdLink, &children), handler);
+      return (self.emit_from(SyntaxKind::MdLink, children), handler);
     }
 
     self.expr_ctx_stack.enter(ExprCtx::MdLinkText);
 
     // Parse link text as inline elements until `]`, Newline, or EOF
     // Links may not contain other links (CommonMark 6.3)
-    let mut alt_children = vec![];
+    let mut alt_children = self.children_arena.new_frame();
     loop {
       let next = self.lex_ctx.peek_md(SKIP_NONE);
       if matches!(
@@ -1700,28 +1766,35 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
       // Check if the current token starts an inline element (bold, italic, etc.) but exclude LBracket since links cannot nest
       if next.token.kind() != SyntaxKind::LBracket && self.is_md_inline_start() {
-        if !alt_children.is_empty() {
-          children.push(self.emit(SyntaxKind::MdText, &alt_children));
-          alt_children = vec![];
+        if !self.children_arena.slice(alt_children).is_empty() {
+          let node = self.emit_from(SyntaxKind::MdText, alt_children);
+          self.children_arena.push(children, node);
+        } else {
+          self.children_arena.finish(alt_children);
         }
         let (inline, early_exit) = self.parse_md_inline_element();
-        children.push(inline);
+        self.children_arena.push(children, inline);
         if let Some(ctx) = early_exit {
           self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-          return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
+          return (self.emit_from(SyntaxKind::MdLink, children), Some(ctx));
         }
+        alt_children = self.children_arena.new_frame();
         continue;
       }
 
       // Plain text token, respects context boundaries (stops at `]`)
-      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkText, &mut alt_children) {
-        children.push(self.emit(SyntaxKind::MdText, &alt_children));
+      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkText, alt_children) {
+        let node = self.emit_from(SyntaxKind::MdText, alt_children);
+        self.children_arena.push(children, node);
         self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-        return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
+        return (self.emit_from(SyntaxKind::MdLink, children), Some(ctx));
       }
     }
-    if !alt_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdText, &alt_children));
+    if !self.children_arena.slice(alt_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::MdText, alt_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(alt_children);
     }
     let is_unclosed = !matches!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
@@ -1731,12 +1804,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Hit newline or EOF before ]: treat the whole thing as plain text
     if is_unclosed {
       self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-      return (self.emit(SyntaxKind::MdText, &children), None);
+      return (self.emit_from(SyntaxKind::MdText, children), None);
     }
 
     // Consume `]`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1749,36 +1822,39 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdLink, &children), handler);
+      return (self.emit_from(SyntaxKind::MdLink, children), handler);
     }
 
     // `[text][label]` or `[label][]` -> reference-style link
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket {
-      self.advance_md(&mut children, SKIP_NONE);
-      let mut label_children = vec![];
+      self.advance_md(children, SKIP_NONE);
+      let label_children = self.children_arena.new_frame();
       while !matches!(
         self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
         SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
       ) {
-        self.advance_md(&mut label_children, SKIP_NONE);
+        self.advance_md(label_children, SKIP_NONE);
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::RBracket {
-        children.push(self.emit(SyntaxKind::MdLinkLabel, &label_children));
-        self.advance_md(&mut children, SKIP_NONE);
-        return (self.emit(SyntaxKind::MdReferenceLink, &children), None);
+        let node = self.emit_from(SyntaxKind::MdLinkLabel, label_children);
+        self.children_arena.push(children, node);
+        self.advance_md(children, SKIP_NONE);
+        return (self.emit_from(SyntaxKind::MdReferenceLink, children), None);
       }
-      children.extend(label_children);
-      return (self.emit(SyntaxKind::MdText, &children), None);
+      let items = self.children_arena.slice(label_children).to_vec();
+      self.children_arena.finish(label_children);
+      self.children_arena.extend(children, items);
+      return (self.emit_from(SyntaxKind::MdText, children), None);
     }
 
     // No `(` or `[` after `]` means this is just `[text]`, not a link
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() != SyntaxKind::LParen {
-      return (self.emit(SyntaxKind::MdText, &children), None);
+      return (self.emit_from(SyntaxKind::MdText, children), None);
     }
 
     // Consume `(`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::LParen,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1790,35 +1866,37 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdLink, &children), handler);
+      return (self.emit_from(SyntaxKind::MdLink, children), handler);
     }
 
     self.expr_ctx_stack.enter(ExprCtx::MdLinkUrl);
 
     // Consume URL tokens until `)`, quote (title start), Newline, or EOF
-    let mut url_children = vec![];
+    let url_children = self.children_arena.new_frame();
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       match peek.token.kind() {
         SyntaxKind::RParen | SyntaxKind::Newline | SyntaxKind::Eof => break,
         SyntaxKind::DqStrStart | SyntaxKind::SqStrStart => break, // title starts
         _ => {
-          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkUrl, &mut url_children) {
-            children.push(self.emit(SyntaxKind::MdText, &url_children));
+          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkUrl, url_children) {
+            let node = self.emit_from(SyntaxKind::MdText, url_children);
+            self.children_arena.push(children, node);
             self.expr_ctx_stack.exit(ExprCtx::MdLinkUrl);
-            return (self.emit(SyntaxKind::MdLink, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::MdLink, children), Some(ctx));
           }
         }
       }
     }
-    children.push(self.emit(SyntaxKind::MdText, &url_children));
+    let node = self.emit_from(SyntaxKind::MdText, url_children);
+    self.children_arena.push(children, node);
 
     // If a quoted title follows, parse it as a separate MdText node
-    self.parse_link_title(&mut children);
+    self.parse_link_title(children);
 
     // Consume `)`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RParen,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1831,10 +1909,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdLink, &children), handler);
+      return (self.emit_from(SyntaxKind::MdLink, children), handler);
     }
 
-    (self.emit(SyntaxKind::MdLink, &children), None)
+    (self.emit_from(SyntaxKind::MdLink, children), None)
   }
 
   /// Parse a media embed: `![alt](src)`
@@ -1856,12 +1934,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_media] Expected [ after !"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     // Consume `!`
     let ok = self.consume_md_if(
-      &mut children,
+      children,
       SKIP_NONE,
       |token| token.kind() == SyntaxKind::MdSymbol && token.text() == Some("!"),
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1873,12 +1951,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdMedia, &children), handler);
+      return (self.emit_from(SyntaxKind::MdMedia, children), handler);
     }
 
     // Consume `[`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::LBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1890,22 +1968,23 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdMedia, &children), handler);
+      return (self.emit_from(SyntaxKind::MdMedia, children), handler);
     }
 
     self.expr_ctx_stack.enter(ExprCtx::MdLinkText);
 
     // Collect alt text tokens until `]`, Newline, or EOF
-    let mut alt_children = vec![];
+    let alt_children = self.children_arena.new_frame();
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       match peek.token.kind() {
         SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof => break,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkText, &mut alt_children) {
-            children.push(self.emit(SyntaxKind::MdText, &alt_children));
+          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkText, alt_children) {
+            let node = self.emit_from(SyntaxKind::MdText, alt_children);
+            self.children_arena.push(children, node);
             self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-            return (self.emit(SyntaxKind::MdMedia, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::MdMedia, children), Some(ctx));
           }
         }
       }
@@ -1914,17 +1993,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
       self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
       SyntaxKind::RBracket
     );
-    children.push(self.emit(SyntaxKind::MdText, &alt_children));
+    let node = self.emit_from(SyntaxKind::MdText, alt_children);
+    self.children_arena.push(children, node);
 
     // Hit newline or EOF before ]: treat the whole thing as plain text
     if is_unclosed {
       self.expr_ctx_stack.exit(ExprCtx::MdLinkText);
-      return (self.emit(SyntaxKind::MdText, &children), None);
+      return (self.emit_from(SyntaxKind::MdText, children), None);
     }
 
     // Consume `]`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1937,12 +2017,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdMedia, &children), handler);
+      return (self.emit_from(SyntaxKind::MdMedia, children), handler);
     }
 
     // Consume `(`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::LParen,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1954,35 +2034,37 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdMedia, &children), handler);
+      return (self.emit_from(SyntaxKind::MdMedia, children), handler);
     }
 
     self.expr_ctx_stack.enter(ExprCtx::MdLinkUrl);
 
     // Consume URL tokens until `)`, quote (title start), Newline, or EOF
-    let mut url_children = vec![];
+    let url_children = self.children_arena.new_frame();
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       match peek.token.kind() {
         SyntaxKind::RParen | SyntaxKind::Newline | SyntaxKind::Eof => break,
         SyntaxKind::DqStrStart | SyntaxKind::SqStrStart => break, // title starts
         _ => {
-          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkUrl, &mut url_children) {
-            children.push(self.emit(SyntaxKind::MdText, &url_children));
+          if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdLinkUrl, url_children) {
+            let node = self.emit_from(SyntaxKind::MdText, url_children);
+            self.children_arena.push(children, node);
             self.expr_ctx_stack.exit(ExprCtx::MdLinkUrl);
-            return (self.emit(SyntaxKind::MdMedia, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::MdMedia, children), Some(ctx));
           }
         }
       }
     }
-    children.push(self.emit(SyntaxKind::MdText, &url_children));
+    let node = self.emit_from(SyntaxKind::MdText, url_children);
+    self.children_arena.push(children, node);
 
     // If a quoted title follows, parse it as a separate MdText node
-    self.parse_link_title(&mut children);
+    self.parse_link_title(children);
 
     // Consume `)`
     let ok = self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RParen,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -1995,15 +2077,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let handler = self
         .expr_ctx_stack
         .find_handler(&self.lex_ctx.peek_md(SKIP_NONE).token);
-      return (self.emit(SyntaxKind::MdMedia, &children), handler);
+      return (self.emit_from(SyntaxKind::MdMedia, children), handler);
     }
 
-    (self.emit(SyntaxKind::MdMedia, &children), None)
+    (self.emit_from(SyntaxKind::MdMedia, children), None)
   }
 
   /// Parse an optional quoted title inside a link/media `(url "title")`
   /// Consumes `"title"` or `'title'` and emits the content as an MdText node
-  fn parse_link_title(&mut self, children: &mut Vec<GreenNode>) {
+  fn parse_link_title(&mut self, children: ScratchVec) {
     let peek = self.lex_ctx.peek_md(SKIP_NONE);
     let (_, end_kind) = match peek.token.kind() {
       SyntaxKind::DqStrStart => (SyntaxKind::DqStrStart, SyntaxKind::DqStrEnd),
@@ -2015,18 +2097,19 @@ impl<S: Utf8Stream> ParseCtx<S> {
     self.advance_md(children, SKIP_NONE);
 
     // Collect title content tokens until closing quote, `)`, Newline, or EOF
-    let mut title_children = vec![];
+    let title_children = self.children_arena.new_frame();
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       match peek.token.kind() {
         kind if kind == end_kind => break,
         SyntaxKind::RParen | SyntaxKind::Newline | SyntaxKind::Eof => break,
         _ => {
-          self.advance_md(&mut title_children, SKIP_NONE);
+          self.advance_md(title_children, SKIP_NONE);
         }
       }
     }
-    children.push(self.emit(SyntaxKind::MdText, &title_children));
+    let node = self.emit_from(SyntaxKind::MdText, title_children);
+    self.children_arena.push(children, node);
 
     // Consume closing quote if present
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == end_kind {
@@ -2051,49 +2134,49 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_bold] Expected opening **"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     self.expr_ctx_stack.enter(ExprCtx::MdBold);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "**" {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         break;
       }
-      if self.should_end_inline_element(&mut children) {
+      if self.should_end_inline_element(children) {
         self.emit_diagnostic(
           TdDiagnosticKind::UnclosedBold {}.into_error(open_offset, self.offset()),
         );
         break;
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         continue;
       }
       let (inline, early_exit) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdBold) {
         self.expr_ctx_stack.exit(ExprCtx::MdBold);
-        return (self.emit(SyntaxKind::MdBold, &children), early_exit);
+        return (self.emit_from(SyntaxKind::MdBold, children), early_exit);
       }
       if early_exit == Some(ExprCtx::MdBold)
-        && let Some(ctx) = self.synchronize_bold(&mut children)
+        && let Some(ctx) = self.synchronize_bold(children)
       {
         self.expr_ctx_stack.exit(ExprCtx::MdBold);
-        return (self.emit(SyntaxKind::MdBold, &children), Some(ctx));
+        return (self.emit_from(SyntaxKind::MdBold, children), Some(ctx));
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdBold);
-    (self.emit(SyntaxKind::MdBold, &children), None)
+    (self.emit_from(SyntaxKind::MdBold, children), None)
   }
 
   // Stop on `**`, EOF, or end of inline element
-  fn synchronize_bold(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_bold(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       let is_closing = peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some("**");
@@ -2103,12 +2186,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       {
         break None;
       }
-      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdBold, &mut error_children) {
+      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdBold, error_children) {
         break Some(ctx);
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -2130,18 +2216,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
     } else {
       ExprCtx::MdItalicUnderscore
     };
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     self.expr_ctx_stack.enter(ctx);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol
         && (text == "*" || text == "_")
       {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         if text != opening {
           self.emit_diagnostic(
             TdDiagnosticKind::MismatchedItalicDelimiter {}.into_error(open_offset, self.offset()),
@@ -2149,46 +2235,45 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         break;
       }
-      if self.should_end_inline_element(&mut children) {
+      if self.should_end_inline_element(children) {
         self.emit_diagnostic(
           TdDiagnosticKind::UnclosedItalic {}.into_error(open_offset, self.offset()),
         );
         break;
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         continue;
       }
       let (inline, early_exit) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
       if early_exit.is_some_and(|handler_ctx| handler_ctx != ctx) {
         self.expr_ctx_stack.exit(ctx);
-        return (self.emit(SyntaxKind::MdItalic, &children), early_exit);
+        return (self.emit_from(SyntaxKind::MdItalic, children), early_exit);
       }
       if early_exit == Some(ctx)
-        && let Some(propagate) = self.synchronize_italic(&opening, &mut children)
+        && let Some(propagate) = self.synchronize_italic(&opening, children)
       {
         self.expr_ctx_stack.exit(ctx);
-        return (self.emit(SyntaxKind::MdItalic, &children), Some(propagate));
+        return (
+          self.emit_from(SyntaxKind::MdItalic, children),
+          Some(propagate),
+        );
       }
     }
 
     self.expr_ctx_stack.exit(ctx);
-    (self.emit(SyntaxKind::MdItalic, &children), None)
+    (self.emit_from(SyntaxKind::MdItalic, children), None)
   }
 
   // Stop on `*`/`_` matching `opening`, EOF, or end of inline element
-  fn synchronize_italic(
-    &mut self,
-    opening: &str,
-    children: &mut Vec<GreenNode>,
-  ) -> Option<ExprCtx> {
+  fn synchronize_italic(&mut self, opening: &str, children: ScratchVec) -> Option<ExprCtx> {
     let ctx = if opening == "*" {
       ExprCtx::MdItalicStar
     } else {
       ExprCtx::MdItalicUnderscore
     };
-    let mut error_children = vec![];
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       let text: String = peek.token.chars().collect();
@@ -2199,12 +2284,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       {
         break None;
       }
-      if let Some(propagate) = self.consume_or_delegate_md(ctx, &mut error_children) {
+      if let Some(propagate) = self.consume_or_delegate_md(ctx, error_children) {
         break Some(propagate);
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -2226,49 +2314,55 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_bold_italic] Expected opening ***"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     self.expr_ctx_stack.enter(ExprCtx::MdBoldItalic);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "***" {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         break;
       }
-      if self.should_end_inline_element(&mut children) {
+      if self.should_end_inline_element(children) {
         self.emit_diagnostic(
           TdDiagnosticKind::UnclosedBoldItalic {}.into_error(open_offset, self.offset()),
         );
         break;
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         continue;
       }
       let (inline, early_exit) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdBoldItalic) {
         self.expr_ctx_stack.exit(ExprCtx::MdBoldItalic);
-        return (self.emit(SyntaxKind::MdBoldItalic, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdBoldItalic, children),
+          early_exit,
+        );
       }
       if early_exit == Some(ExprCtx::MdBoldItalic)
-        && let Some(ctx) = self.synchronize_bold_italic(&mut children)
+        && let Some(ctx) = self.synchronize_bold_italic(children)
       {
         self.expr_ctx_stack.exit(ExprCtx::MdBoldItalic);
-        return (self.emit(SyntaxKind::MdBoldItalic, &children), Some(ctx));
+        return (
+          self.emit_from(SyntaxKind::MdBoldItalic, children),
+          Some(ctx),
+        );
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdBoldItalic);
-    (self.emit(SyntaxKind::MdBoldItalic, &children), None)
+    (self.emit_from(SyntaxKind::MdBoldItalic, children), None)
   }
 
   // Stop on `***`, EOF, or end of inline element
-  fn synchronize_bold_italic(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_bold_italic(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       let is_closing =
@@ -2279,12 +2373,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       {
         break None;
       }
-      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdBoldItalic, &mut error_children) {
+      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdBoldItalic, error_children) {
         break Some(ctx);
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -2306,52 +2403,55 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_strikethrough] Expected opening ~~"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     self.expr_ctx_stack.enter(ExprCtx::MdStrikethrough);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "~~" {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         break;
       }
-      if self.should_end_inline_element(&mut children) {
+      if self.should_end_inline_element(children) {
         self.emit_diagnostic(
           TdDiagnosticKind::UnclosedStrikethrough {}.into_error(open_offset, self.offset()),
         );
         break;
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         continue;
       }
       let (inline, early_exit) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdStrikethrough) {
         self.expr_ctx_stack.exit(ExprCtx::MdStrikethrough);
         return (
-          self.emit(SyntaxKind::MdStrikethrough, &children),
+          self.emit_from(SyntaxKind::MdStrikethrough, children),
           early_exit,
         );
       }
       if early_exit == Some(ExprCtx::MdStrikethrough)
-        && let Some(ctx) = self.synchronize_strikethrough(&mut children)
+        && let Some(ctx) = self.synchronize_strikethrough(children)
       {
         self.expr_ctx_stack.exit(ExprCtx::MdStrikethrough);
-        return (self.emit(SyntaxKind::MdStrikethrough, &children), Some(ctx));
+        return (
+          self.emit_from(SyntaxKind::MdStrikethrough, children),
+          Some(ctx),
+        );
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdStrikethrough);
-    (self.emit(SyntaxKind::MdStrikethrough, &children), None)
+    (self.emit_from(SyntaxKind::MdStrikethrough, children), None)
   }
 
   // Stop on `~~`, EOF, or end of inline element
-  fn synchronize_strikethrough(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_strikethrough(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
       let is_closing = peek.token.kind() == SyntaxKind::MdSymbol && peek.token.text() == Some("~~");
@@ -2361,13 +2461,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       {
         break None;
       }
-      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdStrikethrough, &mut error_children)
-      {
+      if let Some(ctx) = self.consume_or_delegate_md(ExprCtx::MdStrikethrough, error_children) {
         break Some(ctx);
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -2405,21 +2507,21 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   pub(in crate::syntax::parse) fn parse_footnote_ref(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     // Consume [
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     // Consume ^
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     // Consume label tokens (Ident, MdNumber, hyphens) until ]
     while !matches!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
       SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
     ) {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
     // Consume ]
     self.consume_md(
-      &mut children,
+      children,
       SKIP_NONE,
       SyntaxKind::RBracket,
       TdDiagnosticKind::MissingSyntaxNode {
@@ -2427,80 +2529,83 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       .into_error(self.offset(), self.offset()),
     );
-    (self.emit(SyntaxKind::MdFootnoteRef, &children), None)
+    (self.emit_from(SyntaxKind::MdFootnoteRef, children), None)
   }
 
   pub(in crate::syntax::parse) fn parse_highlight(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     // Enter highlight context and consume opening `==`
     self.expr_ctx_stack.enter(ExprCtx::MdHighlight);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       // Closing `==`
       let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "==" {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         break;
       }
       // Stop at block/EOF boundary if unclosed
-      if self.should_end_inline_element(&mut children) {
+      if self.should_end_inline_element(children) {
         self.emit_diagnostic(
           TdDiagnosticKind::UnclosedHighlight {}.into_error(open_offset, self.offset()),
         );
         break;
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         continue;
       }
       // Parse nested inline content
       let (inline, early_exit) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdHighlight) {
         self.expr_ctx_stack.exit(ExprCtx::MdHighlight);
-        return (self.emit(SyntaxKind::MdHighlight, &children), early_exit);
+        return (
+          self.emit_from(SyntaxKind::MdHighlight, children),
+          early_exit,
+        );
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdHighlight);
-    (self.emit(SyntaxKind::MdHighlight, &children), None)
+    (self.emit_from(SyntaxKind::MdHighlight, children), None)
   }
 
   pub(in crate::syntax::parse) fn parse_comment(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     let open_offset = self.offset();
 
     // Enter comment context and consume opening `%%`
     self.expr_ctx_stack.enter(ExprCtx::MdComment);
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     loop {
       // Closing `%%`
       let text: String = self.lex_ctx.peek_md(SKIP_NONE).token.chars().collect();
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol && text == "%%" {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         break;
       }
       // Stop at block/EOF boundary if unclosed
-      if self.should_end_inline_element(&mut children) {
+      if self.should_end_inline_element(children) {
         self.emit_diagnostic(
           TdDiagnosticKind::UnclosedComment {}.into_error(open_offset, self.offset()),
         );
         break;
       }
       if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Newline {
-        self.advance_md(&mut children, SKIP_NONE);
+        self.advance_md(children, SKIP_NONE);
         continue;
       }
       // Comments consume tokens as raw text, no inline parsing
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdComment);
-    (self.emit(SyntaxKind::MdComment, &children), None)
+    (self.emit_from(SyntaxKind::MdComment, children), None)
   }
 
   // Parse a link reference definition (`[label]: url "title"`)
@@ -2509,26 +2614,28 @@ impl<S: Utf8Stream> ParseCtx<S> {
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::LBracket,
       "[ParseCtx::parse_link_reference_definition] Expected ["
     );
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     // `[label]:`
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     let label_children = self.collect_md_tokens_while(|kind| {
       !matches!(
         kind,
         SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
       )
     });
-    children.push(self.emit(SyntaxKind::MdLinkLabel, &label_children));
+    let node = self.emit(SyntaxKind::MdLinkLabel, &label_children);
+    self.children_arena.push(children, node);
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::RBracket {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::MdSymbol {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // URL
-    children.extend(self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace));
+    let ws = self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace);
+    self.children_arena.extend(children, ws);
     let url_children = self.collect_md_tokens_while(|kind| {
       !matches!(
         kind,
@@ -2536,23 +2643,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
       )
     });
     if !url_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdText, &url_children));
+      let node = self.emit(SyntaxKind::MdText, &url_children);
+      self.children_arena.push(children, node);
     }
 
     // Optional title
     let title_ws = self.collect_md_tokens_while(|kind| kind == SyntaxKind::Whitespace);
     let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
     if !title_ws.is_empty() && !matches!(next_kind, SyntaxKind::Newline | SyntaxKind::Eof) {
-      children.extend(title_ws);
+      self.children_arena.extend(children, title_ws);
       let title_children =
         self.collect_md_tokens_while(|kind| !matches!(kind, SyntaxKind::Newline | SyntaxKind::Eof));
       if !title_children.is_empty() {
-        children.push(self.emit(SyntaxKind::MdText, &title_children));
+        let node = self.emit(SyntaxKind::MdText, &title_children);
+        self.children_arena.push(children, node);
       }
     }
 
     (
-      self.emit(SyntaxKind::MdLinkReferenceDefinition, &children),
+      self.emit_from(SyntaxKind::MdLinkReferenceDefinition, children),
       None,
     )
   }
@@ -2561,7 +2670,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Consumes leading and trailing spaces
   pub(in crate::syntax::parse) fn parse_text(&mut self) -> (GreenNode, Option<ExprCtx>) {
     let in_table_cell = self.expr_ctx_stack.current() == Some(ExprCtx::MdTableCell);
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     loop {
       let next = self.lex_ctx.peek_md(SKIP_NONE);
@@ -2577,47 +2686,47 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if self.is_md_inline_start() {
         break;
       }
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
-    (self.emit(SyntaxKind::MdText, &children), None)
+    (self.emit_from(SyntaxKind::MdText, children), None)
   }
 
   // Obsidian callout: > [!type] optional title, followed by > prefixed body lines
   fn parse_obsidian_callout(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::MdBlockQuote);
 
     // Consume `>`
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Consume optional space after `>`
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Consume [!type] - the [ ! ident ] tokens
-    self.advance_md(&mut children, SKIP_NONE); // [
-    self.advance_md(&mut children, SKIP_NONE); // !
+    self.advance_md(children, SKIP_NONE); // [
+    self.advance_md(children, SKIP_NONE); // !
     // Consume kebab-case callout type (e.g. "note", "warning")
-    self.consume_kebab_ident(&mut children);
-    self.advance_md(&mut children, SKIP_NONE); // ]
+    self.consume_kebab_ident(children);
+    self.advance_md(children, SKIP_NONE); // ]
 
     // Consume optional whitespace + title text on the same line
     if self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
     // Consume any remaining title text until newline
     while !matches!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
       SyntaxKind::Newline | SyntaxKind::Eof
     ) {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Parse remaining blockquote body as container content
-    let mut slot_children = vec![];
+    let slot_children = self.children_arena.new_frame();
     loop {
       let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
       if next_kind == SyntaxKind::Eof {
@@ -2627,20 +2736,23 @@ impl<S: Utf8Stream> ParseCtx<S> {
         if self.peek_md_newline_and_prefix(MD_PREFIX_LAX).is_none() {
           break;
         }
-        self.consume_md_newline_and_prefix(&mut slot_children);
+        self.consume_md_newline_and_prefix(slot_children);
         continue;
       }
 
       let (block, early_exit) = self.parse_md_block_element(0);
-      slot_children.push(block);
+      self.children_arena.push(slot_children, block);
       if early_exit.is_some_and(|ctx| ctx != ExprCtx::MdBlockQuote) {
         // Wrap slot children into a MdContainerSlot
-        if !slot_children.is_empty() {
-          children.push(self.emit(SyntaxKind::MdContainerSlot, &slot_children));
+        if !self.children_arena.slice(slot_children).is_empty() {
+          let node = self.emit_from(SyntaxKind::MdContainerSlot, slot_children);
+          self.children_arena.push(children, node);
+        } else {
+          self.children_arena.finish(slot_children);
         }
         self.expr_ctx_stack.exit(ExprCtx::MdBlockQuote);
         return (
-          self.emit(SyntaxKind::MdContainerBlock, &children),
+          self.emit_from(SyntaxKind::MdContainerBlock, children),
           early_exit,
         );
       }
@@ -2649,35 +2761,38 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
     }
 
-    if !slot_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdContainerSlot, &slot_children));
+    if !self.children_arena.slice(slot_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::MdContainerSlot, slot_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(slot_children);
     }
 
     self.expr_ctx_stack.exit(ExprCtx::MdBlockQuote);
-    (self.emit(SyntaxKind::MdContainerBlock, &children), None)
+    (self.emit_from(SyntaxKind::MdContainerBlock, children), None)
   }
 
   fn parse_footnote_definition(&mut self) -> (GreenNode, Option<ExprCtx>) {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     // Consume [
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     // Consume ^
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     // Consume label tokens until ]
     while !matches!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind(),
       SyntaxKind::RBracket | SyntaxKind::Newline | SyntaxKind::Eof
     ) {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
     // Consume ]
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
     // Consume :
-    self.advance_md(&mut children, SKIP_NONE);
+    self.advance_md(children, SKIP_NONE);
 
     // Skip whitespace after :
     while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
-      self.advance_md(&mut children, SKIP_NONE);
+      self.advance_md(children, SKIP_NONE);
     }
 
     // Consume the rest of the line as inline content
@@ -2687,15 +2802,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
         break;
       }
       let (inline, _) = self.parse_md_inline_element();
-      children.push(inline);
+      self.children_arena.push(children, inline);
     }
 
-    (self.emit(SyntaxKind::MdFootnoteDefinition, &children), None)
+    (
+      self.emit_from(SyntaxKind::MdFootnoteDefinition, children),
+      None,
+    )
   }
 
   // Consume a kebab-case identifier (e.g. directory-index)
   // Advances through Ident, MdSymbol("-"), Ident sequences
-  fn consume_kebab_ident(&mut self, children: &mut Vec<GreenNode>) {
+  fn consume_kebab_ident(&mut self, children: ScratchVec) {
     self.advance_md(children, SKIP_NONE);
     loop {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
@@ -2712,7 +2830,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Consume the expected prefix on the next line
-  fn consume_md_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
+  fn consume_md_prefix(&mut self, children: ScratchVec) -> bool {
     debug_assert!(
       self.lex_ctx.peek_md(SKIP_NONE).token.kind() != SyntaxKind::Newline,
       "[ParseCtx::consume_md_prefix] Should be at line start, not sitting on a Newline"
@@ -2723,7 +2841,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       return true;
     }
 
-    let mut prefix_children = vec![]; // Collect children for MdPrefix node
+    let prefix_children = self.children_arena.new_frame(); // Collect children for MdPrefix node
 
     for expected_prefix_token in &expected_prefix_tokens {
       let peek = self.lex_ctx.peek_md(SKIP_NONE);
@@ -2746,36 +2864,42 @@ impl<S: Utf8Stream> ParseCtx<S> {
         );
 
         // Consume the prefix into a prefix node
-        if !prefix_children.is_empty() {
-          children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
+        if !self.children_arena.slice(prefix_children).is_empty() {
+          let node = self.emit_from(SyntaxKind::MdPrefix, prefix_children);
+          self.children_arena.push(children, node);
+        } else {
+          self.children_arena.finish(prefix_children);
         }
         return false;
       }
 
-      self.advance_md(&mut prefix_children, SKIP_NONE);
+      self.advance_md(prefix_children, SKIP_NONE);
     }
 
     // Consume the prefix into a prefix node
-    if !prefix_children.is_empty() {
-      children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
+    if !self.children_arena.slice(prefix_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::MdPrefix, prefix_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(prefix_children);
     }
     true
   }
 
-  fn consume_md_whitespace(&mut self, children: &mut Vec<GreenNode>) {
+  fn consume_md_whitespace(&mut self, children: ScratchVec) {
     while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
       self.advance_md(children, SKIP_NONE);
     }
   }
 
   // Consume a newline and the expected prefix on the next line
-  fn consume_md_newline_and_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
+  fn consume_md_newline_and_prefix(&mut self, children: ScratchVec) -> bool {
     self.advance_md(children, SKIP_WS);
     self.consume_md_prefix(children)
   }
 
   // Consume one or more newlines (blank lines) and the expected prefix
-  fn consume_md_multinewline_and_prefix(&mut self, children: &mut Vec<GreenNode>) -> bool {
+  fn consume_md_multinewline_and_prefix(&mut self, children: ScratchVec) -> bool {
     self.advance_md(children, SKIP_NONE);
     loop {
       let kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
@@ -2796,11 +2920,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
         // If it's a newline, it's a blank line
         if after_nth_token == SyntaxKind::Newline {
-          let mut prefix_children = vec![];
+          let prefix_children = self.children_arena.new_frame();
           for _ in 0..past_prefix {
-            self.advance_md(&mut prefix_children, SKIP_NONE);
+            self.advance_md(prefix_children, SKIP_NONE);
           }
-          children.push(self.emit(SyntaxKind::MdPrefix, &prefix_children));
+          let node = self.emit_from(SyntaxKind::MdPrefix, prefix_children);
+          self.children_arena.push(children, node);
           self.advance_md(children, SKIP_NONE);
           continue;
         }
@@ -2815,7 +2940,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   fn consume_or_delegate_md(
     &mut self,
     current: ExprCtx,
-    error_children: &mut Vec<GreenNode>,
+    error_children: ScratchVec,
   ) -> Option<ExprCtx> {
     let handler = self
       .expr_ctx_stack
@@ -2829,7 +2954,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   /// Whether the current inline element should end due to EOF or a line boundary
   /// Consumes the newline and prefix if present
-  fn should_end_inline_element(&mut self, children: &mut Vec<GreenNode>) -> bool {
+  fn should_end_inline_element(&mut self, children: ScratchVec) -> bool {
     let next_kind = self.lex_ctx.peek_md(SKIP_NONE).token.kind();
     if next_kind == SyntaxKind::Eof {
       return true;
@@ -2900,7 +3025,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Consume leading whitespace tokens and return the count
-  fn consume_md_indent(&mut self, children: &mut Vec<GreenNode>) -> usize {
+  fn consume_md_indent(&mut self, children: ScratchVec) -> usize {
     let mut count: usize = 0;
     while self.lex_ctx.peek_md(SKIP_NONE).token.kind() == SyntaxKind::Whitespace {
       self.advance_md(children, SKIP_NONE);
@@ -3096,11 +3221,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   fn collect_md_tokens_while(&mut self, predicate: impl Fn(SyntaxKind) -> bool) -> Vec<GreenNode> {
-    let mut collected = vec![];
+    let collected = self.children_arena.new_frame();
     while predicate(self.lex_ctx.peek_md(SKIP_NONE).token.kind()) {
-      self.advance_md(&mut collected, SKIP_NONE);
+      self.advance_md(collected, SKIP_NONE);
     }
-    collected
+    let result = self.children_arena.slice(collected).to_vec();
+    self.children_arena.finish(collected);
+    result
   }
 
   fn is_ordered_list_start(&mut self, skip: usize) -> bool {

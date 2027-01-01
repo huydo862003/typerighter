@@ -1,6 +1,7 @@
 //! YAML parsing for frontmatter (--- delimited) and bare documents (EOF terminated)
 
 use crate::syntax::diagnostic::*;
+use typedown_types::scratch_arena::ScratchVec;
 use typedown_types::stream::Utf8Stream;
 
 use super::constants::*;
@@ -20,25 +21,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_yaml_frontmatter] Lex mode must be YamlFrontmatter"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     // Check if the file starts with --- before lexing anything
     if !self.lex_ctx.has_frontmatter_start() {
-      return self.emit(SyntaxKind::YamlFrontmatter, &children);
+      return self.emit_from(SyntaxKind::YamlFrontmatter, children);
     }
 
     // Consume opening ---
-    self.advance_yaml(&mut children, SKIP_INDENT);
+    self.advance_yaml(children, SKIP_INDENT);
 
     // Expect newline after opening ---
     self.expect_end_of_line(
-      &mut children,
+      children,
       TdDiagnosticKind::UnexpectedTokensOnFrontmatterMarkerLine {}
         .into_error(self.offset(), self.offset()),
     );
 
     // Parse body
-    let early_exit = self.parse_yaml_frontmatter_body(&mut children);
+    let early_exit = self.parse_yaml_frontmatter_body(children);
 
     if let Some(ctx) = early_exit
       && ctx != ExprCtx::YamlFrontmatter
@@ -54,7 +55,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     let start_offset = self.offset();
     self.consume_yaml_if(
-      &mut children,
+      children,
       SKIP_NEWLINE | SKIP_WS | SKIP_INDENT,
       |token| token.kind() == SyntaxKind::YamlOp && token.text() == Some("---"),
       TdDiagnosticKind::MissingFrontmatterMarker {}.into_error(start_offset, start_offset),
@@ -62,25 +63,26 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
     // Expect newline after closing ---
     self.expect_end_of_line(
-      &mut children,
+      children,
       TdDiagnosticKind::UnexpectedTokensOnFrontmatterMarkerLine {}
         .into_error(self.offset(), self.offset()),
     );
 
-    self.emit(SyntaxKind::YamlFrontmatter, &children)
+    self.emit_from(SyntaxKind::YamlFrontmatter, children)
   }
 
   /* YAML frontmatter body */
   // Expects --- delimiters, ends on --- or EOF
   pub(in crate::syntax::parse) fn parse_yaml_frontmatter_body(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
   ) -> Option<ExprCtx> {
     self.expr_ctx_stack.enter(ExprCtx::YamlFrontmatter);
 
     let early_exit = if !self.should_end_yaml_frontmatter() {
-      let (mapping, early_exit) = self.parse_block_mapping_lit(vec![], 0);
-      children.push(mapping);
+      let frame = self.children_arena.new_frame();
+      let (mapping, early_exit) = self.parse_block_mapping_lit(frame, 0);
+      self.children_arena.push(children, mapping);
       early_exit
     } else {
       None
@@ -92,18 +94,19 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   // Bare YAML document, ends on EOF only
   pub(in crate::syntax::parse) fn parse_yaml_document_body(&mut self) -> GreenNode {
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     self.expr_ctx_stack.enter(ExprCtx::YamlFrontmatter);
 
     if !self.should_end_yaml_document() {
-      let (mapping, _) = self.parse_block_mapping_lit(vec![], 0);
-      children.push(mapping);
+      let frame = self.children_arena.new_frame();
+      let (mapping, _) = self.parse_block_mapping_lit(frame, 0);
+      self.children_arena.push(children, mapping);
     }
 
     self.expr_ctx_stack.exit(ExprCtx::YamlFrontmatter);
 
-    self.emit(SyntaxKind::YamlFrontmatter, &children)
+    self.emit_from(SyntaxKind::YamlFrontmatter, children)
   }
 }
 

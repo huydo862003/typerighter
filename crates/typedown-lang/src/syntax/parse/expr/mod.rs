@@ -2,6 +2,7 @@
 
 use crate::syntax::diagnostic::*;
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::scratch_arena::ScratchVec;
 use typedown_types::stream::Utf8Stream;
 
 use super::constants::*;
@@ -20,13 +21,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let mode = self.lex_ctx.mode();
 
     // Consume all leading whitespaces and comments
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     loop {
       let peek = self.lex_ctx.peek_yaml(SKIP_NONE);
       match peek.token.kind() {
         SyntaxKind::Whitespace | SyntaxKind::YamlComment => {
           let result = self.lex_ctx.lex();
-          children.push(GreenNode::from_token(result.token));
+          self
+            .children_arena
+            .push(children, GreenNode::from_token(result.token));
         }
         _ => break,
       }
@@ -96,7 +99,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Formula expressions: Pratt-parsed expressions that follow most programming language rules
   pub(in crate::syntax::parse) fn parse_formula_expr(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     self.pratt_parse_expr(0, children, block_indent)
@@ -105,7 +108,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   fn pratt_parse_expr(
     &mut self,
     min_bp: u8,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -115,18 +118,18 @@ impl<S: Utf8Stream> ParseCtx<S> {
     let (mut lhs, early_exit) = if peek.token.kind() == SyntaxKind::YamlOp {
       let op_text: String = peek.token.chars().collect();
       if let Some(((), right_bp)) = children_binding_power(&op_text) {
-        let mut children = children;
         // Consume the children operator
-        self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+        self.advance(children, self.formula_expr_skip_flags(), mode);
         // Parse operand with the children's right binding power
-        let (operand, exit) = self.pratt_parse_expr(right_bp, vec![], block_indent);
-        children.push(operand);
+        let frame = self.children_arena.new_frame();
+        let (operand, exit) = self.pratt_parse_expr(right_bp, frame, block_indent);
+        self.children_arena.push(children, operand);
         let kind = if op_text == "->" {
           SyntaxKind::ClosureExpr
         } else {
           SyntaxKind::PrefixExpr
         };
-        (self.emit(kind, &children), exit)
+        (self.emit_from(kind, children), exit)
       } else {
         // Not a children op, parse as primary
         self.parse_primary_expr(children, block_indent)
@@ -198,9 +201,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
         if left_bp < min_bp {
           break;
         }
-        let mut children = vec![lhs];
-        self.advance(&mut children, self.formula_expr_skip_flags(), mode);
-        lhs = self.emit(SyntaxKind::PostfixExpr, &children);
+        let children = self.children_arena.new_frame();
+        self.children_arena.push(children, lhs);
+        self.advance(children, self.formula_expr_skip_flags(), mode);
+        lhs = self.emit_from(SyntaxKind::PostfixExpr, children);
         continue;
       }
 
@@ -209,42 +213,51 @@ impl<S: Utf8Stream> ParseCtx<S> {
         if left_bp < min_bp {
           break;
         }
-        let mut children = vec![lhs];
+        let children = self.children_arena.new_frame();
+        self.children_arena.push(children, lhs);
         // Consume the infix operator
-        self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+        self.advance(children, self.formula_expr_skip_flags(), mode);
         // Parse right-hand side
-        let (rhs, exit) = self.pratt_parse_expr(right_bp, vec![], block_indent);
-        children.push(rhs);
+        let frame = self.children_arena.new_frame();
+        let (rhs, exit) = self.pratt_parse_expr(right_bp, frame, block_indent);
+        self.children_arena.push(children, rhs);
 
         // Special handling for closure
         if op_text == "->" {
-          let lhs_kind = children[0].kind();
+          let lhs_kind = self.children_arena.slice(children)[0].kind();
           match lhs_kind {
             // Single-param (x) parses as ParenExpr, convert for consistent closure AST
             SyntaxKind::ParenExpr => {
               // FIXME: This is prone to breakage should children structure changes a bit
-              let node = children[0].as_node().unwrap();
-              children[0] = self.emit(SyntaxKind::ParamListExpr, node.children());
-              self.validate_param_list(&children[0]);
+              let node = self.children_arena.slice(children)[0]
+                .as_node()
+                .unwrap()
+                .clone();
+              let param_list = self.emit(SyntaxKind::ParamListExpr, node.children());
+              self.children_arena.slice_mut(children)[0] = param_list.clone();
+              self.validate_param_list(&param_list);
             }
             // (a, b) or () already parsed as ParamListExpr
             SyntaxKind::ParamListExpr => {
-              self.validate_param_list(&children[0]);
+              let param_list = self.children_arena.slice(children)[0].clone();
+              self.validate_param_list(&param_list);
             }
             // Bare identifier like `x -> x + 1`
             SyntaxKind::IdentLit => {}
             // Anything else is invalid
             _ => {
-              self.diagnostics.push(
-                TdDiagnosticKind::InvalidClosureParams {}
-                  .into_error(self.offset() - children[0].text_len(), self.offset()),
-              );
+              self
+                .diagnostics
+                .push(TdDiagnosticKind::InvalidClosureParams {}.into_error(
+                  self.offset() - self.children_arena.slice(children)[0].text_len(),
+                  self.offset(),
+                ));
             }
           }
 
-          lhs = self.emit(SyntaxKind::ClosureExpr, &children);
+          lhs = self.emit_from(SyntaxKind::ClosureExpr, children);
         } else {
-          lhs = self.emit(SyntaxKind::BinaryExpr, &children);
+          lhs = self.emit_from(SyntaxKind::BinaryExpr, children);
         }
         if exit.is_some() {
           return (lhs, exit);
@@ -277,23 +290,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_call_expr] Expected next token to be LParen"
     );
 
-    let mut children = vec![callee];
+    let children = self.children_arena.new_frame();
+    self.children_arena.push(children, callee);
     self.expr_ctx_stack.enter(ExprCtx::Call);
 
     // Consume `(`
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+    self.advance(children, self.formula_expr_skip_flags(), mode);
 
     // Check for empty args `()`
     let peek = self.lex_ctx.peek(SKIP_WCN, mode);
     if peek.token.kind() == SyntaxKind::RParen {
-      self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+      self.advance(children, SKIP_ALL_TRIVIA, mode);
       self.expr_ctx_stack.exit(ExprCtx::Call);
-      return (self.emit(SyntaxKind::CallExpr, &children), None);
+      return (self.emit_from(SyntaxKind::CallExpr, children), None);
     }
 
     // Parse first argument (formula expression, not full YAML expr)
-    let (arg, early_exit) = self.parse_formula_expr(vec![], block_indent);
-    children.push(arg);
+    let frame = self.children_arena.new_frame();
+    let (arg, early_exit) = self.parse_formula_expr(frame, block_indent);
+    self.children_arena.push(children, arg);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::Call) {
       self.diagnostics.push(
         TdDiagnosticKind::MissingSyntaxNode {
@@ -302,7 +317,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
         .into_error(self.offset(), self.offset()),
       );
       self.expr_ctx_stack.exit(ExprCtx::Call);
-      return (self.emit(SyntaxKind::CallExpr, &children), early_exit);
+      return (self.emit_from(SyntaxKind::CallExpr, children), early_exit);
     }
 
     // Parse remaining arguments
@@ -310,21 +325,22 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
       match peek.token.kind() {
         SyntaxKind::RParen => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
           break;
         }
         SyntaxKind::Comma => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
 
           // Trailing comma before `)` is allowed
           let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
           if peek.token.kind() == SyntaxKind::RParen {
-            self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+            self.advance(children, SKIP_ALL_TRIVIA, mode);
             break;
           }
 
-          let (arg, early_exit) = self.parse_formula_expr(vec![], block_indent);
-          children.push(arg);
+          let frame = self.children_arena.new_frame();
+          let (arg, early_exit) = self.parse_formula_expr(frame, block_indent);
+          self.children_arena.push(children, arg);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::Call) {
             self.diagnostics.push(
               TdDiagnosticKind::MissingSyntaxNode {
@@ -333,7 +349,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
               .into_error(self.offset(), self.offset()),
             );
             self.expr_ctx_stack.exit(ExprCtx::Call);
-            return (self.emit(SyntaxKind::CallExpr, &children), early_exit);
+            return (self.emit_from(SyntaxKind::CallExpr, children), early_exit);
           }
         }
         SyntaxKind::Eof => {
@@ -355,36 +371,39 @@ impl<S: Utf8Stream> ParseCtx<S> {
               .into_error(self.offset(), self.offset()),
             );
             self.expr_ctx_stack.exit(ExprCtx::Call);
-            return (self.emit(SyntaxKind::CallExpr, &children), handler);
+            return (self.emit_from(SyntaxKind::CallExpr, children), handler);
           }
-          if let Some(ctx) = self.synchronize_call_expr(&mut children) {
+          if let Some(ctx) = self.synchronize_call_expr(children) {
             self.expr_ctx_stack.exit(ExprCtx::Call);
-            return (self.emit(SyntaxKind::CallExpr, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::CallExpr, children), Some(ctx));
           }
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::Call);
-    (self.emit(SyntaxKind::CallExpr, &children), None)
+    (self.emit_from(SyntaxKind::CallExpr, children), None)
   }
 
   // Stop on Comma and RParen
-  fn synchronize_call_expr(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_call_expr(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
         SyntaxKind::Comma | SyntaxKind::RParen | SyntaxKind::Eof => break None,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate(ExprCtx::Call, &mut error_children) {
+          if let Some(ctx) = self.consume_or_delegate(ExprCtx::Call, error_children) {
             break Some(ctx);
           }
         }
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -407,26 +426,27 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_index_expr] Expected next token to be LBracket"
     );
 
-    let mut children = vec![target];
+    let children = self.children_arena.new_frame();
+    self.children_arena.push(children, target);
     self.expr_ctx_stack.enter(ExprCtx::Index);
 
     // Consume `[`
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+    self.advance(children, self.formula_expr_skip_flags(), mode);
 
     // Check for empty index `[]`
     let peek = self.lex_ctx.peek(SKIP_WCN, mode);
     if peek.token.kind() == SyntaxKind::RBracket {
-      self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+      self.advance(children, SKIP_ALL_TRIVIA, mode);
       self.expr_ctx_stack.exit(ExprCtx::Index);
-      return (self.emit(SyntaxKind::IndexExpr, &children), None);
+      return (self.emit_from(SyntaxKind::IndexExpr, children), None);
     }
 
     // Parse first index
     let (index, early_exit) = self.parse_expr(block_indent);
-    children.push(index);
+    self.children_arena.push(children, index);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::Index) {
       self.expr_ctx_stack.exit(ExprCtx::Index);
-      return (self.emit(SyntaxKind::IndexExpr, &children), early_exit);
+      return (self.emit_from(SyntaxKind::IndexExpr, children), early_exit);
     }
 
     // Parse remaining indices
@@ -434,24 +454,24 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
       match peek.token.kind() {
         SyntaxKind::RBracket => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
           break;
         }
         SyntaxKind::Comma => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
 
           // Trailing comma before `]` is allowed
           let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
           if peek.token.kind() == SyntaxKind::RBracket {
-            self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+            self.advance(children, SKIP_ALL_TRIVIA, mode);
             break;
           }
 
           let (index, early_exit) = self.parse_expr(block_indent);
-          children.push(index);
+          self.children_arena.push(children, index);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::Index) {
             self.expr_ctx_stack.exit(ExprCtx::Index);
-            return (self.emit(SyntaxKind::IndexExpr, &children), early_exit);
+            return (self.emit_from(SyntaxKind::IndexExpr, children), early_exit);
           }
         }
         SyntaxKind::Eof => {
@@ -467,36 +487,39 @@ impl<S: Utf8Stream> ParseCtx<S> {
           let handler = self.expr_ctx_stack.find_handler(&peek.token);
           if handler.is_some_and(|ctx| ctx != ExprCtx::Index) {
             self.expr_ctx_stack.exit(ExprCtx::Index);
-            return (self.emit(SyntaxKind::IndexExpr, &children), handler);
+            return (self.emit_from(SyntaxKind::IndexExpr, children), handler);
           }
-          if let Some(ctx) = self.synchronize_index_expr(&mut children) {
+          if let Some(ctx) = self.synchronize_index_expr(children) {
             self.expr_ctx_stack.exit(ExprCtx::Index);
-            return (self.emit(SyntaxKind::IndexExpr, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::IndexExpr, children), Some(ctx));
           }
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::Index);
-    (self.emit(SyntaxKind::IndexExpr, &children), None)
+    (self.emit_from(SyntaxKind::IndexExpr, children), None)
   }
 
   // Stop on Comma and RBracket
-  fn synchronize_index_expr(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_index_expr(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
         SyntaxKind::Comma | SyntaxKind::RBracket | SyntaxKind::Eof => break None,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate(ExprCtx::Index, &mut error_children) {
+          if let Some(ctx) = self.consume_or_delegate(ExprCtx::Index, error_children) {
             break Some(ctx);
           }
         }
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -504,7 +527,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a primary expression (an operand): literal, ident, paren, etc
   pub(in crate::syntax::parse) fn parse_primary_expr(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -531,20 +554,20 @@ impl<S: Utf8Stream> ParseCtx<S> {
             }
             .into_error(self.offset(), self.offset()),
           );
-          (self.emit(SyntaxKind::PrimaryExpr, &children), handler)
+          (self.emit_from(SyntaxKind::PrimaryExpr, children), handler)
         } else {
           // No one can handle it: consume as error
-          let mut children = children;
-          self.advance(&mut children, self.formula_expr_skip_flags(), mode);
-          let bad = children.pop().unwrap();
-          children.push(self.emit(SyntaxKind::Error, &[bad]));
+          self.advance(children, self.formula_expr_skip_flags(), mode);
+          let bad = self.children_arena.pop(children).unwrap();
+          let node = self.emit(SyntaxKind::Error, &[bad]);
+          self.children_arena.push(children, node);
           self.diagnostics.push(
             TdDiagnosticKind::MissingSyntaxNode {
               expected: SyntaxKind::PrimaryExpr,
             }
             .into_error(self.offset(), self.offset()),
           );
-          (self.emit(SyntaxKind::PrimaryExpr, &children), None)
+          (self.emit_from(SyntaxKind::PrimaryExpr, children), None)
         }
       }
     }
@@ -554,7 +577,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// If empty `()` or comma-separated `(a, b)`, emits ParamListExpr instead
   pub(in crate::syntax::parse) fn parse_paren_expr(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     debug_assert!(
@@ -567,13 +590,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_paren_expr] Expected next token to be LParen"
     );
     let mode = self.lex_ctx.mode();
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::Paren);
 
     // Consume `(`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_ALL_TRIVIA,
       mode,
       SyntaxKind::LParen,
@@ -586,18 +608,19 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Empty parens `()` -> ParamListExpr
     let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
     if peek.token.kind() == SyntaxKind::RParen {
-      self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+      self.advance(children, SKIP_ALL_TRIVIA, mode);
       self.expr_ctx_stack.exit(ExprCtx::Paren);
-      return (self.emit(SyntaxKind::ParamListExpr, &children), None);
+      return (self.emit_from(SyntaxKind::ParamListExpr, children), None);
     }
 
     // Parse first inner expression
-    let (inner, early_exit) = self.parse_formula_expr(vec![], block_indent);
-    children.push(inner);
+    let frame = self.children_arena.new_frame();
+    let (inner, early_exit) = self.parse_formula_expr(frame, block_indent);
+    self.children_arena.push(children, inner);
 
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::Paren) {
       self.expr_ctx_stack.exit(ExprCtx::Paren);
-      return (self.emit(SyntaxKind::ParenExpr, &children), early_exit);
+      return (self.emit_from(SyntaxKind::ParenExpr, children), early_exit);
     }
 
     // Comma after first expression -> switch to ParamListExpr
@@ -609,7 +632,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Consume `)`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_ALL_TRIVIA,
       mode,
       SyntaxKind::RParen,
@@ -620,14 +643,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
     );
 
     self.expr_ctx_stack.exit(ExprCtx::Paren);
-    (self.emit(SyntaxKind::ParenExpr, &children), None)
+    (self.emit_from(SyntaxKind::ParenExpr, children), None)
   }
 
   /// Continue parsing a param list after `(first,` has been seen
   /// children already contains `(` and the first expression
   fn parse_param_list_rest(
     &mut self,
-    mut children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -637,26 +660,27 @@ impl<S: Utf8Stream> ParseCtx<S> {
       let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
       match peek.token.kind() {
         SyntaxKind::RParen => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
           closed = true;
           break;
         }
         SyntaxKind::Comma => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
 
           // Trailing comma before `)` is allowed
           let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
           if peek.token.kind() == SyntaxKind::RParen {
-            self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+            self.advance(children, SKIP_ALL_TRIVIA, mode);
             closed = true;
             break;
           }
 
-          let (param, early_exit) = self.parse_formula_expr(vec![], block_indent);
-          children.push(param);
+          let frame = self.children_arena.new_frame();
+          let (param, early_exit) = self.parse_formula_expr(frame, block_indent);
+          self.children_arena.push(children, param);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::Paren) {
             self.expr_ctx_stack.exit(ExprCtx::Paren);
-            let node = self.emit(SyntaxKind::ParamListExpr, &children);
+            let node = self.emit_from(SyntaxKind::ParamListExpr, children);
             self.diagnostics.push(
               TdDiagnosticKind::UnclosedParamList {}
                 .into_error(self.offset() - node.text_len(), self.offset()),
@@ -671,7 +695,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
           let handler = self.expr_ctx_stack.find_handler(&peek.token);
           if handler.is_some_and(|ctx| ctx != ExprCtx::Paren) {
             self.expr_ctx_stack.exit(ExprCtx::Paren);
-            let node = self.emit(SyntaxKind::ParamListExpr, &children);
+            let node = self.emit_from(SyntaxKind::ParamListExpr, children);
             self.diagnostics.push(
               TdDiagnosticKind::UnclosedParamList {}
                 .into_error(self.offset() - node.text_len(), self.offset()),
@@ -679,22 +703,28 @@ impl<S: Utf8Stream> ParseCtx<S> {
             return (node, handler);
           }
           // Consume unexpected token as error
-          let mut error_children = vec![];
-          self.advance(&mut error_children, SKIP_ALL_TRIVIA, mode);
-          children.push(self.emit(SyntaxKind::Error, &error_children));
+          let error_children = self.children_arena.new_frame();
+          self.advance(error_children, SKIP_ALL_TRIVIA, mode);
+          let node = self.emit_from(SyntaxKind::Error, error_children);
+          self.children_arena.push(children, node);
         }
       }
     }
 
     if !closed {
-      let total_len: usize = children.iter().map(|child| child.text_len()).sum();
+      let total_len: usize = self
+        .children_arena
+        .slice(children)
+        .iter()
+        .map(|child| child.text_len())
+        .sum();
       self.diagnostics.push(
         TdDiagnosticKind::UnclosedParamList {}.into_error(self.offset() - total_len, self.offset()),
       );
     }
 
     self.expr_ctx_stack.exit(ExprCtx::Paren);
-    (self.emit(SyntaxKind::ParamListExpr, &children), None)
+    (self.emit_from(SyntaxKind::ParamListExpr, children), None)
   }
 
   // Check that all non-trivia, non-delimiter children in a ParamListExpr are identifiers
@@ -727,7 +757,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a flow list literal: `[expr, expr, ...]`
   pub(in crate::syntax::parse) fn parse_list_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let outer_skip = self.formula_expr_skip_flags()
@@ -747,13 +777,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
     );
 
     let mode = self.lex_ctx.mode();
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::List);
 
     // Consume `[`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       outer_skip,
       mode,
       SyntaxKind::LBracket,
@@ -766,17 +795,17 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Check for empty list `[]`
     let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
     if peek.token.kind() == SyntaxKind::RBracket {
-      self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+      self.advance(children, SKIP_ALL_TRIVIA, mode);
       self.expr_ctx_stack.exit(ExprCtx::List);
-      return (self.emit(SyntaxKind::ListLit, &children), None);
+      return (self.emit_from(SyntaxKind::ListLit, children), None);
     }
 
     // Parse first item (no leading comma)
     let (item, early_exit) = self.parse_list_item(block_indent);
-    children.push(item);
+    self.children_arena.push(children, item);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::List) {
       self.expr_ctx_stack.exit(ExprCtx::List);
-      return (self.emit(SyntaxKind::ListLit, &children), early_exit);
+      return (self.emit_from(SyntaxKind::ListLit, children), early_exit);
     }
 
     // Parse remaining items
@@ -785,25 +814,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
       match peek.token.kind() {
         // End of list
         SyntaxKind::RBracket => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
           break;
         }
         // Separator: expect another item
         SyntaxKind::Comma => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
 
           // Trailing comma before `]` is allowed
           let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
           if peek.token.kind() == SyntaxKind::RBracket {
-            self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+            self.advance(children, SKIP_ALL_TRIVIA, mode);
             break;
           }
 
           let (item, early_exit) = self.parse_list_item(block_indent);
-          children.push(item);
+          self.children_arena.push(children, item);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::List) {
             self.expr_ctx_stack.exit(ExprCtx::List);
-            return (self.emit(SyntaxKind::ListLit, &children), early_exit);
+            return (self.emit_from(SyntaxKind::ListLit, children), early_exit);
           }
         }
         // EOF
@@ -828,19 +857,19 @@ impl<S: Utf8Stream> ParseCtx<S> {
             );
             // Outer context should handle this token
             self.expr_ctx_stack.exit(ExprCtx::List);
-            return (self.emit(SyntaxKind::ListLit, &children), handler);
+            return (self.emit_from(SyntaxKind::ListLit, children), handler);
           }
           // Current context or no handler: synchronize
-          if let Some(ctx) = self.synchronize_list_lit(&mut children) {
+          if let Some(ctx) = self.synchronize_list_lit(children) {
             self.expr_ctx_stack.exit(ExprCtx::List);
-            return (self.emit(SyntaxKind::ListLit, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::ListLit, children), Some(ctx));
           }
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::List);
-    (self.emit(SyntaxKind::ListLit, &children), None)
+    (self.emit_from(SyntaxKind::ListLit, children), None)
   }
 
   fn parse_list_item(&mut self, block_indent: usize) -> (GreenNode, Option<ExprCtx>) {
@@ -849,21 +878,24 @@ impl<S: Utf8Stream> ParseCtx<S> {
   }
 
   // Stop on Comma and RBracket
-  fn synchronize_list_lit(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_list_lit(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
         SyntaxKind::Comma | SyntaxKind::RBracket | SyntaxKind::Eof => break None,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate(ExprCtx::List, &mut error_children) {
+          if let Some(ctx) = self.consume_or_delegate(ExprCtx::List, error_children) {
             break Some(ctx);
           }
         }
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
@@ -871,16 +903,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a block expression (sequence or mapping) after a newline
   pub(in crate::syntax::parse) fn parse_block_seq_or_mapping(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = children;
 
     // Consume indent
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_WCN,
       mode,
       SyntaxKind::YamlIndent,
@@ -904,19 +935,21 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// INVARIANT: Next token must be - followed by a whitespace
   pub(in crate::syntax::parse) fn parse_inline_block_seq_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::BlockSeq);
 
     // Parse first item on the current line
     let (item, early_exit) = self.parse_block_seq_item(block_indent);
-    children.push(item);
+    self.children_arena.push(children, item);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
       self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-      return (self.emit(SyntaxKind::YamlSequence, &children), early_exit);
+      return (
+        self.emit_from(SyntaxKind::YamlSequence, children),
+        early_exit,
+      );
     }
 
     // Check for continuation items on indented lines
@@ -925,7 +958,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .peek(SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
     if peek.token.kind() == SyntaxKind::YamlIndent {
       // Consume indent and parse remaining items like block_seq_lit
-      self.advance(&mut children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
+      self.advance(children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
       loop {
         let peek = self
           .lex_ctx
@@ -936,25 +969,31 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         match peek.token.kind() {
           SyntaxKind::YamlIndent => {
-            self.advance(&mut children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
+            self.advance(children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
           }
           SyntaxKind::YamlOp if peek.token.text() == Some("-") => {
             let (item, early_exit) = self.parse_block_seq_item(block_indent);
-            children.push(item);
+            self.children_arena.push(children, item);
             if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
               self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-              return (self.emit(SyntaxKind::YamlSequence, &children), early_exit);
+              return (
+                self.emit_from(SyntaxKind::YamlSequence, children),
+                early_exit,
+              );
             }
           }
           _ => {
             let handler = self.expr_ctx_stack.find_handler(&peek.token);
             if handler.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
               self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-              return (self.emit(SyntaxKind::YamlSequence, &children), handler);
+              return (self.emit_from(SyntaxKind::YamlSequence, children), handler);
             }
-            if let Some(ctx) = self.synchronize_block_seq(&mut children) {
+            if let Some(ctx) = self.synchronize_block_seq(children) {
               self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-              return (self.emit(SyntaxKind::YamlSequence, &children), Some(ctx));
+              return (
+                self.emit_from(SyntaxKind::YamlSequence, children),
+                Some(ctx),
+              );
             }
           }
         }
@@ -962,16 +1001,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-    (self.emit(SyntaxKind::YamlSequence, &children), None)
+    (self.emit_from(SyntaxKind::YamlSequence, children), None)
   }
 
   pub(in crate::syntax::parse) fn parse_block_seq_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::BlockSeq);
 
     // Parse items
@@ -985,48 +1023,54 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       match peek.token.kind() {
         SyntaxKind::YamlIndent => {
-          self.advance(&mut children, SKIP_WCN, mode);
+          self.advance(children, SKIP_WCN, mode);
         }
         SyntaxKind::YamlOp if peek.token.text() == Some("-") => {
           let (item, early_exit) = self.parse_block_seq_item(block_indent);
-          children.push(item);
+          self.children_arena.push(children, item);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
             self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-            return (self.emit(SyntaxKind::YamlSequence, &children), early_exit);
+            return (
+              self.emit_from(SyntaxKind::YamlSequence, children),
+              early_exit,
+            );
           }
         }
         _ => {
           let handler = self.expr_ctx_stack.find_handler(&peek.token);
           if handler.is_some_and(|ctx| ctx != ExprCtx::BlockSeq) {
             self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-            return (self.emit(SyntaxKind::YamlSequence, &children), handler);
+            return (self.emit_from(SyntaxKind::YamlSequence, children), handler);
           }
-          if let Some(ctx) = self.synchronize_block_seq(&mut children) {
+          if let Some(ctx) = self.synchronize_block_seq(children) {
             self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-            return (self.emit(SyntaxKind::YamlSequence, &children), Some(ctx));
+            return (
+              self.emit_from(SyntaxKind::YamlSequence, children),
+              Some(ctx),
+            );
           }
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::BlockSeq);
-    (self.emit(SyntaxKind::YamlSequence, &children), None)
+    (self.emit_from(SyntaxKind::YamlSequence, children), None)
   }
 
   /// Parse a single block sequence item: `- expr`
   fn parse_block_seq_item(&mut self, block_indent: usize) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     // Consume `-`
-    self.advance(&mut children, SKIP_WCN, mode);
+    self.advance(children, SKIP_WCN, mode);
 
     // Parse the value expression
     let (value, early_exit) = self.parse_expr(block_indent);
-    children.push(value);
+    self.children_arena.push(children, value);
 
     (
-      self.emit(SyntaxKind::YamlSequenceItem, &children),
+      self.emit_from(SyntaxKind::YamlSequenceItem, children),
       early_exit,
     )
   }
@@ -1034,7 +1078,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a flow mapping literal: `{key: value, ...}`
   pub(in crate::syntax::parse) fn parse_dict_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let outer_skip = self.formula_expr_skip_flags()
@@ -1054,13 +1098,12 @@ impl<S: Utf8Stream> ParseCtx<S> {
     );
 
     let mode = self.lex_ctx.mode();
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::Dict);
 
     // Consume `{`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       outer_skip,
       mode,
       SyntaxKind::LBrace,
@@ -1073,17 +1116,17 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Check for empty mapping `{}`
     let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
     if peek.token.kind() == SyntaxKind::RBrace {
-      self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+      self.advance(children, SKIP_ALL_TRIVIA, mode);
       self.expr_ctx_stack.exit(ExprCtx::Dict);
-      return (self.emit(SyntaxKind::DictLit, &children), None);
+      return (self.emit_from(SyntaxKind::DictLit, children), None);
     }
 
     // Parse first entry
     let (entry, early_exit) = self.parse_dict_entry_lit(block_indent);
-    children.push(entry);
+    self.children_arena.push(children, entry);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::Dict) {
       self.expr_ctx_stack.exit(ExprCtx::Dict);
-      return (self.emit(SyntaxKind::DictLit, &children), early_exit);
+      return (self.emit_from(SyntaxKind::DictLit, children), early_exit);
     }
 
     // Parse remaining entries
@@ -1092,25 +1135,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
       match peek.token.kind() {
         // End of mapping
         SyntaxKind::RBrace => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
           break;
         }
         // Separator: expect another entry
         SyntaxKind::Comma => {
-          self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+          self.advance(children, SKIP_ALL_TRIVIA, mode);
 
           // Trailing comma before `}` is allowed
           let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
           if peek.token.kind() == SyntaxKind::RBrace {
-            self.advance(&mut children, SKIP_ALL_TRIVIA, mode);
+            self.advance(children, SKIP_ALL_TRIVIA, mode);
             break;
           }
 
           let (entry, early_exit) = self.parse_dict_entry_lit(block_indent);
-          children.push(entry);
+          self.children_arena.push(children, entry);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::Dict) {
             self.expr_ctx_stack.exit(ExprCtx::Dict);
-            return (self.emit(SyntaxKind::DictLit, &children), early_exit);
+            return (self.emit_from(SyntaxKind::DictLit, children), early_exit);
           }
         }
         // EOF
@@ -1134,24 +1177,24 @@ impl<S: Utf8Stream> ParseCtx<S> {
               .into_error(self.offset(), self.offset()),
             );
             self.expr_ctx_stack.exit(ExprCtx::Dict);
-            return (self.emit(SyntaxKind::DictLit, &children), handler);
+            return (self.emit_from(SyntaxKind::DictLit, children), handler);
           }
-          if let Some(ctx) = self.synchronize_dict_lit(&mut children) {
+          if let Some(ctx) = self.synchronize_dict_lit(children) {
             self.expr_ctx_stack.exit(ExprCtx::Dict);
-            return (self.emit(SyntaxKind::DictLit, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::DictLit, children), Some(ctx));
           }
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::Dict);
-    (self.emit(SyntaxKind::DictLit, &children), None)
+    (self.emit_from(SyntaxKind::DictLit, children), None)
   }
 
   /// Parse a single mapping entry: `key: value`
   fn parse_dict_entry_lit(&mut self, block_indent: usize) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
 
     let peek = self.lex_ctx.peek(SKIP_ALL_TRIVIA, mode);
 
@@ -1164,12 +1207,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
         .into_error(self.offset(), self.offset()),
       );
       // Emit empty MappingEntryKey as error
-      children.push(self.emit(SyntaxKind::DictEntryKey, &[]));
+      let node = self.emit(SyntaxKind::DictEntryKey, &[]);
+      self.children_arena.push(children, node);
     } else {
       // Key (required to be an identifier)
       let offset = self.offset();
       self.consume(
-        &mut children,
+        children,
         SKIP_ALL_TRIVIA,
         mode,
         SyntaxKind::Ident,
@@ -1178,14 +1222,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         .into_error(offset, self.offset()),
       );
-      let key_token = children.pop().unwrap();
-      children.push(self.emit(SyntaxKind::DictEntryKey, &[key_token]));
+      let key_token = self.children_arena.pop(children).unwrap();
+      let node = self.emit(SyntaxKind::DictEntryKey, &[key_token]);
+      self.children_arena.push(children, node);
     }
 
     // Colon
     let peek = self.lex_ctx.peek(SKIP_WS, mode);
     if peek.token.kind() == SyntaxKind::Colon {
-      self.advance(&mut children, SKIP_WS, mode);
+      self.advance(children, SKIP_WS, mode);
     } else {
       // Missing colon: emit diagnostic but continue to parse value
       self.diagnostics.push(
@@ -1207,61 +1252,69 @@ impl<S: Utf8Stream> ParseCtx<S> {
           }
           .into_error(self.offset(), self.offset()),
         );
-        children.push(self.emit(SyntaxKind::DictEntryValue, &[]));
-        (self.emit(SyntaxKind::DictEntry, &children), None)
+        let node = self.emit(SyntaxKind::DictEntryValue, &[]);
+        self.children_arena.push(children, node);
+        (self.emit_from(SyntaxKind::DictEntry, children), None)
       }
       _ => {
         let (value_expr, early_exit) = self.parse_expr(block_indent);
-        children.push(self.emit(SyntaxKind::DictEntryValue, &[value_expr]));
-        (self.emit(SyntaxKind::DictEntry, &children), early_exit)
+        let node = self.emit(SyntaxKind::DictEntryValue, &[value_expr]);
+        self.children_arena.push(children, node);
+        (self.emit_from(SyntaxKind::DictEntry, children), early_exit)
       }
     }
   }
 
   // Stop on Comma and RBrace
-  fn synchronize_dict_lit(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_dict_lit(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
         SyntaxKind::Comma | SyntaxKind::RBrace | SyntaxKind::Eof => break None,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate(ExprCtx::Dict, &mut error_children) {
+          if let Some(ctx) = self.consume_or_delegate(ExprCtx::Dict, error_children) {
             break Some(ctx);
           }
         }
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
 
   // Stop on `-` (YamlOp), dedentation, Newline, Eof
-  fn synchronize_block_seq(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_block_seq(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
         SyntaxKind::YamlIndent | SyntaxKind::Newline | SyntaxKind::Eof => break None,
         SyntaxKind::YamlOp if peek.token.text() == Some("-") => break None,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate(ExprCtx::BlockSeq, &mut error_children) {
+          if let Some(ctx) = self.consume_or_delegate(ExprCtx::BlockSeq, error_children) {
             break Some(ctx);
           }
         }
       }
     };
-    if !error_children.is_empty() {
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+    if !self.children_arena.slice(error_children).is_empty() {
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
+    } else {
+      self.children_arena.finish(error_children);
     }
     result
   }
 
   // Stop on Ident, Colon, Dedentation, Newline, Eof
-  fn synchronize_block_mapping(&mut self, children: &mut Vec<GreenNode>) -> Option<ExprCtx> {
-    let mut error_children = vec![];
+  fn synchronize_block_mapping(&mut self, children: ScratchVec) -> Option<ExprCtx> {
+    let error_children = self.children_arena.new_frame();
     let result = loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
       match peek.token.kind() {
@@ -1271,22 +1324,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
         | SyntaxKind::Newline
         | SyntaxKind::Eof => break None,
         _ => {
-          if let Some(ctx) = self.consume_or_delegate(ExprCtx::BlockMap, &mut error_children) {
+          if let Some(ctx) = self.consume_or_delegate(ExprCtx::BlockMap, error_children) {
             break Some(ctx);
           }
         }
       }
     };
-    if !error_children.is_empty() {
+    if !self.children_arena.slice(error_children).is_empty() {
       let offset = self.lex_ctx.offset();
-      let len = error_children
+      let len = self
+        .children_arena
+        .slice(error_children)
         .iter()
         .map(|child| child.text_len())
         .sum::<usize>();
       self
         .diagnostics
         .push(TdDiagnosticKind::UnexpectedToken {}.into_error(offset - len, offset));
-      children.push(self.emit(SyntaxKind::Error, &error_children));
+      let node = self.emit_from(SyntaxKind::Error, error_children);
+      self.children_arena.push(children, node);
     }
     result
   }
@@ -1294,7 +1350,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a literal block string: `|` followed by indented content
   pub(in crate::syntax::parse) fn parse_literal_block_string_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1306,15 +1362,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_literal_block_string_lit] Expected next token to be `|`"
     );
 
-    let mut children = children;
-
     // Consume `|`
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+    self.advance(children, self.formula_expr_skip_flags(), mode);
 
     // Expect newline after `|`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_WS | SKIP_COMMENT,
       mode,
       SyntaxKind::Newline,
@@ -1327,7 +1381,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Expect indent
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_NONE,
       mode,
       SyntaxKind::YamlIndent,
@@ -1354,10 +1408,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if self.is_block_dedent(&peek.token, content_indent) {
         break;
       }
-      self.advance(&mut children, SKIP_NONE, mode);
+      self.advance(children, SKIP_NONE, mode);
     }
 
-    let literal_block_string_lit = self.emit(SyntaxKind::YamlLiteralBlockStrLit, &children);
+    let literal_block_string_lit = self.emit_from(SyntaxKind::YamlLiteralBlockStrLit, children);
     (
       self.emit(SyntaxKind::StringLit, &[literal_block_string_lit]),
       None,
@@ -1367,7 +1421,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse a folded block string: `>` followed by indented content
   pub(in crate::syntax::parse) fn parse_folded_block_string_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1379,15 +1433,13 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_folded_block_string_lit] Expected next token to be `>`"
     );
 
-    let mut children = children;
-
     // Consume `>`
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+    self.advance(children, self.formula_expr_skip_flags(), mode);
 
     // Expect newline after `>`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_WS | SKIP_COMMENT,
       mode,
       SyntaxKind::Newline,
@@ -1400,7 +1452,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
     // Expect indent
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_NONE,
       mode,
       SyntaxKind::YamlIndent,
@@ -1427,10 +1479,10 @@ impl<S: Utf8Stream> ParseCtx<S> {
       if self.is_block_dedent(&peek.token, content_indent) {
         break;
       }
-      self.advance(&mut children, SKIP_NONE, mode);
+      self.advance(children, SKIP_NONE, mode);
     }
 
-    let folded_block_string_lit = self.emit(SyntaxKind::YamlFoldedBlockStrLit, &children);
+    let folded_block_string_lit = self.emit_from(SyntaxKind::YamlFoldedBlockStrLit, children);
     (
       self.emit(SyntaxKind::StringLit, &[folded_block_string_lit]),
       None,
@@ -1440,17 +1492,21 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Parse an inline block mapping: starts with `key: value` on the current line (not on a newline with indentation)
   fn parse_inline_block_mapping_lit(
     &mut self,
-    mut children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
     self.expr_ctx_stack.enter(ExprCtx::BlockMap);
 
-    let (entry, early_exit) = self.parse_block_mapping_entry(vec![], block_indent);
-    children.push(entry);
+    let frame = self.children_arena.new_frame();
+    let (entry, early_exit) = self.parse_block_mapping_entry(frame, block_indent);
+    self.children_arena.push(children, entry);
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockMap) {
       self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-      return (self.emit(SyntaxKind::YamlMapping, &children), early_exit);
+      return (
+        self.emit_from(SyntaxKind::YamlMapping, children),
+        early_exit,
+      );
     }
 
     // Check for continuation entries on indented lines
@@ -1458,7 +1514,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       .lex_ctx
       .peek(SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
     if peek.token.kind() == SyntaxKind::YamlIndent {
-      self.advance(&mut children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
+      self.advance(children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
       loop {
         let peek = self
           .lex_ctx
@@ -1469,25 +1525,29 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         match peek.token.kind() {
           SyntaxKind::YamlIndent => {
-            self.advance(&mut children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
+            self.advance(children, SKIP_NEWLINE | SKIP_WS | SKIP_COMMENT, mode);
           }
           SyntaxKind::Ident | SyntaxKind::Colon => {
-            let (entry, early_exit) = self.parse_block_mapping_entry(vec![], block_indent);
-            children.push(entry);
+            let frame = self.children_arena.new_frame();
+            let (entry, early_exit) = self.parse_block_mapping_entry(frame, block_indent);
+            self.children_arena.push(children, entry);
             if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockMap) {
               self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-              return (self.emit(SyntaxKind::YamlMapping, &children), early_exit);
+              return (
+                self.emit_from(SyntaxKind::YamlMapping, children),
+                early_exit,
+              );
             }
           }
           _ => {
             let handler = self.expr_ctx_stack.find_handler(&peek.token);
             if handler.is_some_and(|ctx| ctx != ExprCtx::BlockMap) {
               self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-              return (self.emit(SyntaxKind::YamlMapping, &children), handler);
+              return (self.emit_from(SyntaxKind::YamlMapping, children), handler);
             }
-            if let Some(ctx) = self.synchronize_block_mapping(&mut children) {
+            if let Some(ctx) = self.synchronize_block_mapping(children) {
               self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-              return (self.emit(SyntaxKind::YamlMapping, &children), Some(ctx));
+              return (self.emit_from(SyntaxKind::YamlMapping, children), Some(ctx));
             }
           }
         }
@@ -1495,17 +1555,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
     }
 
     self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-    (self.emit(SyntaxKind::YamlMapping, &children), None)
+    (self.emit_from(SyntaxKind::YamlMapping, children), None)
   }
 
   /// Parse a block mapping literal (indentation-based `key: value` pairs)
   pub(in crate::syntax::parse) fn parse_block_mapping_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::BlockMap);
 
     loop {
@@ -1516,42 +1575,45 @@ impl<S: Utf8Stream> ParseCtx<S> {
       }
       match peek.token.kind() {
         SyntaxKind::YamlIndent => {
-          self.advance(&mut children, SKIP_WCN, mode);
+          self.advance(children, SKIP_WCN, mode);
         }
         SyntaxKind::Ident | SyntaxKind::Colon => {
-          let (entry, early_exit) = self.parse_block_mapping_entry(vec![], block_indent);
-          children.push(entry);
+          let frame = self.children_arena.new_frame();
+          let (entry, early_exit) = self.parse_block_mapping_entry(frame, block_indent);
+          self.children_arena.push(children, entry);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::BlockMap) {
             self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-            return (self.emit(SyntaxKind::YamlMapping, &children), early_exit);
+            return (
+              self.emit_from(SyntaxKind::YamlMapping, children),
+              early_exit,
+            );
           }
         }
         _ => {
           let handler = self.expr_ctx_stack.find_handler(&peek.token);
           if handler.is_some_and(|ctx| ctx != ExprCtx::BlockMap) {
             self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-            return (self.emit(SyntaxKind::YamlMapping, &children), handler);
+            return (self.emit_from(SyntaxKind::YamlMapping, children), handler);
           }
-          if let Some(ctx) = self.synchronize_block_mapping(&mut children) {
+          if let Some(ctx) = self.synchronize_block_mapping(children) {
             self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-            return (self.emit(SyntaxKind::YamlMapping, &children), Some(ctx));
+            return (self.emit_from(SyntaxKind::YamlMapping, children), Some(ctx));
           }
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::BlockMap);
-    (self.emit(SyntaxKind::YamlMapping, &children), None)
+    (self.emit_from(SyntaxKind::YamlMapping, children), None)
   }
 
   /// Parse a single block mapping entry: `key: value`
   fn parse_block_mapping_entry(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
-    let mut children = children;
 
     let peek = self.lex_ctx.peek(SKIP_WCN, mode);
 
@@ -1563,13 +1625,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         .into_error(self.offset(), self.offset()),
       );
-      children.push(self.emit(SyntaxKind::YamlMappingEntryKey, &[]));
+      let node = self.emit(SyntaxKind::YamlMappingEntryKey, &[]);
+      self.children_arena.push(children, node);
     } else {
       // Key (identifier)
       let offset = self.offset();
-      let mut key_children = vec![];
+      let key_children = self.children_arena.new_frame();
       self.consume(
-        &mut key_children,
+        key_children,
         SKIP_WCN,
         mode,
         SyntaxKind::Ident,
@@ -1578,13 +1641,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         .into_error(offset, self.offset()),
       );
-      children.push(self.emit(SyntaxKind::YamlMappingEntryKey, &key_children));
+      let node = self.emit_from(SyntaxKind::YamlMappingEntryKey, key_children);
+      self.children_arena.push(children, node);
     }
 
     // Colon
     let peek = self.lex_ctx.peek(SKIP_WS, mode);
     if peek.token.kind() == SyntaxKind::Colon {
-      self.advance(&mut children, SKIP_WS, mode);
+      self.advance(children, SKIP_WS, mode);
     } else {
       self.diagnostics.push(
         TdDiagnosticKind::MissingSyntaxNode {
@@ -1604,22 +1668,25 @@ impl<S: Utf8Stream> ParseCtx<S> {
         if peek_after.token.kind() == SyntaxKind::YamlIndent
           && peek_after.block_indent > block_indent
         {
+          let frame = self.children_arena.new_frame();
           let (nested, early_exit) =
-            self.parse_block_seq_or_mapping(vec![], peek_after.block_indent);
-          children.push(self.emit(SyntaxKind::YamlMappingEntryValue, &[nested]));
+            self.parse_block_seq_or_mapping(frame, peek_after.block_indent);
+          let node = self.emit(SyntaxKind::YamlMappingEntryValue, &[nested]);
+          self.children_arena.push(children, node);
           return (
-            self.emit(SyntaxKind::YamlMappingEntry, &children),
+            self.emit_from(SyntaxKind::YamlMappingEntry, children),
             early_exit,
           );
         } else {
-          self.advance(&mut children, SKIP_WCN, mode);
+          self.advance(children, SKIP_WCN, mode);
           self.diagnostics.push(
             TdDiagnosticKind::MissingSyntaxNode {
               expected: SyntaxKind::YamlMappingEntryValue,
             }
             .into_error(self.offset(), self.offset()),
           );
-          children.push(self.emit(SyntaxKind::YamlMappingEntryValue, &[]));
+          let node = self.emit(SyntaxKind::YamlMappingEntryValue, &[]);
+          self.children_arena.push(children, node);
         }
       }
       // EOF: missing value
@@ -1630,26 +1697,28 @@ impl<S: Utf8Stream> ParseCtx<S> {
           }
           .into_error(self.offset(), self.offset()),
         );
-        children.push(self.emit(SyntaxKind::YamlMappingEntryValue, &[]));
+        let node = self.emit(SyntaxKind::YamlMappingEntryValue, &[]);
+        self.children_arena.push(children, node);
       }
       // Inline value
       _ => {
         let (value, early_exit) = self.parse_expr(block_indent);
-        children.push(self.emit(SyntaxKind::YamlMappingEntryValue, &[value]));
+        let node = self.emit(SyntaxKind::YamlMappingEntryValue, &[value]);
+        self.children_arena.push(children, node);
         return (
-          self.emit(SyntaxKind::YamlMappingEntry, &children),
+          self.emit_from(SyntaxKind::YamlMappingEntry, children),
           early_exit,
         );
       }
     }
 
-    (self.emit(SyntaxKind::YamlMappingEntry, &children), None)
+    (self.emit_from(SyntaxKind::YamlMappingEntry, children), None)
   }
 
   /// Parse a double-quoted string literal with interpolation: `"content ${expr} content"`
   pub(in crate::syntax::parse) fn parse_dq_string_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1662,52 +1731,51 @@ impl<S: Utf8Stream> ParseCtx<S> {
         == SyntaxKind::DqStrStart,
       "[ParseCtx::parse_dq_string_lit] Expected next token to be DqStrStart"
     );
-
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::DqString);
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+    self.advance(children, self.formula_expr_skip_flags(), mode);
 
     loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, mode);
       match peek.token.kind() {
         SyntaxKind::DqStrEnd => {
-          self.advance(&mut children, SKIP_NONE, mode);
+          self.advance(children, SKIP_NONE, mode);
           break;
         }
         SyntaxKind::InterpStart => {
           let (fragment, early_exit) = self.parse_interp_fragment(block_indent);
-          children.push(fragment);
+          self.children_arena.push(children, fragment);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::DqString) {
             self.expr_ctx_stack.exit(ExprCtx::DqString);
-            return (self.emit(SyntaxKind::StringLit, &children), early_exit);
+            return (self.emit_from(SyntaxKind::StringLit, children), early_exit);
           }
         }
         SyntaxKind::InlineMath => {
-          let (math, early_exit) = self.parse_math_lit(vec![], block_indent);
-          children.push(math);
+          let frame = self.children_arena.new_frame();
+          let (math, early_exit) = self.parse_math_lit(frame, block_indent);
+          self.children_arena.push(children, math);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::DqString) {
             self.expr_ctx_stack.exit(ExprCtx::DqString);
-            return (self.emit(SyntaxKind::StringLit, &children), early_exit);
+            return (self.emit_from(SyntaxKind::StringLit, children), early_exit);
           }
         }
         SyntaxKind::Eof | SyntaxKind::Error => {
-          self.advance(&mut children, SKIP_NONE, mode);
+          self.advance(children, SKIP_NONE, mode);
           break;
         }
         _ => {
-          self.advance(&mut children, SKIP_NONE, mode);
+          self.advance(children, SKIP_NONE, mode);
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::DqString);
-    (self.emit(SyntaxKind::StringLit, &children), None)
+    (self.emit_from(SyntaxKind::StringLit, children), None)
   }
 
   /// Parse a single-quoted string literal with interpolation: `'content ${expr} content'`
   pub(in crate::syntax::parse) fn parse_sq_string_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1720,46 +1788,45 @@ impl<S: Utf8Stream> ParseCtx<S> {
         == SyntaxKind::SqStrStart,
       "[ParseCtx::parse_sq_string_lit] Expected next token to be SqStrStart"
     );
-
-    let mut children = children;
     self.expr_ctx_stack.enter(ExprCtx::SqString);
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
+    self.advance(children, self.formula_expr_skip_flags(), mode);
 
     loop {
       let peek = self.lex_ctx.peek(SKIP_NONE, mode);
       match peek.token.kind() {
         SyntaxKind::SqStrEnd => {
-          self.advance(&mut children, SKIP_NONE, mode);
+          self.advance(children, SKIP_NONE, mode);
           break;
         }
         SyntaxKind::InterpStart => {
           let (fragment, early_exit) = self.parse_interp_fragment(block_indent);
-          children.push(fragment);
+          self.children_arena.push(children, fragment);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::SqString) {
             self.expr_ctx_stack.exit(ExprCtx::SqString);
-            return (self.emit(SyntaxKind::StringLit, &children), early_exit);
+            return (self.emit_from(SyntaxKind::StringLit, children), early_exit);
           }
         }
         SyntaxKind::InlineMath => {
-          let (math, early_exit) = self.parse_math_lit(vec![], block_indent);
-          children.push(math);
+          let frame = self.children_arena.new_frame();
+          let (math, early_exit) = self.parse_math_lit(frame, block_indent);
+          self.children_arena.push(children, math);
           if early_exit.is_some_and(|ctx| ctx != ExprCtx::SqString) {
             self.expr_ctx_stack.exit(ExprCtx::SqString);
-            return (self.emit(SyntaxKind::StringLit, &children), early_exit);
+            return (self.emit_from(SyntaxKind::StringLit, children), early_exit);
           }
         }
         SyntaxKind::Eof | SyntaxKind::Error => {
-          self.advance(&mut children, SKIP_NONE, mode);
+          self.advance(children, SKIP_NONE, mode);
           break;
         }
         _ => {
-          self.advance(&mut children, SKIP_NONE, mode);
+          self.advance(children, SKIP_NONE, mode);
         }
       }
     }
 
     self.expr_ctx_stack.exit(ExprCtx::SqString);
-    (self.emit(SyntaxKind::StringLit, &children), None)
+    (self.emit_from(SyntaxKind::StringLit, children), None)
   }
 
   /// Parse an interpolation fragment: `${...}` inside a string
@@ -1773,25 +1840,29 @@ impl<S: Utf8Stream> ParseCtx<S> {
       "[ParseCtx::parse_interp_fragment] Expected next token to be InterpStart"
     );
 
-    let mut children = vec![];
+    let children = self.children_arena.new_frame();
     self.expr_ctx_stack.enter(ExprCtx::Interp);
 
     // Consume `${`
-    self.advance(&mut children, SKIP_NONE, mode);
+    self.advance(children, SKIP_NONE, mode);
 
     // Parse the expression inside
-    let (inner, early_exit) = self.parse_formula_expr(vec![], block_indent);
-    children.push(inner);
+    let frame = self.children_arena.new_frame();
+    let (inner, early_exit) = self.parse_formula_expr(frame, block_indent);
+    self.children_arena.push(children, inner);
 
     if early_exit.is_some_and(|ctx| ctx != ExprCtx::Interp) {
       self.expr_ctx_stack.exit(ExprCtx::Interp);
-      return (self.emit(SyntaxKind::InterpFragment, &children), early_exit);
+      return (
+        self.emit_from(SyntaxKind::InterpFragment, children),
+        early_exit,
+      );
     }
 
     // Consume `}`
     let offset = self.offset();
     self.consume(
-      &mut children,
+      children,
       SKIP_ALL_TRIVIA,
       mode,
       SyntaxKind::InterpEnd,
@@ -1802,14 +1873,14 @@ impl<S: Utf8Stream> ParseCtx<S> {
     );
 
     self.expr_ctx_stack.exit(ExprCtx::Interp);
-    (self.emit(SyntaxKind::InterpFragment, &children), None)
+    (self.emit_from(SyntaxKind::InterpFragment, children), None)
   }
 
   /// Parse a math literal (inline or block math)
   /// Wraps a single InlineMaatth or MathBlock token
   pub(in crate::syntax::parse) fn parse_math_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     _block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1824,16 +1895,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       ),
       "[ParseCtx::parse_math_lit] Expected next token to be InlineMath or MathBlock"
     );
-    let mut children = children;
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
-    (self.emit(SyntaxKind::MathLit, &children), None)
+    self.advance(children, self.formula_expr_skip_flags(), mode);
+    (self.emit_from(SyntaxKind::MathLit, children), None)
   }
 
   /// Parse a code literal (inline or block code)
   /// Wraps a single InlineCode or CodeBlock token
   pub(in crate::syntax::parse) fn parse_code_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     _block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1848,16 +1918,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
       ),
       "[ParseCtx::parse_code_lit] Expected next token to be InlineCode or CodeBlock"
     );
-    let mut children = children;
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
-    (self.emit(SyntaxKind::CodeLit, &children), None)
+    self.advance(children, self.formula_expr_skip_flags(), mode);
+    (self.emit_from(SyntaxKind::CodeLit, children), None)
   }
 
   /// Parse a number literal
   /// Wraps a single Number token
   pub(in crate::syntax::parse) fn parse_number_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     _block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1870,16 +1939,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
         == SyntaxKind::Number,
       "[ParseCtx::parse_number_lit] Expected next token to be Number"
     );
-    let mut children = children;
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
-    (self.emit(SyntaxKind::NumberLit, &children), None)
+    self.advance(children, self.formula_expr_skip_flags(), mode);
+    (self.emit_from(SyntaxKind::NumberLit, children), None)
   }
 
   /// Parse an identifier literal
   /// Wraps a single Ident token
   pub(in crate::syntax::parse) fn parse_ident_lit(
     &mut self,
-    children: Vec<GreenNode>,
+    children: ScratchVec,
     _block_indent: usize,
   ) -> (GreenNode, Option<ExprCtx>) {
     let mode = self.lex_ctx.mode();
@@ -1892,9 +1960,8 @@ impl<S: Utf8Stream> ParseCtx<S> {
         == SyntaxKind::Ident,
       "[ParseCtx::parse_ident_lit] Expected next token to be Ident"
     );
-    let mut children = children;
-    self.advance(&mut children, self.formula_expr_skip_flags(), mode);
-    (self.emit(SyntaxKind::IdentLit, &children), None)
+    self.advance(children, self.formula_expr_skip_flags(), mode);
+    (self.emit_from(SyntaxKind::IdentLit, children), None)
   }
 
   /// If the next token should be handled by an outer context, return that context
@@ -1902,7 +1969,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   fn consume_or_delegate(
     &mut self,
     current: ExprCtx,
-    error_children: &mut Vec<GreenNode>,
+    error_children: ScratchVec,
   ) -> Option<ExprCtx> {
     let peek = self.lex_ctx.peek(SKIP_NONE, self.lex_ctx.mode());
     let handler = self.expr_ctx_stack.find_handler(&peek.token);

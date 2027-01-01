@@ -7,6 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use crate::syntax::diagnostic::TdDiagnostic;
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::scratch_arena::{ScratchArena, ScratchVec};
 use typedown_types::stream::Utf8Stream;
 
 use super::constants::SKIP_NONE;
@@ -22,6 +23,7 @@ pub struct ParseCtx<S: Utf8Stream> {
   pub(in crate::syntax::parse) lex_ctx: PeekableLexCtx<S>,
   pub(in crate::syntax::parse) diagnostics: Vec<TdDiagnostic>,
   pub(in crate::syntax::parse) expr_ctx_stack: ExprCtxStack,
+  pub(in crate::syntax::parse) children_arena: ScratchArena<GreenNode>,
 }
 
 pub struct ParseResult {
@@ -37,6 +39,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
       lex_ctx: PeekableLexCtx::new(LexCtx::new(stream, cache)),
       diagnostics: Vec::new(),
       expr_ctx_stack,
+      children_arena: ScratchArena::new(),
     }
   }
 
@@ -71,7 +74,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Consume the next non-skipped YAML token, pushing skipped trivia and result into children
   pub(in crate::syntax::parse) fn advance_yaml(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
   ) -> YamlLexResult {
     loop {
@@ -80,11 +83,15 @@ impl<S: Utf8Stream> ParseCtx<S> {
         self.diagnostics.push(diagnostic);
       }
       if self.lex_ctx.should_skip(result.token.kind(), skip) {
-        children.push(GreenNode::from_token(result.token));
+        self
+          .children_arena
+          .push(children, GreenNode::from_token(result.token));
       } else {
         let token_indent = self.lex_ctx.token_indent();
         let block_indent = self.lex_ctx.block_indent();
-        children.push(GreenNode::from_token(result.token.clone()));
+        self
+          .children_arena
+          .push(children, GreenNode::from_token(result.token.clone()));
         return YamlLexResult::new(result, token_indent, block_indent);
       }
     }
@@ -93,7 +100,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Consume the next non-skipped Markdown token, pushing skipped trivia and result into children
   pub(in crate::syntax::parse) fn advance_md(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
   ) -> MdLexResult {
     loop {
@@ -102,20 +109,19 @@ impl<S: Utf8Stream> ParseCtx<S> {
         self.diagnostics.push(diagnostic);
       }
       if self.lex_ctx.should_skip(result.token.kind(), skip) {
-        children.push(GreenNode::from_token(result.token));
+        self
+          .children_arena
+          .push(children, GreenNode::from_token(result.token));
       } else {
-        children.push(GreenNode::from_token(result.token.clone()));
+        self
+          .children_arena
+          .push(children, GreenNode::from_token(result.token.clone()));
         return MdLexResult::new(result);
       }
     }
   }
 
-  pub fn advance(
-    &mut self,
-    children: &mut Vec<GreenNode>,
-    skip: usize,
-    mode: LexMode,
-  ) -> LexResult {
+  pub fn advance(&mut self, children: ScratchVec, skip: usize, mode: LexMode) -> LexResult {
     debug_assert!(
       self.lex_ctx.mode() == mode,
       "[PeekableLexCtx::advance] Lex mode must be the same as the `mode` argument"
@@ -129,15 +135,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Like advance_yaml(), but expects the token to match `expected`
   pub(in crate::syntax::parse) fn consume_yaml(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
     expected: SyntaxKind,
     diagnostic: TdDiagnostic,
   ) -> bool {
     let result = self.advance_yaml(children, skip);
     if result.token.kind() != expected {
-      let bad_token = children.pop().unwrap();
-      children.push(self.emit(SyntaxKind::Error, &[bad_token]));
+      let bad_token = self.children_arena.pop(children).unwrap();
+      let error_node = self.emit(SyntaxKind::Error, &[bad_token]);
+      self.children_arena.push(children, error_node);
       self.diagnostics.push(diagnostic);
       false
     } else {
@@ -148,15 +155,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Like advance_md(), but expects the token to match `expected`
   pub(in crate::syntax::parse) fn consume_md(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
     expected: SyntaxKind,
     diagnostic: TdDiagnostic,
   ) -> bool {
     let result = self.advance_md(children, skip);
     if result.token.kind() != expected {
-      let bad_token = children.pop().unwrap();
-      children.push(self.emit(SyntaxKind::Error, &[bad_token]));
+      let bad_token = self.children_arena.pop(children).unwrap();
+      let error_node = self.emit(SyntaxKind::Error, &[bad_token]);
+      self.children_arena.push(children, error_node);
       self.diagnostics.push(diagnostic);
       false
     } else {
@@ -166,7 +174,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   pub fn consume(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
     mode: LexMode,
     expected: SyntaxKind,
@@ -185,15 +193,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Like advance_yaml(), but expects the token to satisfy a predicate
   pub(in crate::syntax::parse) fn consume_yaml_if(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
     predicate: impl Fn(&SyntaxToken) -> bool,
     diagnostic: TdDiagnostic,
   ) -> bool {
     let result = self.advance_yaml(children, skip);
     if !predicate(&result.token) {
-      let bad_token = children.pop().unwrap();
-      children.push(self.emit(SyntaxKind::Error, &[bad_token]));
+      let bad_token = self.children_arena.pop(children).unwrap();
+      let error_node = self.emit(SyntaxKind::Error, &[bad_token]);
+      self.children_arena.push(children, error_node);
       self.diagnostics.push(diagnostic);
       false
     } else {
@@ -204,15 +213,16 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Like advance_md(), but expects the token to satisfy a predicate
   pub(in crate::syntax::parse) fn consume_md_if(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
     predicate: impl Fn(&SyntaxToken) -> bool,
     diagnostic: TdDiagnostic,
   ) -> bool {
     let result = self.advance_md(children, skip);
     if !predicate(&result.token) {
-      let bad_token = children.pop().unwrap();
-      children.push(self.emit(SyntaxKind::Error, &[bad_token]));
+      let bad_token = self.children_arena.pop(children).unwrap();
+      let error_node = self.emit(SyntaxKind::Error, &[bad_token]);
+      self.children_arena.push(children, error_node);
       self.diagnostics.push(diagnostic);
       false
     } else {
@@ -222,7 +232,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
 
   pub fn consume_if(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     skip: usize,
     mode: LexMode,
     predicate: impl Fn(&SyntaxToken) -> bool,
@@ -241,7 +251,7 @@ impl<S: Utf8Stream> ParseCtx<S> {
   /// Consume everything until newline or EOF
   pub(in crate::syntax::parse) fn expect_end_of_line(
     &mut self,
-    children: &mut Vec<GreenNode>,
+    children: ScratchVec,
     diagnostic: TdDiagnostic,
   ) -> bool {
     let mut has_error = false;
@@ -258,8 +268,9 @@ impl<S: Utf8Stream> ParseCtx<S> {
         }
         _ => {
           self.advance_yaml(children, SKIP_NONE);
-          let bad = children.pop().unwrap();
-          children.push(self.emit(SyntaxKind::Error, &[bad]));
+          let bad = self.children_arena.pop(children).unwrap();
+          let error_node = self.emit(SyntaxKind::Error, &[bad]);
+          self.children_arena.push(children, error_node);
           if !has_error {
             self.diagnostics.push(diagnostic.clone());
             has_error = true;
@@ -287,5 +298,19 @@ impl<S: Utf8Stream> ParseCtx<S> {
     children: &[GreenNode],
   ) -> GreenNode {
     GreenNode::from_node(self.cache.borrow_mut().node(kind, children))
+  }
+
+  /// Emit a GreenNode from a scratch frame and finish the frame
+  pub(in crate::syntax::parse) fn emit_from(
+    &mut self,
+    kind: SyntaxKind,
+    frame: ScratchVec,
+  ) -> GreenNode {
+    let node = {
+      let children = self.children_arena.slice(frame);
+      GreenNode::from_node(self.cache.borrow_mut().node(kind, children))
+    };
+    self.children_arena.finish(frame);
+    node
   }
 }
