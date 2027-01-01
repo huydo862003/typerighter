@@ -111,6 +111,11 @@ impl PartialOrd for IStr {
 impl Ord for IStr {
   #[inline]
   fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    if let (Self::Interned(left), Self::Interned(right)) = (self, other)
+      && left == right
+    {
+      return std::cmp::Ordering::Equal;
+    }
     self.as_str().cmp(other.as_str())
   }
 }
