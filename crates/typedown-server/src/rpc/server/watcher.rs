@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -165,8 +165,8 @@ fn batch_events(first: FsEvent, rx: &crossbeam_channel::Receiver<FsEvent>) -> Ve
 }
 
 // Collect unique affected paths including rename destinations and new directory contents
-fn collect_affected_paths(events: &[FsEvent]) -> HashSet<PathBuf> {
-  let mut paths = HashSet::new();
+fn collect_affected_paths(events: &[FsEvent]) -> FxHashSet<PathBuf> {
+  let mut paths = FxHashSet::default();
   for event in events {
     paths.insert(event.path.clone());
     if let FsEventKind::Renamed(to) = &event.kind {
@@ -195,8 +195,8 @@ fn collect_affected_paths(events: &[FsEvent]) -> HashSet<PathBuf> {
 // Snapshot old sidebar metadata before updating the database
 fn snapshot_sidebar(
   host: &Arc<std::sync::RwLock<AnalysisHost>>,
-  affected_paths: &HashSet<PathBuf>,
-) -> HashMap<PathBuf, Option<TdSidebarItem>> {
+  affected_paths: &FxHashSet<PathBuf>,
+) -> FxHashMap<PathBuf, Option<TdSidebarItem>> {
   Cancelled::catch(|| {
     let analysis = host.read().unwrap().snapshot();
     let db = analysis.db.as_ref();
@@ -205,7 +205,7 @@ fn snapshot_sidebar(
     let root_dir = &config.value(db).root_dir;
     let files = &project.value(db).files;
 
-    let mut result = HashMap::new();
+    let mut result = FxHashMap::default();
     for path in affected_paths {
       if !path.starts_with(root_dir) || !is_content_file(path) {
         continue;
@@ -237,8 +237,8 @@ fn apply_changes(host: &Arc<std::sync::RwLock<AnalysisHost>>, events: &[FsEvent]
 fn emit_notifications(
   host: &Arc<std::sync::RwLock<AnalysisHost>>,
   sender: &Sender<Message>,
-  affected_paths: &HashSet<PathBuf>,
-  old_sidebar: &HashMap<PathBuf, Option<TdSidebarItem>>,
+  affected_paths: &FxHashSet<PathBuf>,
+  old_sidebar: &FxHashMap<PathBuf, Option<TdSidebarItem>>,
 ) {
   let analysis = host.read().unwrap().snapshot();
   let db = analysis.db.as_ref();
@@ -328,7 +328,7 @@ fn emit_content_notification(
   path: &Path,
   root_dir: &Path,
   relative: &str,
-  old_sidebar: &HashMap<PathBuf, Option<TdSidebarItem>>,
+  old_sidebar: &FxHashMap<PathBuf, Option<TdSidebarItem>>,
 ) {
   let db = analysis.db.as_ref();
   let project = analysis.project;

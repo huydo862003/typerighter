@@ -1,7 +1,7 @@
 use super::super::publish_diagnostics_for_project;
 use crate::core::analysis::Analysis;
 use lsp_types::{DiagnosticSeverity, NumberOrString, PublishDiagnosticsParams, Uri};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -55,7 +55,7 @@ pub(super) fn setup(content: &str) -> Analysis {
     ),
   );
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (root.join("_types/Person.td"), person_file),
     (test_path, test_file),
@@ -65,8 +65,8 @@ pub(super) fn setup(content: &str) -> Analysis {
   Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   )
 }
@@ -86,13 +86,13 @@ pub(super) fn setup_with_config(config_yaml: &str) -> Analysis {
     ),
   );
 
-  let files = HashMap::from([(root.join("typedown.yaml"), config_file)]);
+  let files = FxHashMap::from_iter([(root.join("typedown.yaml"), config_file)]);
   let project = Project::new(&mut db, root, files, None);
   Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   )
 }
@@ -131,7 +131,7 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> Analysi
     ),
   );
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (test_path, test_file),
     (contract_path, contract_file),
@@ -141,8 +141,8 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> Analysi
   Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   )
 }

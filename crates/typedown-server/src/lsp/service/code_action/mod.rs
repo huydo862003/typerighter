@@ -3,7 +3,6 @@ use lsp_types::{
   WorkspaceEdit,
 };
 use ropey::Rope;
-use std::collections::HashMap;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
@@ -106,7 +105,8 @@ _type: {name}
         title: format!("Initialize as {name}"),
         kind: Some(CodeActionKind::QUICKFIX),
         edit: Some(WorkspaceEdit {
-          changes: Some(HashMap::from([(
+          #[allow(clippy::disallowed_types)]
+          changes: Some(std::collections::HashMap::from_iter([(
             params.text_document.uri.clone(),
             vec![edit],
           )])),

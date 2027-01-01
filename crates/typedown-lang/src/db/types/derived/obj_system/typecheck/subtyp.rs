@@ -1,6 +1,7 @@
 //! Shared type compatibility utilities for typechecking
 
 use typedown_incremental::QueryDependencyId;
+use typedown_types::{HashMap, HashSet};
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_null_typ, get_obj_typ};
@@ -13,7 +14,6 @@ use crate::db::types::{
 
 use super::substitute_bound_variables;
 use crate::syntax::diagnostic::*;
-use std::collections::{HashMap, HashSet};
 
 /// Validate type arguments against type parameters for both arity and bounds
 pub fn validate_typ_params(
@@ -71,8 +71,8 @@ struct SubtypEnv<'db> {
 impl<'db> SubtypEnv<'db> {
   fn new() -> Self {
     Self {
-      lower_bounds: HashMap::new(),
-      upper_bounds: HashMap::new(),
+      lower_bounds: HashMap::default(),
+      upper_bounds: HashMap::default(),
     }
   }
 
@@ -588,7 +588,7 @@ fn is_subtyp_of_env<'db>(
       else {
         return false;
       };
-      let mut bindings: hashbrown::HashMap<usize, LazyTyp<'db>> = hashbrown::HashMap::new();
+      let mut bindings: HashMap<usize, LazyTyp<'db>> = HashMap::default();
       for bound_variable in &params {
         let index = (*bound_variable).value(db).offset;
         let upper_bound = (*bound_variable).value(db).upper_bound.clone();
@@ -641,7 +641,7 @@ fn is_subtyp_of_env<'db>(
 // Wrap a type in Sum(T, null)
 pub fn make_nullable<'db>(db: &'db TypedownDatabase, typ: TdTypEnum<'db>) -> TdTypEnum<'db> {
   let null_typ: TdTypEnum = get_null_typ(db).into();
-  let members = HashSet::from([LazyTyp::eager(typ), LazyTyp::eager(null_typ)]);
+  let members = HashSet::from_iter([LazyTyp::eager(typ), LazyTyp::eager(null_typ)]);
   TdSumTyp::new(db, members).into()
 }
 

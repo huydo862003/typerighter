@@ -1,6 +1,6 @@
-use hashbrown::HashMap;
 use std::collections::BTreeMap;
 use typedown_incremental::query_derived;
+use typedown_types::HashMap;
 use typedown_types::istr::IStr;
 
 use super::base::{

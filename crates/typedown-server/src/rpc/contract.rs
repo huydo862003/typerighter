@@ -1,5 +1,4 @@
-use std::collections::HashMap;
-
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 
 /// Server-defined JSON-RPC error code for query cancellation
@@ -73,7 +72,7 @@ pub struct TdRepoConfig {
 #[serde(rename_all = "camelCase")]
 pub struct TdCustomLayout {
   pub component: Option<String>,
-  pub slots: HashMap<String, String>,
+  pub slots: FxHashMap<String, String>,
   pub not_found: Option<String>,
 }
 

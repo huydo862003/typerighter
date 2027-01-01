@@ -1,5 +1,5 @@
-use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use typedown_types::{HashMap, HashSet};
 
 use crate::db::derived::evaluate::utils::construct_from_node;
 use crate::db::derived::get_builtin_typs::{
@@ -50,7 +50,7 @@ fn construct_from_node_should_evaluate_string_literal_without_diagnostics() {
       FileMetadata::default(),
     ),
   );
-  let project = Project::new(&mut db, PathBuf::from("/vault"), HashMap::new(), None);
+  let project = Project::new(&mut db, PathBuf::from("/vault"), HashMap::default(), None);
   let root_node = parse_file(&db, project, file).value(&db).ast.clone();
 
   let mut diagnostics = vec![];
@@ -59,7 +59,7 @@ fn construct_from_node_should_evaluate_string_literal_without_diagnostics() {
   let obj_str = match obj {
     Some(value) => format!(
       "Some({})",
-      render_obj(&db, &value, &mut HashSet::new(), false)
+      render_obj(&db, &value, &mut HashSet::default(), false)
     ),
     None => "None".to_string(),
   };

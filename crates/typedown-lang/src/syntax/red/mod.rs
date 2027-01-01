@@ -40,7 +40,8 @@ impl Hash for RedNode {
 
 impl Debug for RedNode {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-    formatter.debug_struct("RedNode")
+    formatter
+      .debug_struct("RedNode")
       .field("offset", &self.0.offset)
       .field("green", &self.0.green)
       .finish()

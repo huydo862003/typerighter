@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use crate::db::derived::evaluate::utils::construct_from_node;
 use crate::db::derived::get_builtin_typs::{get_list_typ, get_number_typ};
 use crate::db::derived::name_resolver::scope::get_file_runtime_scope;
@@ -9,6 +7,7 @@ use crate::db::types::{LazyTyp, TdNumberObj, TdObjEnum, TdTypEnum};
 use crate::tests::utils::diagnostic::format_diagnostics;
 use crate::tests::utils::fixture::{load_local_vault, make_db, make_project};
 use crate::tests::utils::obj::render_obj;
+use typedown_types::HashSet;
 
 /* product and list construct */
 
@@ -20,7 +19,7 @@ fn product_typ_should_construct_from_mapping_node() {
   let scope = get_file_runtime_scope(&db, project, target_file);
   let mut diagnostics = vec![];
   let value_str = match construct_from_node(&db, root, scope, &mut diagnostics) {
-    Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, &obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   let output = format!(
@@ -54,7 +53,7 @@ fn list_typ_should_construct_from_matching_items() {
   let output = match obj {
     Some(value) => format!(
       "Some({})",
-      render_obj(&db, &value, &mut HashSet::new(), false)
+      render_obj(&db, &value, &mut HashSet::default(), false)
     ),
     None => "None".to_string(),
   };

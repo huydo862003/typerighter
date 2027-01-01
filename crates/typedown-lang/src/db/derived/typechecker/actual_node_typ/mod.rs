@@ -1,7 +1,8 @@
 //! Tracked query to get the actual (bottom-up) type of an AST node
 // This is the idea of bidirectional typechecking
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
+use typedown_types::{HashMap, HashSet};
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
@@ -923,7 +924,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   };
 
   let mut bound_variables: Vec<TdBoundVariableTyp> = vec![];
-  let mut free_to_bound: HashMap<TdFreeVariableTyp, TdBoundVariableTyp> = HashMap::new();
+  let mut free_to_bound: HashMap<TdFreeVariableTyp, TdBoundVariableTyp> = HashMap::default();
   let param_typs: Vec<TdTypEnum> = param_typs
     .into_iter()
     .enumerate()

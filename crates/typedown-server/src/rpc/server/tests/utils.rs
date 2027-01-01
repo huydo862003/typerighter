@@ -2,7 +2,7 @@ use crate::core::analysis::Analysis;
 use crate::rpc::contract::{TdFileMetadata, TdSidebarItem, TdSsgFlags};
 use crate::rpc::link_graph::get_link_graph;
 use crate::rpc::server::watcher::has_sidebar_metadata_changed;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -58,7 +58,7 @@ ref: fref("/note.td")
 ---
 "#;
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -120,8 +120,8 @@ ref: fref("/note.td")
   Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   )
 }

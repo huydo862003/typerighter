@@ -6,7 +6,7 @@ use lsp_types::{
   TextDocumentIdentifier, TextDocumentPositionParams, Uri, WorkDoneProgressParams,
 };
 use ropey::Rope;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -76,7 +76,7 @@ pub(super) fn setup_with_vault(
     storage: QueryStorage::default(),
   };
 
-  let mut file_map = HashMap::new();
+  let mut file_map = FxHashMap::default();
   for (path, content) in files {
     file_map.insert(
       path.clone(),
@@ -98,8 +98,8 @@ pub(super) fn setup_with_vault(
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

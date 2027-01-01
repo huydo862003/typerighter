@@ -1,7 +1,7 @@
 use super::super::{ForwardLinksArgs, execute};
 use crate::core::analysis::Analysis;
 use crate::core::utils::uri::path_to_uri;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -42,7 +42,7 @@ pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
     storage: QueryStorage::default(),
   };
 
-  let mut files = HashMap::new();
+  let mut files = FxHashMap::default();
   let config_path = root.join("typedown.yaml");
   files.insert(
     config_path.clone(),
@@ -95,8 +95,8 @@ pub(super) fn setup_vault(extra_files: Vec<(&str, &str)>) -> Analysis {
   Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   )
 }

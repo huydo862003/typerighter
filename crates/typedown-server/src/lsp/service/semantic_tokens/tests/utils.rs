@@ -6,7 +6,7 @@ use lsp_types::{
   WorkDoneProgressParams,
 };
 use ropey::Rope;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -27,12 +27,12 @@ pub(super) fn get_semantic_tokens_snapshot(content: &str) -> String {
     &mut db,
     FileHandle::Content(path.clone(), content.to_string(), FileMetadata::default()),
   );
-  let project = Project::new(&mut db, root, HashMap::from([(path, file)]), None);
+  let project = Project::new(&mut db, root, FxHashMap::from_iter([(path, file)]), None);
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

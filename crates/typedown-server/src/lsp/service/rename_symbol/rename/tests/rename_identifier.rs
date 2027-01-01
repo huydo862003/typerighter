@@ -100,7 +100,7 @@ name: Alice
       FileMetadata::default(),
     ),
   );
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (root.join("_types/Human.td"), schema_file),
     (root.join("alice.td"), alice_file),
@@ -110,8 +110,8 @@ name: Alice
   let analysis2 = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(HashMap::default()),
+    Arc::new(HashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
   let uri2 = path_to_uri(&root.join("file.td"), "file");

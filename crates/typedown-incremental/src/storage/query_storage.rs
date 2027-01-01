@@ -1,9 +1,9 @@
 use std::alloc::{Layout, alloc, dealloc};
 use std::any::TypeId;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
+use typedown_types::HashMap;
 
 use crate::JAR_OFFSET_UNINIT;
 use crate::JarDescriptor;
@@ -82,7 +82,7 @@ impl<D: QueryDatabase> QueryStorage<D> {
     };
 
     // Initialize each jar in place and build lookup table
-    let mut jar_table = HashMap::new();
+    let mut jar_table = HashMap::default();
     for (offset, descriptor) in &jar_offsets {
       // SAFETY: data + offset is within the allocation, properly aligned
       unsafe { (descriptor.init)(jar_data.add(*offset)) };

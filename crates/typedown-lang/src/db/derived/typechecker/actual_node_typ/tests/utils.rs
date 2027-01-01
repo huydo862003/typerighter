@@ -4,14 +4,13 @@ pub(super) use crate::tests::utils::typecheck::{
   infer_field_typ, infer_result_typ, infer_root_typ, infer_schema_root_typ,
 };
 
-use std::collections::HashMap;
-
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::get_obj_typ;
 use crate::db::types::{
   Binder, LazyTyp, ProjectRedNode, TdBoundVariableTyp, TdFreeVariableTyp, TdStaticTyp, TdTypEnum,
   Variance,
 };
+use typedown_types::HashMap;
 
 // Create N free/bound variable pairs for generalize_free_variables tests
 pub(super) fn create_test_mapping<'db>(
@@ -25,7 +24,7 @@ pub(super) fn create_test_mapping<'db>(
 ) {
   let mut free_variables = vec![];
   let mut bound_variables = vec![];
-  let mut mapping = HashMap::new();
+  let mut mapping = HashMap::default();
   for index in 0..count {
     let bound = TdBoundVariableTyp::new(
       db,

@@ -1,8 +1,7 @@
 //! Runtime object rendering helpers for tests
 
-use std::collections::HashSet;
-
 use typedown_incremental::DependencyId;
+use typedown_types::HashSet;
 use typedown_types::either::Either;
 
 use crate::db::TypedownDatabase;

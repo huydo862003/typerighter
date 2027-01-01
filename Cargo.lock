@@ -1297,6 +1297,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustc-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af34bff64b5830c0d8e220b4e63492bc310b6abc7a97cd7dd4e28899b98ffbf"
+
+[[package]]
 name = "rustc_version"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1621,7 +1627,6 @@ version = "0.76.1"
 dependencies = [
  "boxcar",
  "crossbeam-utils",
- "dashmap",
  "inventory",
  "rayon",
  "sharded-slab",
@@ -1680,7 +1685,6 @@ dependencies = [
  "crossbeam-channel",
  "crossbeam-utils",
  "ctrlc",
- "dashmap",
  "ignore",
  "log",
  "lsp-server",
@@ -1690,6 +1694,7 @@ dependencies = [
  "pico-args",
  "rayon",
  "ropey",
+ "rustc-hash",
  "serde",
  "serde_json",
  "tempfile",
@@ -1702,9 +1707,11 @@ dependencies = [
 name = "typedown-types"
 version = "0.76.1"
 dependencies = [
+ "dashmap",
  "html-escape",
  "lasso",
  "num_enum",
+ "rustc-hash",
  "unescaper",
 ]
 

@@ -1,7 +1,7 @@
 //! Evaluate pipeline helpers for tests
 
-use std::collections::HashSet;
 use std::thread::Builder;
+use typedown_types::HashSet;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
@@ -16,7 +16,7 @@ pub fn render_resource(db: &TypedownDatabase, symbol: Symbol, sort_lists: bool) 
   let symbol_kind = format_symbol_kind(db, symbol);
   let result = evaluate_resource(db, symbol);
   let value_str = match result.value(db).value.as_ref() {
-    Some(obj) => render_obj(db, obj, &mut HashSet::new(), sort_lists),
+    Some(obj) => render_obj(db, obj, &mut HashSet::default(), sort_lists),
     None => "none".to_string(),
   };
   let diagnostics_str = format_diagnostics(&result.value(db).diagnostics, None);

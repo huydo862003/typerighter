@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::SystemTime;
+use typedown_types::HashMap;
 
 use crate::db::derived::parse_file::parse_file;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
@@ -25,7 +25,7 @@ fn parse_project_tracker_example_files_should_produce_no_panic() {
     storage: QueryStorage::default(),
   };
 
-  let mut file_map = HashMap::new();
+  let mut file_map = HashMap::default();
   let mut paths = Vec::new();
   collect_project_files(&project_dir, &mut paths);
 

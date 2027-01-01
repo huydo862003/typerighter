@@ -3,9 +3,8 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
-
 use typedown_incremental::{DependencyId, QueryDependencyId};
+use typedown_types::HashSet;
 use typedown_types::either::Either;
 
 use crate::db::TypedownDatabase;
@@ -61,7 +60,7 @@ pub fn serialize_value(
   project: Project,
   obj: &TdObjEnum,
 ) -> serde_json::Value {
-  serialize(db, project, obj, &mut HashSet::new(), false)
+  serialize(db, project, obj, &mut HashSet::default(), false)
 }
 
 fn serialize(
@@ -355,5 +354,5 @@ pub fn serialize_typ(db: &TypedownDatabase, typ: &TdTypEnum) -> serde_json::Valu
     }
   }
 
-  serialize_typ_helper(db, typ, &mut HashSet::new())
+  serialize_typ_helper(db, typ, &mut HashSet::default())
 }

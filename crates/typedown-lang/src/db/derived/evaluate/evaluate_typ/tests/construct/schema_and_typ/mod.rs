@@ -1,6 +1,6 @@
 use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use crate::tests::utils::typ::format_typ_result;
-use std::collections::HashSet;
+use typedown_types::HashSet;
 
 use crate::db::derived::evaluate::utils::construct_from_node;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
@@ -38,7 +38,7 @@ fn typ_typ_should_wrap_schema_from_type_file() {
   let scope = get_file_runtime_scope(&db, project, target_file);
   let mut diagnostics = vec![];
   let value_str = match construct_from_node(&db, root, scope, &mut diagnostics) {
-    Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, &obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   let output = format!(
@@ -62,7 +62,7 @@ fn typ_typ_should_reject_non_schema_obj() {
   let output = match obj {
     Some(value) => format!(
       "Some({})",
-      render_obj(&db, &value, &mut HashSet::new(), false)
+      render_obj(&db, &value, &mut HashSet::default(), false)
     ),
     None => "None".to_string(),
   };

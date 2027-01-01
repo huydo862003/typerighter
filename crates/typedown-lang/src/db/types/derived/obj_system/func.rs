@@ -1,5 +1,5 @@
-use hashbrown::HashMap;
 use typedown_incremental::query_derived;
+use typedown_types::HashMap;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::native_func::FuncKind;

@@ -304,14 +304,14 @@ mod tests {
   use crate::db::QueryStorage;
   use crate::db::types::TdNodeSetObj;
   use crate::tests::utils::fixture::make_number_obj;
-  use std::collections::HashMap;
   use std::path::PathBuf;
+  use typedown_types::HashMap;
 
   fn make_db() -> (TypedownDatabase, Project) {
     let mut db = TypedownDatabase {
       storage: QueryStorage::default(),
     };
-    let project = Project::new(&mut db, PathBuf::from("/test"), HashMap::new(), None);
+    let project = Project::new(&mut db, PathBuf::from("/test"), HashMap::default(), None);
     (db, project)
   }
 

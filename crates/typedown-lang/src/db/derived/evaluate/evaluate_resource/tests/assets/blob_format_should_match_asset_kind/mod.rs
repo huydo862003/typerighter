@@ -1,5 +1,5 @@
-use std::collections::HashSet;
 use std::path::PathBuf;
+use typedown_types::HashSet;
 
 use crate::db::types::{AssetKind, File, FileHandle, FileMetadata};
 use crate::tests::utils::fixture::{make_blob_obj, make_db};
@@ -27,7 +27,7 @@ fn blob_format_should_match_asset_kind() {
       let obj = make_blob_obj(&db, *kind, file);
       format!(
         "{kind:?} -> {}",
-        render_obj(&db, &obj.into(), &mut HashSet::new(), false)
+        render_obj(&db, &obj.into(), &mut HashSet::default(), false)
       )
     })
     .collect::<Vec<_>>()

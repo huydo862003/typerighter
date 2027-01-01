@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
+use typedown_types::HashSet;
 
-use hashbrown::HashSet;
 use typedown_incremental::query_derived;
 
 use typedown_types::either::Either;
@@ -166,7 +166,7 @@ pub(crate) fn materialize_as_list<'db>(
       field_name,
       where_func,
     } => {
-      let mut seen = HashSet::new();
+      let mut seen = HashSet::default();
       let mut targets = Vec::new();
       for src in materialize_as_list(db, source)
         .value(db)
@@ -219,7 +219,7 @@ pub(crate) fn materialize_as_list<'db>(
           Either::Left(_) => None,
         })
         .collect();
-      let mut seen = HashSet::new();
+      let mut seen = HashSet::default();
       vault_resource_index(db, project)
         .value(db)
         .entries

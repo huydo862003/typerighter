@@ -1,5 +1,6 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
+use typedown_types::HashMap;
 use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;

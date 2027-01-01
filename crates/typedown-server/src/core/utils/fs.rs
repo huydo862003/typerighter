@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -24,8 +24,8 @@ pub fn disk_handle(path: &Path) -> Option<FileHandle> {
   ))
 }
 
-pub fn scan_project_files(root: &Path) -> io::Result<HashSet<PathBuf>> {
-  let mut files = HashSet::new();
+pub fn scan_project_files(root: &Path) -> io::Result<FxHashSet<PathBuf>> {
+  let mut files = FxHashSet::default();
   let root_dir = vault_root_dir(root);
 
   // Walk the vault directory, respecting .gitignore and skipping hidden dirs

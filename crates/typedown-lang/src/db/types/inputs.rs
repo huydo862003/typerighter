@@ -1,11 +1,11 @@
 //! Input types for the incremental database
 
-use std::{collections::HashMap, fs, io, path::PathBuf, time::SystemTime};
+use std::{fs, io, path::PathBuf, time::SystemTime};
 
 use crate::db::TypedownDatabase;
 use typedown_incremental::query_input;
 
-use typedown_types::{file_stream::FileStream, stream::Utf8Stream};
+use typedown_types::{HashMap, file_stream::FileStream, stream::Utf8Stream};
 
 /// File metadata
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

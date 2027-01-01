@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::Path;
 
 use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
@@ -45,7 +45,7 @@ pub(in crate::rpc::server) fn list_sidebar(analysis: &Analysis) -> RpcResult<Vec
 
 // Cascade SSG flags from index.td to all files in the same directory and subdirectories
 fn apply_ssg_cascade(items: &mut [TdSidebarItem]) {
-  let mut dir_overrides: HashMap<String, (bool, bool, bool)> = HashMap::new();
+  let mut dir_overrides: FxHashMap<String, (bool, bool, bool)> = FxHashMap::default();
   for item in items.iter() {
     let path = Path::new(&item.filepath);
     let stem = path.file_stem().and_then(|stem| stem.to_str());

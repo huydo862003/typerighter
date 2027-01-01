@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
+use typedown_types::HashMap;
 
 use crate::db::derived::parse_file::parse_file;
 use crate::db::derived::typechecker::typecheck::typecheck;
@@ -11,7 +11,7 @@ use crate::tests::utils::typecheck::typecheck_file;
 fn typecheck_inline_vault_spans(files: Vec<(&str, &str)>, target_path: &str) -> String {
   let mut db = make_db();
   let root = PathBuf::from("/vault");
-  let mut file_map: HashMap<PathBuf, File> = HashMap::new();
+  let mut file_map: HashMap<PathBuf, File> = HashMap::default();
   let mut target_file = None;
   let mut target_source = None;
 

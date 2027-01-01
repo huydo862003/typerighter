@@ -5,7 +5,7 @@ use lsp_types::{
   Position, PrepareRenameResponse, TextDocumentIdentifier, TextDocumentPositionParams,
 };
 use ropey::Rope;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_incremental::QueryStorage;
@@ -102,7 +102,7 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
     ),
   );
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (root.join("_types/Person.td"), person_file),
     (root.join("alice.td"), alice_file),
@@ -113,8 +113,8 @@ fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
   (analysis, uri)

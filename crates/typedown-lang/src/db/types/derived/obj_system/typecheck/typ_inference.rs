@@ -1,9 +1,8 @@
 //! Type inference primitives: binding inference and bound variable substitution
 
 use std::collections::BTreeMap;
+use typedown_types::HashMap;
 use typedown_types::istr::IStr;
-
-use hashbrown::HashMap;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_func_typ, get_sum_typ};
@@ -348,7 +347,7 @@ pub(crate) fn infer_bindings<'db>(
     }
   }
 
-  let mut bindings = HashMap::new();
+  let mut bindings = HashMap::default();
   for (param, arg) in params.iter().zip(args.iter()) {
     infer_from_pair(db, param, arg, &mut bindings);
   }

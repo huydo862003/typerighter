@@ -1,10 +1,9 @@
-use std::collections::HashSet;
-
 use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::tests::utils::diagnostic::format_diagnostics;
 use crate::tests::utils::fixture::load_local_vault;
 use crate::tests::utils::obj::render_obj;
+use typedown_types::HashSet;
 
 /* closure self-reference */
 
@@ -18,7 +17,7 @@ fn closure_self_ref_should_evaluate_using_defining_file_scope() {
     .expect("file_symbol should return a symbol");
   let result = evaluate_resource(&db, symbol);
   let value_str = match result.value(&db).value.as_ref() {
-    Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   let output = format!(

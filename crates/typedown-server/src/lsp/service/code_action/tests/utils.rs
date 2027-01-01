@@ -5,7 +5,7 @@ use lsp_types::{
   CodeActionContext, CodeActionKind, CodeActionOrCommand, CodeActionParams, Position, Range,
   TextDocumentIdentifier, Uri,
 };
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -63,7 +63,7 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
     storage: QueryStorage::default(),
   };
 
-  let mut files = HashMap::from([
+  let mut files = FxHashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -125,8 +125,8 @@ pub(super) fn setup_with_schemas(content: &str, extra_schemas: &[(&str, &str)]) 
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

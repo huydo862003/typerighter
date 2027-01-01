@@ -3,7 +3,7 @@ use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::db::types::TdRuntimeObj;
 use crate::tests::utils::fixture::load_local_vault;
 use crate::tests::utils::obj::render_obj;
-use std::collections::HashSet;
+use typedown_types::HashSet;
 
 // lazy fref field access traverses the circular reference without panicking
 #[test]
@@ -19,7 +19,7 @@ fn circular_fref_should_allow_lazy_field_access() {
     .as_ref()
     .expect("object");
   let render = |obj: Option<_>| match obj {
-    Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, &obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   let friend_name = root

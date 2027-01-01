@@ -8,7 +8,7 @@ repository = "https://github.com/Huy-DNA/typerighter"
 
 [dependencies]
 boxcar = "0.2"
-dashmap = "6"
+typedown-types = { version = "0.76.1", path = "../typedown-types" }
 inventory = "0.3"
 rayon = "1"
 crossbeam-utils = { workspace = true }

@@ -2,7 +2,8 @@
 // This is the idea of bidirectional typechecking
 
 use crate::db::TypedownDatabase;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
+use typedown_types::HashSet;
 
 use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use crate::db::derived::get_builtin_typs::{

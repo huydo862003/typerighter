@@ -2,12 +2,11 @@ pub mod config;
 pub mod typedown;
 mod utils;
 
-use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 
-use dashmap::DashMap;
 use lsp_server::{Message, Notification};
+use typedown_types::DashMap;
 
 use crate::core::analysis::Analysis;
 
@@ -45,7 +44,7 @@ pub fn send_changed_diagnostics(
       let hash = match diagnostics.as_array() {
         Some(items) if items.is_empty() => 0,
         _ => {
-          let mut hasher = DefaultHasher::new();
+          let mut hasher = typedown_types::Hasher::default();
           diagnostics.hash(&mut hasher);
           hasher.finish()
         }

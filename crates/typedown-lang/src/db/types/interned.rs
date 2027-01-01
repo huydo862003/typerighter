@@ -131,7 +131,7 @@ impl<'db> LazyTyp<'db> {
         if bindings.is_empty() {
           return Some(base);
         }
-        let binding_map: hashbrown::HashMap<TdBoundVariableTyp<'db>, LazyTyp<'db>> =
+        let binding_map: typedown_types::HashMap<TdBoundVariableTyp<'db>, LazyTyp<'db>> =
           bindings.iter().cloned().collect();
         Some(substitute_variables(db, &base, &binding_map))
       }

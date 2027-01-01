@@ -1,5 +1,7 @@
 //! Shared utilities for the typedown ecosystem
 
+mod collections;
+pub use collections::{BuildHasher, DashMap, HashMap, HashSet, Hasher, mapref};
 pub mod either;
 pub mod file_stream;
 pub mod istr;

@@ -1,6 +1,7 @@
 //! Per-file index mapping each symbol to the AST nodes that reference it
 
 use std::collections::BTreeMap;
+use typedown_types::HashSet;
 
 use strum::FromRepr;
 use typedown_incremental::query_derived;
@@ -669,7 +670,7 @@ pub fn find_transitive_referrers(db: &TypedownDatabase, project: Project, file: 
     None => return vec![],
   };
 
-  let mut affected = std::collections::HashSet::new();
+  let mut affected = HashSet::default();
   let mut current_level = vec![symbol];
 
   for _ in 0..MAX_AFFECTED_DEPTH {

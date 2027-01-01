@@ -1,6 +1,7 @@
 //! Evaluate a schema symbol to extract the type it defines
 
 use std::collections::BTreeMap;
+use typedown_types::HashSet;
 use typedown_types::istr::IStr;
 
 use crate::db::derived::builtin_schemas::node_set::get_node_set_typ;
@@ -27,7 +28,6 @@ use crate::syntax::ast::{
   AstNode, BinaryExpr, IdentLit, IndexExpr, NumberLit, ParenExpr, PostfixExpr, PrefixExpr,
   StringLit, YamlOpKind,
 };
-use std::collections::HashSet;
 use typedown_types::either::Either;
 
 #[query_derived(TypedownDatabase)]
@@ -144,7 +144,7 @@ fn evaluate_user_defined_schema<'db>(
 
   // Start with inherited fields, then overlay own fields
   let mut child_fields = inherited_fields.clone();
-  let mut seen_child_props: HashSet<&str> = HashSet::new();
+  let mut seen_child_props: HashSet<&str> = HashSet::default();
 
   for (prop_name, prop_node) in &child_properties_entries {
     let (trimmed_offset, trimmed_len) = prop_node.node.trimmed_range();
@@ -329,7 +329,7 @@ fn detect_extends_cycle(
   start_name: &str,
   mut current_symbol: Symbol,
 ) -> Option<Vec<String>> {
-  let mut visited = HashSet::new();
+  let mut visited = HashSet::default();
   visited.insert(start_name.to_string());
 
   loop {

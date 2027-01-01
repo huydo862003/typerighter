@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
+use typedown_types::HashMap;
 
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};

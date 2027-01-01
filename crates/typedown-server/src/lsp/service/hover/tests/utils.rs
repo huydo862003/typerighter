@@ -6,7 +6,7 @@ use lsp_types::{
   WorkDoneProgressParams,
 };
 use ropey::Rope;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -84,7 +84,7 @@ fn setup_vault(content: &str, alice_content: Option<&str>) -> (Analysis, Uri) {
     storage: QueryStorage::default(),
   };
 
-  let mut files = HashMap::from([
+  let mut files = FxHashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -131,8 +131,8 @@ fn setup_vault(content: &str, alice_content: Option<&str>) -> (Analysis, Uri) {
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 
@@ -174,7 +174,7 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analys
     ),
   );
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (contract_path, contract_file),
     (test_path, test_file),
@@ -184,8 +184,8 @@ pub(super) fn setup_with_contract(content: &str, contract_json: &str) -> (Analys
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

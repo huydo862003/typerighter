@@ -1,5 +1,5 @@
-use std::collections::HashSet;
 use typedown_incremental::query_derived;
+use typedown_types::HashSet;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -166,7 +166,9 @@ mod tests {
 
     let value_typ = sum_typ.lookup_field_typ(&db, "val").unwrap();
     let expected_members: HashSet<LazyTyp> =
-      [LazyTyp::eager(string_typ), LazyTyp::eager(number_typ)].into();
+      [LazyTyp::eager(string_typ), LazyTyp::eager(number_typ)]
+        .into_iter()
+        .collect();
     let actual_members = value_typ
       .as_td_sum_typ()
       .unwrap()

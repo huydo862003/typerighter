@@ -1,9 +1,10 @@
 //! Derived queries for constructing builtin type singletons
 
 use typedown_incremental::query_derived;
+use typedown_types::HashSet;
 
 use crate::db::TypedownDatabase;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use typedown_types::istr::IStr;
 
 use crate::db::types::typecheck::make_nullable;
@@ -192,7 +193,7 @@ pub fn get_sum_typ<'db>(db: &'db TypedownDatabase, members: Vec<LazyTyp<'db>>) -
     }
 
     let mut out = Vec::new();
-    let mut visited = HashSet::new();
+    let mut visited = HashSet::default();
     recurse(db, members, &mut visited, &mut out);
     out
   }
@@ -293,7 +294,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
     TdProductTyp::new(db, Some("layout".to_string()), layout_slots_fields).into();
   let layout_typ = {
     let null_typ: TdTypEnum = get_null_typ(db).into();
-    let members = HashSet::from([
+    let members = HashSet::from_iter([
       LazyTyp::eager(string_typ.clone()),
       LazyTyp::eager(layout_obj_typ),
       LazyTyp::eager(null_typ),
@@ -325,7 +326,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
       let repo_obj_typ: TdTypEnum =
         TdProductTyp::new(db, Some("repo".to_string()), repo_fields).into();
       let null_typ: TdTypEnum = get_null_typ(db).into();
-      let members = HashSet::from([
+      let members = HashSet::from_iter([
         LazyTyp::eager(string_typ.clone()),
         LazyTyp::eager(repo_obj_typ),
         LazyTyp::eager(null_typ),

@@ -1,6 +1,5 @@
-use std::collections::HashSet;
-
 use crate::dependency::DependencyId;
+use typedown_types::HashSet;
 
 use super::Revision;
 
@@ -18,7 +17,7 @@ impl DependencyArena {
     Self {
       dependencies: Vec::new(),
       checkpoints: Vec::new(),
-      active: HashSet::new(),
+      active: HashSet::default(),
     }
   }
 

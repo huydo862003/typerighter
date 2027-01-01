@@ -2,7 +2,7 @@ use std::cell::UnsafeCell;
 use std::hash::Hash;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use dashmap::DashMap;
+use typedown_types::DashMap;
 
 use crate::dependency::DependencyId;
 use crate::storage::Revision;
@@ -42,7 +42,7 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
   pub fn new() -> Self {
     Self {
       slots: boxcar::Vec::new(),
-      map: DashMap::new(),
+      map: DashMap::default(),
     }
   }
 
@@ -84,7 +84,7 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
     // Slow path: hold DashMap entry lock to serialize claim decisions
     match self.map.entry(key.clone()) {
       // No entry, first thread for this key, allocate and claim
-      dashmap::mapref::entry::Entry::Vacant(vacant) => {
+      typedown_types::mapref::entry::Entry::Vacant(vacant) => {
         let index = self.slots.push(Slot {
           key: key.clone(),
           entry: UnsafeCell::new(None),
@@ -102,7 +102,7 @@ impl<K: Clone + Hash + PartialEq + Eq, V: Clone + PartialEq> QueryJar<K, V> {
       }
 
       // Entry exists, recheck under lock (may have changed since fast path)
-      dashmap::mapref::entry::Entry::Occupied(occupied) => {
+      typedown_types::mapref::entry::Entry::Occupied(occupied) => {
         let tagged_index = *occupied.get() as usize;
         // Release the entry lock before doing green check (which may recurse)
         drop(occupied);

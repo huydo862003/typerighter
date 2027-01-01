@@ -4,8 +4,8 @@ use crate::db::types::TdRuntimeObj;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
 use crate::db::{QueryStorage, TypedownDatabase};
 use crate::integrations::export::content::export_page_resource_markdown;
-use std::collections::HashMap;
 use std::path::PathBuf;
+use typedown_types::HashMap;
 
 /* incremental update */
 
