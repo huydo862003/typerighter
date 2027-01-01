@@ -202,7 +202,7 @@ pub fn get_sum_typ<'db>(db: &'db TypedownDatabase, members: Vec<LazyTyp<'db>>) -
   let input_set: HashSet<LazyTyp> = members.into_iter().collect();
 
   if flat_set != input_set {
-    get_sum_typ(db, flat_set.into_iter().collect()).get()
+    get_sum_typ(db, flat_set.into_iter().collect())
   } else {
     TdSumTyp::new(db, input_set)
   }
@@ -211,7 +211,7 @@ pub fn get_sum_typ<'db>(db: &'db TypedownDatabase, members: Vec<LazyTyp<'db>>) -
 // Built-in config type for typedown.yaml structural validation
 #[query_derived(TypedownDatabase)]
 pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
-  let string_typ: TdTypEnum = get_string_typ(db).get().into();
+  let string_typ: TdTypEnum = get_string_typ(db).into();
   let optional_string = make_nullable(db, string_typ.clone());
 
   let vault_fields = BTreeMap::from([(
@@ -220,7 +220,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   )]);
   let vault_typ: TdTypEnum = TdProductTyp::new(db, Some("vault".to_string()), vault_fields).into();
 
-  let icon_typ: TdTypEnum = get_icon_typ(db).get().into();
+  let icon_typ: TdTypEnum = get_icon_typ(db).into();
   let optional_icon = make_nullable(db, icon_typ);
 
   let nav_item_fields = BTreeMap::from([
@@ -271,8 +271,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
       LazyTyp::eager(string_typ.clone()),
       LazyTyp::eager(dict_string_string),
     ],
-  )
-  .get();
+  );
   let components_typ: TdTypEnum =
     TdListTyp::new(db, Some(LazyTyp::eager(component_item_typ.into()))).into();
   // theme.layout: string (component path) or { slots: dict[string, string] }
@@ -293,7 +292,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
   let layout_obj_typ: TdTypEnum =
     TdProductTyp::new(db, Some("layout".to_string()), layout_slots_fields).into();
   let layout_typ = {
-    let null_typ: TdTypEnum = get_null_typ(db).get().into();
+    let null_typ: TdTypEnum = get_null_typ(db).into();
     let members = HashSet::from([
       LazyTyp::eager(string_typ.clone()),
       LazyTyp::eager(layout_obj_typ),
@@ -325,7 +324,7 @@ pub fn get_config_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
       ]);
       let repo_obj_typ: TdTypEnum =
         TdProductTyp::new(db, Some("repo".to_string()), repo_fields).into();
-      let null_typ: TdTypEnum = get_null_typ(db).get().into();
+      let null_typ: TdTypEnum = get_null_typ(db).into();
       let members = HashSet::from([
         LazyTyp::eager(string_typ.clone()),
         LazyTyp::eager(repo_obj_typ),

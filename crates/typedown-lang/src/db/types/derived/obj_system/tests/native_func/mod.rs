@@ -27,19 +27,8 @@ fn get_schema_obj<'db>(
   suffix: &str,
 ) -> TdObjEnum<'db> {
   let file = get_file(db, project, suffix);
-  let symbol = file_symbol(db, project, file)
-    .get()
-    .value(db)
-    .value
-    .unwrap();
-  TdObjEnum::TdTypObj(
-    evaluate_typ(db, symbol)
-      .get()
-      .value(db)
-      .typ
-      .clone()
-      .unwrap(),
-  )
+  let symbol = file_symbol(db, project, file).value(db).value.unwrap();
+  TdObjEnum::TdTypObj(evaluate_typ(db, symbol).value(db).typ.clone().unwrap())
 }
 
 fn get_resource_obj<'db>(
@@ -48,13 +37,8 @@ fn get_resource_obj<'db>(
   suffix: &str,
 ) -> TdObjEnum<'db> {
   let file = get_file(db, project, suffix);
-  let symbol = file_symbol(db, project, file)
-    .get()
-    .value(db)
-    .value
-    .unwrap();
+  let symbol = file_symbol(db, project, file).value(db).value.unwrap();
   evaluate_resource(db, symbol)
-    .get()
     .value(db)
     .value
     .clone()

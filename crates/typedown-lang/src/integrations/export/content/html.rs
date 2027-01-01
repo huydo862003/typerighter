@@ -97,8 +97,7 @@ impl<'a> HtmlEmitter<'a> {
   }
 
   fn resolve_url(&self, url: &str) -> String {
-    let config =
-      crate::db::derived::get_vault_config::get_vault_config(self.db, self.project).get();
+    let config = crate::db::derived::get_vault_config::get_vault_config(self.db, self.project);
     let handle = self.file.value(self.db).handle.clone();
     let empty = PathBuf::new();
     let file_dir = handle
@@ -147,7 +146,6 @@ impl<'a> HtmlEmitter<'a> {
     }
     let project_node = ProjectRedNode::new(self.project, self.file, node.clone());
     let resolved_definition = referee(self.db, project_node)
-      .get()
       .value(self.db)
       .value
       .and_then(|symbol| match symbol.value(self.db).kind.clone() {
@@ -609,7 +607,7 @@ impl<'a> HtmlEmitter<'a> {
       .project
       .value(self.db)
       .custom_component_contract
-      .map(|file| get_component_contract(self.db, file).get());
+      .map(|file| get_component_contract(self.db, file));
 
     if is_callout(&label)
       && !contract.is_some_and(|result| {
@@ -710,7 +708,7 @@ impl<'a> HtmlEmitter<'a> {
     };
 
     // Find the component entry by kebab or PascalCase name
-    let contract = get_component_contract(self.db, contract_file).get();
+    let contract = get_component_contract(self.db, contract_file);
     let pascal_label = kebab_to_pascal(label);
     let component_entries = contract.value(self.db).entries.clone();
     let Some(component) = component_entries
@@ -999,7 +997,6 @@ impl<'a> HtmlEmitter<'a> {
 
     let project_node = ProjectRedNode::new(self.project, self.file, node.clone());
     let target_file = referee(self.db, project_node)
-      .get()
       .value(self.db)
       .value
       .and_then(|symbol| match symbol.value(self.db).kind.clone() {
@@ -1056,7 +1053,7 @@ impl<'a> HtmlEmitter<'a> {
   }
 
   fn resolve_file_url(&self, target_file: File) -> Option<String> {
-    let config = get_vault_config::get_vault_config(self.db, self.project).get();
+    let config = get_vault_config::get_vault_config(self.db, self.project);
     let root_dir = config.value(self.db).root_dir.clone();
     let target_handle = target_file.value(self.db).handle.clone();
     let path = target_handle.path()?;
@@ -1161,7 +1158,7 @@ impl<'a> HtmlEmitter<'a> {
     if is_external_url(url) {
       return None;
     }
-    let config = get_vault_config::get_vault_config(self.db, self.project).get();
+    let config = get_vault_config::get_vault_config(self.db, self.project);
     let root_dir = config.value(self.db).root_dir.clone();
     let file_path = self
       .file
@@ -1293,8 +1290,8 @@ impl<'a> HtmlEmitter<'a> {
 
     // Fall back to expression evaluation
     let project_node = ProjectRedNode::new(self.project, self.file, expr_node);
-    let scope = get_file_runtime_scope(self.db, self.project, self.file).get();
-    let evaluated_result = evaluate_node(self.db, project_node, scope).get();
+    let scope = get_file_runtime_scope(self.db, self.project, self.file);
+    let evaluated_result = evaluate_node(self.db, project_node, scope);
     if let Some(obj) = evaluated_result.value(self.db).value.clone() {
       self.write_escaped(&obj.to_display_string(self.db));
     }

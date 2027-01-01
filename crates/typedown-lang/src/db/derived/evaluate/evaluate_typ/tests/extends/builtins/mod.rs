@@ -11,12 +11,10 @@ fn extends_builtin_field_should_resolve_to_parent_schema() {
   let (db, project, file) =
     load_local_vault(file!(), "../fixtures/extends_vault", "_types/Extended.td");
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
   let typ = evaluate_typ(&db, symbol)
-    .get()
     .value(&db)
     .typ
     .clone()
@@ -37,12 +35,10 @@ fn extends_builtin_field_should_be_none_for_base_schema() {
   let (db, project, file) =
     load_local_vault(file!(), "../fixtures/extends_vault", "_types/Base.td");
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
   let typ = evaluate_typ(&db, symbol)
-    .get()
     .value(&db)
     .typ
     .clone()

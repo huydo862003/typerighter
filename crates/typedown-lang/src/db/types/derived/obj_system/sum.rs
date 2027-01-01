@@ -37,7 +37,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     if field_types.is_empty() {
       return None;
     }
-    Some(get_sum_typ(db, field_types).get().into())
+    Some(get_sum_typ(db, field_types).into())
   }
 
   #[inline]
@@ -55,7 +55,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
     if ret_typs.is_empty() {
       return None;
     }
-    let union_ret = get_sum_typ(db, ret_typs).get().into();
+    let union_ret = get_sum_typ(db, ret_typs).into();
     Some(FuncSignature::new(
       db,
       None,
@@ -95,7 +95,7 @@ impl<'db> TdStaticTyp<'db> for TdSumTyp<'db> {
         diagnostics,
       };
     }
-    let union_ret = get_sum_typ(db, ret_typs).get().into();
+    let union_ret = get_sum_typ(db, ret_typs).into();
     CallTypResult {
       signature: Some(FuncSignature::new(
         db,
@@ -151,8 +151,8 @@ mod tests {
   #[test]
   fn sum_typ_should_union_field_types_when_field_present_on_all_members() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
-    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
+    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let number_typ: TdTypEnum = get_number_typ(&db).into();
 
     let mut fields1 = BTreeMap::new();
     fields1.insert(IStr::new("val"), LazyTyp::eager(string_typ.clone()));
@@ -162,7 +162,7 @@ mod tests {
     fields2.insert(IStr::new("val"), LazyTyp::eager(number_typ.clone()));
     let struct2: TdTypEnum = TdProductTyp::new(&db, None, fields2).into();
 
-    let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]).get();
+    let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]);
 
     let value_typ = sum_typ.lookup_field_typ(&db, "val").unwrap();
     let expected_members: HashSet<LazyTyp> =
@@ -180,8 +180,8 @@ mod tests {
   #[test]
   fn sum_typ_should_return_none_when_field_missing_on_any_member() {
     let db = make_db();
-    let string_typ: TdTypEnum = get_string_typ(&db).get().into();
-    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
+    let string_typ: TdTypEnum = get_string_typ(&db).into();
+    let number_typ: TdTypEnum = get_number_typ(&db).into();
 
     let mut fields1 = BTreeMap::new();
     fields1.insert(IStr::new("val"), LazyTyp::eager(string_typ));
@@ -191,7 +191,7 @@ mod tests {
     fields2.insert(IStr::new("other"), LazyTyp::eager(number_typ));
     let struct2: TdTypEnum = TdProductTyp::new(&db, None, fields2).into();
 
-    let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]).get();
+    let sum_typ = get_sum_typ(&db, vec![LazyTyp::eager(struct1), LazyTyp::eager(struct2)]);
 
     assert_eq!(sum_typ.lookup_field_typ(&db, "val"), None);
   }

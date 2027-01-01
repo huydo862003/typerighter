@@ -163,7 +163,7 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
       .value(db)
       .ret
       .resolve(db)
-      .unwrap_or_else(|| get_func_typ(db, signature).get().into());
+      .unwrap_or_else(|| get_func_typ(db, signature).into());
     let new_ret = substitute_bound_variables(db, &ret_typ, &target_binder, &resolved);
 
     CallTypResult {
@@ -194,7 +194,6 @@ impl<'db> TdFuncTyp<'db> {
         LazyTyp::eager(ret),
       ),
     )
-    .get()
   }
 }
 
@@ -210,7 +209,7 @@ pub struct TdFuncObj<'db> {
 impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
   #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    get_func_typ(db, self.value(db).signature).get().into()
+    get_func_typ(db, self.value(db).signature).into()
   }
 
   #[inline]
@@ -272,7 +271,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
           closure_project_node.file,
           body_expr.syntax().clone(),
         );
-        let result = evaluate_node(db, body_project_node, runtime_scope).get();
+        let result = evaluate_node(db, body_project_node, runtime_scope);
         if let Some(value) = result.value(db).value.clone() {
           Ok(value)
         } else {

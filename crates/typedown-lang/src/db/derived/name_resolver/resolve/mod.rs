@@ -81,12 +81,7 @@ fn collect_unresolved(
       // self, null, true, false are keywords, not free variables
       if !matches!(name.as_str(), "self" | "null" | "true" | "false") {
         let project_node = ProjectRedNode::new(project, file, ident.syntax().clone());
-        if referee(db, project_node.clone())
-          .get()
-          .value(db)
-          .value
-          .is_none()
-        {
+        if referee(db, project_node.clone()).value(db).value.is_none() {
           let (trimmed_offset, trimmed_len) = project_node.node.trimmed_range();
           diagnostics.push(
             TdDiagnosticKind::UnresolvedIdentifier {
@@ -189,12 +184,7 @@ fn collect_unresolved(
             );
           } else {
             let call_project_node = ProjectRedNode::new(project, file, call_node);
-            if referee(db, call_project_node)
-              .get()
-              .value(db)
-              .value
-              .is_none()
-            {
+            if referee(db, call_project_node).value(db).value.is_none() {
               diagnostics.push(
                 TdDiagnosticKind::UnresolvedFileRef { path }
                   .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -285,7 +275,7 @@ fn collect_unresolved_in_md_body(
   let node = match MdReferenceLink::cast_or_recover(node) {
     Either::Left(reference_link) => {
       let project_node = ProjectRedNode::new(project, file, reference_link.syntax().clone());
-      if referee(db, project_node).get().value(db).value.is_none() {
+      if referee(db, project_node).value(db).value.is_none() {
         let (start, end) = reference_link.syntax().trimmed_range();
         diagnostics.push(
           TdDiagnosticKind::UnresolvedLinkReference {
@@ -325,8 +315,8 @@ fn check_duplicate_link_reference_definition(
   let Some(label) = definition.label() else {
     return;
   };
-  let file_scope = scope(db, ProjectRedNode::new(project, file, node.clone())).get();
-  let scope_members = members(db, file_scope).get().value(db).members.clone();
+  let file_scope = scope(db, ProjectRedNode::new(project, file, node.clone()));
+  let scope_members = members(db, file_scope).value(db).members.clone();
   let Some(symbol) = scope_members.get(&format!("@link_ref:{label}")) else {
     return;
   };
@@ -350,11 +340,7 @@ fn check_imports(
     return;
   };
   let project = mapping_node.project;
-  let root_dir = get_vault_config(db, project)
-    .get()
-    .value(db)
-    .root_dir
-    .clone();
+  let root_dir = get_vault_config(db, project).value(db).root_dir.clone();
   let source_file_dir = mapping_node
     .file
     .value(db)

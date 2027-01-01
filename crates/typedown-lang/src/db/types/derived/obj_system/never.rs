@@ -39,7 +39,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
 
   #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: &str) -> Option<TdTypEnum<'db>> {
-    Some(get_never_typ(db).get().into())
+    Some(get_never_typ(db).into())
   }
 
   #[inline]
@@ -52,7 +52,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
       db,
       None,
       vec![LazyTyp::eager(key_typ.clone())],
-      LazyTyp::eager(get_never_typ(db).get().into()),
+      LazyTyp::eager(get_never_typ(db).into()),
     ))
   }
 
@@ -67,7 +67,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
         db,
         None,
         arg_typs.into_iter().map(LazyTyp::eager).collect(),
-        LazyTyp::eager(get_never_typ(db).get().into()),
+        LazyTyp::eager(get_never_typ(db).into()),
       )),
       diagnostics: vec![],
     }
@@ -77,7 +77,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
 impl<'db> TdNeverTyp<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNeverTyp<'db> {
-    get_never_typ(db).get()
+    get_never_typ(db)
   }
 }
 
@@ -106,7 +106,7 @@ mod tests {
     );
 
     // index type returns signature returning never
-    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).into();
     let index_signature = never_typ.index_typ(&db, &number_typ).unwrap();
     assert_eq!(
       index_signature.value(&db).ret.clone().resolve(&db),

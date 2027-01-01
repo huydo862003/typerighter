@@ -62,7 +62,7 @@ impl<'db> TdStaticTyp<'db> for TdStringTyp<'db> {
     db: &'db TypedownDatabase,
     _key_typ: &TdTypEnum<'db>,
   ) -> Option<FuncSignature<'db>> {
-    let key_typ: TdTypEnum = get_number_typ(db).get().into();
+    let key_typ: TdTypEnum = get_number_typ(db).into();
     Some(FuncSignature::new(
       db,
       None,
@@ -75,7 +75,7 @@ impl<'db> TdStaticTyp<'db> for TdStringTyp<'db> {
 impl<'db> TdStringTyp<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdStringTyp<'db> {
-    get_string_typ(db).get()
+    get_string_typ(db)
   }
 }
 

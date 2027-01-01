@@ -5,4 +5,5 @@ mod cancellation;
 mod cycle;
 mod input;
 mod interned;
+mod method;
 mod utils;

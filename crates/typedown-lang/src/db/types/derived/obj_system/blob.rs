@@ -45,7 +45,7 @@ impl<'db> TdStaticTyp<'db> for TdBlobTyp<'db> {
   #[inline]
   fn get_owned_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     match name {
-      "format" => Some(get_string_typ(db).get().into()),
+      "format" => Some(get_string_typ(db).into()),
       _ => None,
     }
   }
@@ -54,7 +54,7 @@ impl<'db> TdStaticTyp<'db> for TdBlobTyp<'db> {
 impl<'db> TdBlobTyp<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdBlobTyp<'db> {
-    get_blob_typ(db).get()
+    get_blob_typ(db)
   }
 }
 

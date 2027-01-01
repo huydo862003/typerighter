@@ -29,12 +29,7 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
   #[inline]
   fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     let mut result = BTreeMap::new();
-    let signature = FuncSignature::new(
-      db,
-      None,
-      vec![],
-      LazyTyp::eager(get_string_typ(db).get().into()),
-    );
+    let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
     let to_string_fn = TdFuncObj::new(
       db,
       BUILTIN_TO_STRING.to_string(),
@@ -48,13 +43,8 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
   #[inline]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     let mut result = BTreeMap::new();
-    let signature = FuncSignature::new(
-      db,
-      None,
-      vec![],
-      LazyTyp::eager(get_string_typ(db).get().into()),
-    );
-    let func_type = get_func_typ(db, signature).get().into();
+    let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
+    let func_type = get_func_typ(db, signature).into();
     result.insert(IStr::new(BUILTIN_TO_STRING), func_type);
     result
   }
@@ -100,16 +90,16 @@ mod tests {
   #[test]
   fn obj_typ_should_expose_to_string_as_func_type() {
     let db = make_db();
-    let obj_typ = get_obj_typ(&db).get();
+    let obj_typ = get_obj_typ(&db);
 
     let to_string_typ = obj_typ.lookup_field_typ(&db, "to_string").unwrap();
     let expected_signature = FuncSignature::new(
       &db,
       None,
       vec![],
-      LazyTyp::eager(get_string_typ(&db).get().into()),
+      LazyTyp::eager(get_string_typ(&db).into()),
     );
-    let expected_func_typ: TdTypEnum = get_func_typ(&db, expected_signature).get().into();
+    let expected_func_typ: TdTypEnum = get_func_typ(&db, expected_signature).into();
 
     assert_eq!(to_string_typ, expected_func_typ);
   }

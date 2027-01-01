@@ -141,7 +141,7 @@ mod tests {
   fn null_should_be_instance_of_null_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
-    assert!(is_instance_of(&db, &obj, &get_null_typ(&db).get().into()));
+    assert!(is_instance_of(&db, &obj, &get_null_typ(&db).into()));
   }
 
   // null is not an instance of number
@@ -149,19 +149,15 @@ mod tests {
   fn null_should_not_be_instance_of_number_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
-    assert!(!is_instance_of(
-      &db,
-      &obj,
-      &get_number_typ(&db).get().into()
-    ));
+    assert!(!is_instance_of(&db, &obj, &get_number_typ(&db).into()));
   }
 
   // a number object is an instance of number
   #[test]
   fn number_obj_should_be_instance_of_number_typ() {
     let db = make_db();
-    let obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).get().into();
-    assert!(is_instance_of(&db, &obj, &get_number_typ(&db).get().into()));
+    let obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).into();
+    assert!(is_instance_of(&db, &obj, &get_number_typ(&db).into()));
   }
 
   // every value is an instance of obj (top type)
@@ -169,7 +165,7 @@ mod tests {
   fn every_obj_should_be_instance_of_obj_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
-    assert!(is_instance_of(&db, &obj, &get_obj_typ(&db).get().into()));
+    assert!(is_instance_of(&db, &obj, &get_obj_typ(&db).into()));
   }
 
   // nothing is an instance of never (bottom type)
@@ -177,7 +173,7 @@ mod tests {
   fn no_obj_should_be_instance_of_never_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
-    assert!(!is_instance_of(&db, &obj, &get_never_typ(&db).get().into()));
+    assert!(!is_instance_of(&db, &obj, &get_never_typ(&db).into()));
   }
 
   /* type-as-value instance checks */
@@ -186,8 +182,8 @@ mod tests {
   #[test]
   fn typ_value_should_be_instance_of_typ_typ() {
     let db = make_db();
-    let obj: TdObjEnum = get_number_typ(&db).get().into();
-    assert!(is_instance_of(&db, &obj, &get_typ_typ(&db).get().into()));
+    let obj: TdObjEnum = get_number_typ(&db).into();
+    assert!(is_instance_of(&db, &obj, &get_typ_typ(&db).into()));
   }
 
   // a non-type value is not an instance of the type metatype
@@ -195,7 +191,7 @@ mod tests {
   fn non_typ_value_should_not_be_instance_of_typ_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
-    assert!(!is_instance_of(&db, &obj, &get_typ_typ(&db).get().into()));
+    assert!(!is_instance_of(&db, &obj, &get_typ_typ(&db).into()));
   }
 
   /* schema_meta instance checks */
@@ -204,59 +200,29 @@ mod tests {
   #[test]
   fn schema_typ_should_be_instance_of_schema_meta() {
     let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file)
-      .get()
-      .value(&db)
-      .value
-      .unwrap();
-    let person_typ = evaluate_typ(&db, symbol)
-      .get()
-      .value(&db)
-      .typ
-      .clone()
-      .unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
     let obj: TdObjEnum = person_typ.into();
-    assert!(is_instance_of(
-      &db,
-      &obj,
-      &get_schema_meta_typ(&db).get().into()
-    ));
+    assert!(is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
 
   // lit<schema> is also an instance of schema_meta
   #[test]
   fn lit_schema_should_be_instance_of_schema_meta() {
     let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file)
-      .get()
-      .value(&db)
-      .value
-      .unwrap();
-    let person_typ = evaluate_typ(&db, symbol)
-      .get()
-      .value(&db)
-      .typ
-      .clone()
-      .unwrap();
-    let lit_person = get_lit_typ(&db, LitValue::Typ(person_typ)).get();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
+    let lit_person = get_lit_typ(&db, LitValue::Typ(person_typ));
     let obj: TdObjEnum = lit_person.into();
-    assert!(is_instance_of(
-      &db,
-      &obj,
-      &get_schema_meta_typ(&db).get().into()
-    ));
+    assert!(is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
 
   // a plain number is not an instance of schema_meta
   #[test]
   fn number_should_not_be_instance_of_schema_meta() {
     let db = make_db();
-    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
-    assert!(!is_instance_of(
-      &db,
-      &obj,
-      &get_schema_meta_typ(&db).get().into()
-    ));
+    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    assert!(!is_instance_of(&db, &obj, &get_schema_meta_typ(&db).into()));
   }
 
   /* instance<lit<Schema>> checks */
@@ -265,19 +231,10 @@ mod tests {
   #[test]
   fn schema_resource_should_be_instance_of_metatype_instance() {
     let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file)
-      .get()
-      .value(&db)
-      .value
-      .unwrap();
-    let person_typ = evaluate_typ(&db, symbol)
-      .get()
-      .value(&db)
-      .typ
-      .clone()
-      .unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
-    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ)).get().into();
+    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ)).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
 
     let person_file = *project
@@ -289,12 +246,10 @@ mod tests {
       .unwrap()
       .1;
     let person_symbol = file_symbol(&db, project, person_file)
-      .get()
       .value(&db)
       .value
       .unwrap();
     let person_obj = evaluate_resource(&db, person_symbol)
-      .get()
       .value(&db)
       .value
       .clone()
@@ -307,22 +262,13 @@ mod tests {
   #[test]
   fn number_should_not_be_instance_of_metatype_instance() {
     let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file)
-      .get()
-      .value(&db)
-      .value
-      .unwrap();
-    let person_typ = evaluate_typ(&db, symbol)
-      .get()
-      .value(&db)
-      .typ
-      .clone()
-      .unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
-    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ)).get().into();
+    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ)).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
 
-    let obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).get().into();
+    let obj: TdObjEnum = make_number_obj(&db, 42.0_f64.to_bits()).into();
     assert!(!is_instance_of(&db, &obj, &instance_typ));
   }
 
@@ -332,21 +278,10 @@ mod tests {
   #[test]
   fn metatype_instance_of_lit_schema_should_be_subtype_of_schema() {
     let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file)
-      .get()
-      .value(&db)
-      .value
-      .unwrap();
-    let person_typ = evaluate_typ(&db, symbol)
-      .get()
-      .value(&db)
-      .typ
-      .clone()
-      .unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
-    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ.clone()))
-      .get()
-      .into();
+    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ.clone())).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
 
     assert!(is_subtyp_of(&db, &instance_typ, &person_typ));
@@ -356,21 +291,10 @@ mod tests {
   #[test]
   fn schema_should_be_subtype_of_metatype_instance_of_lit_schema() {
     let (db, project, file) = load_local_vault(file!(), "fixture", "_types/Person.td");
-    let symbol = file_symbol(&db, project, file)
-      .get()
-      .value(&db)
-      .value
-      .unwrap();
-    let person_typ = evaluate_typ(&db, symbol)
-      .get()
-      .value(&db)
-      .typ
-      .clone()
-      .unwrap();
+    let symbol = file_symbol(&db, project, file).value(&db).value.unwrap();
+    let person_typ = evaluate_typ(&db, symbol).value(&db).typ.clone().unwrap();
 
-    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ.clone()))
-      .get()
-      .into();
+    let lit_person: TdTypEnum = get_lit_typ(&db, LitValue::Typ(person_typ.clone())).into();
     let instance_typ: TdTypEnum = TdMetatypeInstanceTyp::new(&db, lit_person).into();
 
     assert!(is_subtyp_of(&db, &person_typ, &instance_typ));
@@ -391,19 +315,17 @@ mod tests {
       .unwrap()
       .1;
     let person_symbol = file_symbol(&db, project, person_file)
-      .get()
       .value(&db)
       .value
       .unwrap();
     let person_obj = evaluate_resource(&db, person_symbol)
-      .get()
       .value(&db)
       .value
       .clone()
       .unwrap();
 
     let instance_schema_meta: TdTypEnum =
-      TdMetatypeInstanceTyp::new(&db, get_schema_meta_typ(&db).get().into()).into();
+      TdMetatypeInstanceTyp::new(&db, get_schema_meta_typ(&db).into()).into();
     assert!(is_instance_of(&db, &person_obj, &instance_schema_meta));
   }
 
@@ -411,9 +333,9 @@ mod tests {
   #[test]
   fn number_should_not_be_instance_of_instance_schema_meta() {
     let db = make_db();
-    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let instance_schema_meta: TdTypEnum =
-      TdMetatypeInstanceTyp::new(&db, get_schema_meta_typ(&db).get().into()).into();
+      TdMetatypeInstanceTyp::new(&db, get_schema_meta_typ(&db).into()).into();
     assert!(!is_instance_of(&db, &obj, &instance_schema_meta));
   }
 
@@ -423,9 +345,8 @@ mod tests {
   #[test]
   fn every_obj_should_be_instance_of_instance_typ_typ() {
     let db = make_db();
-    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
-    let instance_type: TdTypEnum =
-      TdMetatypeInstanceTyp::new(&db, get_typ_typ(&db).get().into()).into();
+    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
+    let instance_type: TdTypEnum = TdMetatypeInstanceTyp::new(&db, get_typ_typ(&db).into()).into();
     assert!(is_instance_of(&db, &obj, &instance_type));
   }
 
@@ -434,8 +355,7 @@ mod tests {
   fn null_should_be_instance_of_instance_typ_typ() {
     let db = make_db();
     let obj: TdObjEnum = TdNullObj::get(&db).into();
-    let instance_type: TdTypEnum =
-      TdMetatypeInstanceTyp::new(&db, get_typ_typ(&db).get().into()).into();
+    let instance_type: TdTypEnum = TdMetatypeInstanceTyp::new(&db, get_typ_typ(&db).into()).into();
     assert!(is_instance_of(&db, &obj, &instance_type));
   }
 
@@ -445,9 +365,9 @@ mod tests {
   #[test]
   fn no_obj_should_be_instance_of_instance_never() {
     let db = make_db();
-    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).get().into();
+    let obj: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let instance_never: TdTypEnum =
-      TdMetatypeInstanceTyp::new(&db, get_never_typ(&db).get().into()).into();
+      TdMetatypeInstanceTyp::new(&db, get_never_typ(&db).into()).into();
     assert!(!is_instance_of(&db, &obj, &instance_never));
   }
 }

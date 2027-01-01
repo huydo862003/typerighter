@@ -83,7 +83,7 @@ pub trait TdStaticTyp<'x0> {
 
   #[inline]
   fn parent_typ(&self, db: &'x0 TypedownDatabase) -> Option<TdTypEnum<'x0>> {
-    Some(get_obj_typ(db).get().into())
+    Some(get_obj_typ(db).into())
   }
 
   #[inline]
@@ -296,6 +296,6 @@ impl<'db> TdStaticTyp<'db> for TdTypTyp<'db> {
 impl<'db> TdTypTyp<'db> {
   #[inline]
   pub fn get(db: &'db ::typedown_lang::db::TypedownDatabase) -> TdTypTyp<'db> {
-    get_typ_typ(db).get()
+    get_typ_typ(db)
   }
 }

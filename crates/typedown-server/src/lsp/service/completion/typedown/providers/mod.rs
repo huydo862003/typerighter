@@ -51,8 +51,8 @@ pub(super) fn complete(
 
 fn complete_reference_link_label(ctx: &CursorContext) -> Option<Vec<CompletionItem>> {
   let project_node = ProjectRedNode::new(ctx.project, ctx.file, ctx.node.clone());
-  let file_scope = scope(ctx.db, project_node).get();
-  let scope_members = members(ctx.db, file_scope).get();
+  let file_scope = scope(ctx.db, project_node);
+  let scope_members = members(ctx.db, file_scope);
   let items: Vec<CompletionItem> = scope_members
     .value(ctx.db)
     .members

@@ -145,7 +145,7 @@ impl<'db> TdStaticTyp<'db> for TdListTyp<'db> {
       db,
       Binder::BuiltinSchema(BuiltinSchemaKind::List),
       0,
-      LazyTyp::eager(get_obj_typ(db).get().into()),
+      LazyTyp::eager(get_obj_typ(db).into()),
       Variance::Covariant,
     );
     let bindings = self.element(db).into_iter().collect();
@@ -159,7 +159,7 @@ impl<'db> TdStaticTyp<'db> for TdListTyp<'db> {
     _key_typ: &TdTypEnum<'db>,
   ) -> Option<FuncSignature<'db>> {
     let element = self.element(db).and_then(|element| element.resolve(db))?;
-    let key_typ: TdTypEnum = get_number_typ(db).get().into();
+    let key_typ: TdTypEnum = get_number_typ(db).into();
     Some(FuncSignature::new(
       db,
       None,
@@ -172,7 +172,7 @@ impl<'db> TdStaticTyp<'db> for TdListTyp<'db> {
 impl<'db> TdListTyp<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdListTyp<'db> {
-    get_list_typ(db).get()
+    get_list_typ(db)
   }
 }
 
@@ -228,9 +228,8 @@ impl<'db> TdListObj<'db> {
   pub fn get(self, db: &'db TypedownDatabase, index: usize) -> Option<TdObjEnum<'db>> {
     match self.value(db).items.clone().into_iter().nth(index)? {
       Either::Left(project_node) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
-          .get()
           .value(db)
           .value
           .clone()

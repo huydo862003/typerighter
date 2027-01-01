@@ -6,7 +6,7 @@ use crate::utils::{
   FieldInfo, asserts_struct_has_db_lifetime, erase_db_lifetime, extract_struct_fields,
 };
 
-pub fn derived_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn derived_struct_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
   /* Extract and validate database type from attribute */
   let db_typ = match extract_database_typ(attr) {
     Ok(db_typ) => db_typ,

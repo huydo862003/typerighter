@@ -56,7 +56,7 @@ impl<'db> TdStaticTyp<'db> for TdNullTyp<'db> {
 impl<'db> TdNullTyp<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNullTyp<'db> {
-    get_null_typ(db).get()
+    get_null_typ(db)
   }
 }
 
@@ -93,6 +93,6 @@ impl<'db> TdRuntimeObj<'db> for TdNullObj<'db> {
 impl<'db> TdNullObj<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNullObj<'db> {
-    get_null_obj(db).get()
+    get_null_obj(db)
   }
 }

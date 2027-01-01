@@ -58,7 +58,7 @@ impl<'db> TdStaticTyp<'db> for TdBoolTyp<'db> {
 impl<'db> TdBoolTyp<'db> {
   #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdBoolTyp<'db> {
-    get_bool_typ(db).get()
+    get_bool_typ(db)
   }
 }
 
@@ -97,11 +97,11 @@ impl<'db> TdRuntimeObj<'db> for TdBoolObj<'db> {
 impl<'db> TdBoolObj<'db> {
   #[inline]
   pub fn get_true(db: &'db TypedownDatabase) -> TdBoolObj<'db> {
-    get_true(db).get()
+    get_true(db)
   }
 
   #[inline]
   pub fn get_false(db: &'db TypedownDatabase) -> TdBoolObj<'db> {
-    get_false(db).get()
+    get_false(db)
   }
 }

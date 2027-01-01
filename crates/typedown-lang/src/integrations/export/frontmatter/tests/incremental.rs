@@ -74,11 +74,10 @@ name: "Alice"
   let project = Project::new(&mut db, vault.clone(), files, None);
 
   let symbol = file_symbol(&db, project, schema_file)
-    .get()
     .value(&db)
     .value
     .unwrap();
-  let result = evaluate_typ(&db, symbol).get();
+  let result = evaluate_typ(&db, symbol);
   assert!(
     result.value(&db).diagnostics.is_empty(),
     "{:?}",
@@ -112,11 +111,10 @@ properties:
   );
 
   let symbol2 = file_symbol(&db, project, schema_file)
-    .get()
     .value(&db)
     .value
     .unwrap();
-  let result2 = evaluate_typ(&db, symbol2).get();
+  let result2 = evaluate_typ(&db, symbol2);
   assert!(
     result2.value(&db).diagnostics.clone().is_empty(),
     "after adding _icon: {:?}",

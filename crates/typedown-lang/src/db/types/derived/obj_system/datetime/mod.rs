@@ -59,7 +59,7 @@ impl<'db> TdStaticTyp<'db> for TdDateTimeTyp<'db> {
 
 impl<'db> TdDateTimeTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdDateTimeTyp<'db> {
-    get_datetime_typ(db).get()
+    get_datetime_typ(db)
   }
 }
 
@@ -166,7 +166,7 @@ impl<'db> TdStaticTyp<'db> for TdDateTyp<'db> {
 
 impl<'db> TdDateTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdDateTyp<'db> {
-    get_date_typ(db).get()
+    get_date_typ(db)
   }
 }
 
@@ -273,7 +273,7 @@ impl<'db> TdStaticTyp<'db> for TdTimeTyp<'db> {
 
 impl<'db> TdTimeTyp<'db> {
   pub fn get(db: &'db TypedownDatabase) -> TdTimeTyp<'db> {
-    get_time_typ(db).get()
+    get_time_typ(db)
   }
 }
 

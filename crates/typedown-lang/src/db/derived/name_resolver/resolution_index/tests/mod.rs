@@ -10,7 +10,7 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn resolution_index_finds_typ_reference() {
   let (db, project, file) = load_local_vault(file!(), "typecheck_vault", "valid_person.td");
-  let index = resolution_index(&db, project, file).get();
+  let index = resolution_index(&db, project, file);
   // valid_person.td has _type: Person, so "Person" should be in the index
   let definition_ids = index.definition_ids(&db);
   assert!(!definition_ids.is_empty(), "should have symbols");
@@ -30,7 +30,7 @@ fn resolution_index_finds_typ_reference() {
 #[test]
 fn resolution_index_empty_for_untyped() {
   let (db, project, file) = load_local_vault(file!(), "typecheck_vault", "literal_value.td");
-  let index = resolution_index(&db, project, file).get();
+  let index = resolution_index(&db, project, file);
   assert!(
     index.definition_ids(&db).is_empty(),
     "untyped file with no identifiers should have no symbols"
@@ -49,7 +49,6 @@ fn references_finds_usages_across_files() {
     .expect("should have Person.td");
   let person_file = schema_files[person_path];
   let person_symbol = file_symbol(&db, project, person_file)
-    .get()
     .value(&db)
     .value
     .expect("Person.td should have a symbol");
@@ -67,7 +66,7 @@ fn references_finds_usages_across_files() {
 fn resolution_index_finds_fref() {
   let (db, project, file) = load_local_vault(file!(), "narrow_vault", "article_fref_status.td");
   // article_fref_status.td has fref("summary.td") which resolves to a symbol
-  let index = resolution_index(&db, project, file).get();
+  let index = resolution_index(&db, project, file);
   let all_references: Vec<_> = index
     .value(&db)
     .references
@@ -95,7 +94,7 @@ fn resolution_index_finds_fref() {
 #[test]
 fn get_references_filters_correctly() {
   let (db, project, file) = load_local_vault(file!(), "narrow_vault", "article_fref_status.td");
-  let index = resolution_index(&db, project, file).get();
+  let index = resolution_index(&db, project, file);
 
   // Get the Article schema symbol
   let schema_files = &project.value(&db).files;
@@ -105,7 +104,6 @@ fn get_references_filters_correctly() {
     .expect("should have Article.td");
   let article_file = schema_files[article_path];
   let article_symbol = file_symbol(&db, project, article_file)
-    .get()
     .value(&db)
     .value
     .expect("Article.td should have a symbol");
@@ -124,7 +122,6 @@ fn get_references_filters_correctly() {
     .expect("should have summary.td");
   let summary_file = schema_files[summary_path];
   let summary_symbol = file_symbol(&db, project, summary_file)
-    .get()
     .value(&db)
     .value
     .expect("summary.td should have a symbol");
@@ -144,7 +141,6 @@ fn get_references_filters_correctly() {
 fn references_finds_asset_referrers() {
   let (db, project, file) = load_local_vault(file!(), "my_vault", "icon.svg");
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("asset should have a symbol");
