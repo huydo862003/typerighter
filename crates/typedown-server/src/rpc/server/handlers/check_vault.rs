@@ -20,6 +20,7 @@ use typedown_lang::syntax::diagnostic::{Severity, TdDiagnostic, TdDiagnosticKind
 use typedown_types::path::normalize_path;
 
 use crate::core::analysis::Analysis;
+use crate::lsp::notification::diagnostics::DiagnosticsOptions;
 
 use crate::rpc::contract::{RpcResult, TdDiagnosticItem, TdDiagnosticReport};
 
@@ -56,7 +57,14 @@ pub(in crate::rpc::server) fn check_vault(
   let per_file: Vec<(String, PathBuf, Vec<TdDiagnostic>)> = entries
     .into_par_iter()
     .map(|(file, relative_path, path)| {
-      let diagnostics = collect_raw_diagnostics(db, project, file, options.include_lint);
+      let diagnostics = collect_raw_diagnostics(
+        db,
+        project,
+        file,
+        &DiagnosticsOptions {
+          include_lint: options.include_lint,
+        },
+      );
       (relative_path, path, diagnostics)
     })
     .collect();
@@ -118,7 +126,7 @@ fn collect_raw_diagnostics(
   db: &TypedownDatabase,
   project: Project,
   file: File,
-  include_lint: bool,
+  options: &DiagnosticsOptions,
 ) -> Vec<TdDiagnostic> {
   // Parse errors (spawn_task: free calling thread for work-stealing in par_iter)
   let parse_result = parse_file(db, project, file);
@@ -165,7 +173,7 @@ fn collect_raw_diagnostics(
   }
 
   // Lint warnings
-  if include_lint {
+  if options.include_lint {
     let root = parse_result.value(db).ast.clone().node;
     if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
       diagnostics.extend(lint_markdown(&body));

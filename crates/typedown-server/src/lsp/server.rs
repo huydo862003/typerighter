@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use crate::rpc::server::utils::request_barrier::RequestBarrier;
 use anyhow::Error;
+use dashmap::DashMap;
 use ropey::Rope;
 use typedown_incremental::Cancelled;
 use typedown_lang::db::utils::is_typ_file;
@@ -30,7 +31,9 @@ use crate::core::analysis_host::AnalysisHost;
 use crate::core::multiproject::{Multiproject, ProjectEntry};
 use crate::core::utils::lsp::{try_extract_path_from_notification, try_extract_path_from_request};
 use crate::core::utils::uri::uri_to_path;
-use crate::lsp::notification::diagnostics::{publish_diagnostics, publish_diagnostics_for_file};
+use crate::lsp::notification::diagnostics::{
+  publish_diagnostics, publish_diagnostics_for_file, send_changed_diagnostics,
+};
 use crate::lsp::service::commands::backlinks::BacklinksArgs;
 use crate::lsp::service::commands::create_linked_resource::{
   self as create_linked, CreateLinkedResourceArgs,
@@ -44,6 +47,7 @@ pub struct Server {
   client_capabilities: ClientCapabilities,
   request_barrier: RequestBarrier,
   full_diagnostic_generation: Arc<AtomicU64>,
+  last_diagnostics_hash: Arc<DashMap<String, u64>>,
 }
 
 impl Server {
@@ -58,6 +62,7 @@ impl Server {
       client_capabilities,
       request_barrier: RequestBarrier::new(),
       full_diagnostic_generation: Arc::new(AtomicU64::new(0)),
+      last_diagnostics_hash: Arc::new(DashMap::new()),
     }
   }
 
@@ -397,6 +402,7 @@ impl Server {
       .fetch_add(1, Ordering::Relaxed)
       + 1;
     let generation_ref = Arc::clone(&self.full_diagnostic_generation);
+    let last_hashes = Arc::clone(&self.last_diagnostics_hash);
     let sender = self.connection.sender.clone();
     self.request_barrier.spawn(move || {
       std::thread::sleep(Duration::from_millis(250));
@@ -418,14 +424,13 @@ impl Server {
         }
       };
 
-      for notification in notifications {
-        let _ = sender.send(Message::Notification(notification));
-      }
+      send_changed_diagnostics(&sender, &last_hashes, notifications);
     });
   }
 
   // Compute and send diagnostics on a worker thread using an existing snapshot
   fn send_diagnostics_with_snapshot(&self, analysis: Analysis, path: Option<PathBuf>) {
+    let last_hashes = Arc::clone(&self.last_diagnostics_hash);
     let sender = self.connection.sender.clone();
     self.request_barrier.spawn(move || {
       // Silently drop if cancelled by a newer didChange
@@ -444,12 +449,7 @@ impl Server {
           return;
         }
       };
-      for notification in notifications {
-        if let Err(error) = sender.send(Message::Notification(notification)) {
-          log::error!("Failed to send diagnostics: {error}");
-          break;
-        }
-      }
+      send_changed_diagnostics(&sender, &last_hashes, notifications);
     });
   }
 

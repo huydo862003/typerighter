@@ -30,7 +30,8 @@ use crate::core::analysis::Analysis;
 use crate::core::utils::position::byte_offset_to_lsp_position;
 use crate::core::utils::uri::path_to_uri;
 
-use super::to_lsp_diagnostic;
+use super::DiagnosticsOptions;
+use super::utils::convert_to_lsp_diagnostic;
 
 pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification> {
   let db = analysis.db.as_ref();
@@ -43,7 +44,15 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
     .filter_map(|(path, file)| {
       let rope = analysis.file_rope(path)?;
       Some(get_diagnostics_for_file(
-        analysis, db, project, path, *file, &rope,
+        analysis,
+        db,
+        project,
+        path,
+        *file,
+        &rope,
+        DiagnosticsOptions {
+          include_lint: false,
+        },
       ))
     })
     .collect();
@@ -142,7 +151,13 @@ pub fn publish_diagnostics_for_file(analysis: &Analysis, target: &Path) -> Vec<N
     return vec![];
   };
   vec![get_diagnostics_for_file(
-    analysis, db, project, target, *file, &rope,
+    analysis,
+    db,
+    project,
+    target,
+    *file,
+    &rope,
+    DiagnosticsOptions { include_lint: true },
   )]
 }
 
@@ -153,6 +168,7 @@ fn get_diagnostics_for_file(
   path: &Path,
   file: File,
   rope: &Rope,
+  options: DiagnosticsOptions,
 ) -> Notification {
   // Parse errors
   let parse_result = parse_file(db, project, file);
@@ -198,22 +214,24 @@ fn get_diagnostics_for_file(
 
   let mut lsp_diagnostics: Vec<Diagnostic> = td_diagnostics
     .iter()
-    .filter_map(|diagnostic| to_lsp_diagnostic(diagnostic, rope))
+    .filter_map(|diagnostic| convert_to_lsp_diagnostic(diagnostic, rope))
     .collect();
 
-  // Lint warnings
-  let root = parse_result.value(db).ast.clone().node.clone();
-  if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
-    for diagnostic in lint_markdown(&body) {
-      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+  // Lint warnings (skipped during full vault passes)
+  if options.include_lint {
+    let root = parse_result.value(db).ast.clone().node.clone();
+    if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
+      for diagnostic in lint_markdown(&body) {
+        lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+      }
+      for diagnostic in lint_body(db, project, body.syntax()) {
+        lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+      }
     }
-    for diagnostic in lint_body(db, project, body.syntax()) {
-      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
-    }
-  }
 
-  for diagnostic in lint_duplicate_block_ids(db, project, file) {
-    lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+    for diagnostic in lint_duplicate_block_ids(db, project, file) {
+      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+    }
   }
 
   let scheme = analysis
