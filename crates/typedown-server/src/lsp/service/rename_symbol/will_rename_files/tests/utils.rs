@@ -2,7 +2,7 @@ use super::super::will_rename_files;
 use crate::core::analysis::Analysis;
 use crate::core::utils::uri::path_to_uri;
 use lsp_types::{DocumentChangeOperation, DocumentChanges, FileRename, RenameFilesParams};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -107,7 +107,7 @@ pub(super) fn setup_with_extra_files(
     ),
   );
 
-  let mut files = HashMap::from([
+  let mut files = FxHashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (root.join("_types/Person.td"), person_file),
     (root.join("alice.td"), alice_file),
@@ -127,8 +127,8 @@ pub(super) fn setup_with_extra_files(
   Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   )
 }

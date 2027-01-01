@@ -1,6 +1,7 @@
 //! Export typedown markdown body to CommonMark
 
 use std::path::{Path, PathBuf};
+use typedown_types::istr::IStr;
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_node::evaluate_node;
@@ -142,7 +143,7 @@ impl<'a> MarkdownExporter<'a> {
   }
 
   fn emit_horizontal_rule(&mut self, node: &RedNode) {
-    self.write(&node.text());
+    self.write(node.text().as_str());
     self.newline();
   }
 
@@ -217,7 +218,7 @@ impl<'a> MarkdownExporter<'a> {
     if node.kind() == SyntaxKind::MdTaskListItem {
       for child in node.children() {
         if child.kind() == SyntaxKind::MdCheckbox {
-          self.write(&child.text());
+          self.write(child.text().as_str());
           self.write(" ");
           break;
         }
@@ -268,7 +269,7 @@ impl<'a> MarkdownExporter<'a> {
           self.emit_child_blocks(&child);
         }
         SyntaxKind::MdContainerSlotSeparator => {
-          self.write(&child.text());
+          self.write(child.text().as_str());
           self.newline();
         }
         _ => {}
@@ -285,11 +286,11 @@ impl<'a> MarkdownExporter<'a> {
 
     for child in node.children() {
       match child.kind() {
-        SyntaxKind::Ident => label.push_str(&child.text()),
+        SyntaxKind::Ident => label.push_str(child.text().as_str()),
         SyntaxKind::MdSymbol if child.text() == "-" => label.push('-'),
         SyntaxKind::MdContainerPropBlock => {
           let raw = child.text();
-          let trimmed = raw.trim();
+          let trimmed = raw.as_str().trim();
           // Strip empty props block ({})
           if trimmed != "{}" {
             props = trimmed.to_string();
@@ -387,7 +388,7 @@ impl<'a> MarkdownExporter<'a> {
   // Emit an inline node but skip leading whitespace
   fn emit_inline_trimmed_start(&mut self, node: &RedNode) {
     if node.as_token().is_some() {
-      self.write(node.text().trim_start());
+      self.write(node.text().as_str().trim_start());
       return;
     }
     let mut skipping = true;
@@ -402,7 +403,7 @@ impl<'a> MarkdownExporter<'a> {
 
   fn emit_inline(&mut self, node: &RedNode) {
     if node.as_token().is_some() {
-      self.write(&node.text());
+      self.write(node.text().as_str());
       return;
     }
 
@@ -421,11 +422,11 @@ impl<'a> MarkdownExporter<'a> {
       let scope = get_file_runtime_scope(self.db, self.project, self.file);
       let evaluated_result = evaluate_node(self.db, project_node, scope);
       if let Some(obj) = evaluated_result.value(self.db).value.clone()
-        && let Some(func) = obj.lookup_method(self.db, "to_string")
+        && let Some(func) = obj.lookup_method(self.db, IStr::constant_to_string())
         && let Ok(result) = func.call(self.db, self.project, Some(obj), vec![])
         && let Some(string_obj) = result.as_td_string_obj()
       {
-        self.write(&string_obj.value(self.db).value);
+        self.write(string_obj.value(self.db).value.as_str());
       }
       return;
     }
@@ -434,7 +435,10 @@ impl<'a> MarkdownExporter<'a> {
     if node.kind() == SyntaxKind::MdLink
       && let Some(link) = MdLink::cast(node.clone())
     {
-      let url = link.url().map(|text| text.value()).unwrap_or_default();
+      let url = link
+        .url()
+        .map(|text| text.value().to_string())
+        .unwrap_or_default();
       let resolved = self.resolve_url(&url);
       self.write("[");
       if let Some(alt) = link.alt() {
@@ -447,8 +451,14 @@ impl<'a> MarkdownExporter<'a> {
     if node.kind() == SyntaxKind::MdMedia
       && let Some(media) = MdMedia::cast(node.clone())
     {
-      let alt = media.alt().map(|text| text.value()).unwrap_or_default();
-      let url = media.url().map(|text| text.value()).unwrap_or_default();
+      let alt = media
+        .alt()
+        .map(|text| text.value().to_string())
+        .unwrap_or_default();
+      let url = media
+        .url()
+        .map(|text| text.value().to_string())
+        .unwrap_or_default();
       let resolved = self.resolve_url(&url);
       self.write(&format!("![{}]({})", alt, resolved));
       return;

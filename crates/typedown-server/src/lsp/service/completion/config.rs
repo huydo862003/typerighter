@@ -5,6 +5,7 @@ use crate::core::utils::ast::node_at_offset;
 use crate::core::utils::position::lsp_position_to_byte_offset;
 use crate::core::utils::uri::uri_to_path;
 use typedown_lang::db::derived::parse_file::parse_file;
+use typedown_lang::syntax::ast::{AstNode, YamlMappingEntry};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
 
@@ -42,13 +43,11 @@ pub fn resolve_completion(
 fn is_under_vault(node: &RedNode) -> bool {
   let mut current = node.parent();
   while let Some(ref current_) = current {
-    if current_.kind() == SyntaxKind::YamlMappingEntry {
-      let key = current_
-        .children()
-        .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey);
-      if key.is_some_and(|key| key.text().trim() == "vault") {
-        return true;
-      }
+    if current_.kind() == SyntaxKind::YamlMappingEntry
+      && YamlMappingEntry::cast(current_.clone()).and_then(|entry| entry.key())
+        == Some(typedown_types::istr::IStr::constant_vault())
+    {
+      return true;
     }
     current = current_.parent();
   }

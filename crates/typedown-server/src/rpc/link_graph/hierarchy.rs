@@ -1,14 +1,13 @@
-use std::collections::HashSet;
-
 use super::Edge;
+use rustc_hash::FxHashSet;
 
 // Build hierarchy edges from index.td (or virtual indexes) to child files
-pub fn collect_edges(visible_paths: &HashSet<String>) -> (Vec<Edge>, Vec<String>) {
+pub fn collect_edges(visible_paths: &FxHashSet<String>) -> (Vec<Edge>, Vec<String>) {
   let mut edges = Vec::new();
   let mut virtual_indexes: Vec<String> = Vec::new();
 
   // Collect all directories that contain visible files
-  let mut directories: HashSet<String> = HashSet::new();
+  let mut directories: FxHashSet<String> = FxHashSet::default();
 
   for relative in visible_paths {
     if let Some(separator) = relative.rfind('/') {

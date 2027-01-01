@@ -21,12 +21,12 @@ impl<'db> TdRuntimeObj<'db> for TdLitTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -40,8 +40,8 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
   #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     match &self.value(db).value {
-      LitValue::String(string) => format!("\"{}\"", string),
-      LitValue::Number(number) => number.clone(),
+      LitValue::String(string) => format!("\"{}\"", string.as_str()),
+      LitValue::Number(number) => number.as_str().to_string(),
       LitValue::Bool(bool) => bool.to_string(),
       LitValue::Typ(typ) => format!("literal<{}>", typ.display_name(db)),
     }
@@ -63,7 +63,7 @@ impl<'db> TdStaticTyp<'db> for TdLitTyp<'db> {
   }
 
   #[inline]
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     self.underlying_typ(db).lookup_field_typ(db, name)
   }
 
@@ -116,14 +116,14 @@ mod tests {
   #[test]
   fn lit_typ_should_delegate_static_operations_to_underlying_type() {
     let db = make_db();
-    let lit_string = get_lit_typ(&db, LitValue::String("hello".to_string()));
+    let lit_string = get_lit_typ(&db, LitValue::String(IStr::new("hello")));
     let string_typ: TdTypEnum = get_string_typ(&db).into();
 
     assert_eq!(lit_string.parent_typ(&db), Some(get_obj_typ(&db).into()));
     assert_eq!(lit_string.static_vtable(&db), string_typ.static_vtable(&db));
     assert_eq!(
-      lit_string.lookup_field_typ(&db, "nonexistent"),
-      string_typ.lookup_field_typ(&db, "nonexistent")
+      lit_string.lookup_field_typ(&db, IStr::new("nonexistent")),
+      string_typ.lookup_field_typ(&db, IStr::new("nonexistent"))
     );
   }
 }

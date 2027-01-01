@@ -48,7 +48,7 @@ pub fn run_lsp_queries(db: &TypedownDatabase, project: Project) {
     }
     let parse_result = parse_file(db, project, *file);
     assert!(
-      !parse_result.value(db).ast.text().is_empty(),
+      !parse_result.value(db).ast.text().as_str().is_empty(),
       "parse result should have content for {}",
       path.display()
     );

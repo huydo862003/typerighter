@@ -1,5 +1,5 @@
-use std::collections::HashSet;
 use std::path::PathBuf;
+use typedown_types::HashSet;
 
 use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use crate::db::types::{AssetKind, File, FileHandle, FileMetadata, Project, Symbol, SymbolKind};
@@ -25,7 +25,7 @@ fn asset_symbol_should_produce_blob_with_format() {
   let symbol = Symbol::new(&db, SymbolKind::Asset(AssetKind::Png, project, file));
   let result = evaluate_resource(&db, symbol);
   let value_str = match result.value(&db).value.as_ref() {
-    Some(obj) => render_obj(&db, obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   let diagnostics_str = format_diagnostics(&result.value(&db).diagnostics, None);

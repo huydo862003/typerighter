@@ -7,6 +7,7 @@ use std::hash::Hash;
 use crate::syntax::syntax_kind::SyntaxKind;
 use typedown_macros::{AstNode, wrapper_ast_node};
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 use typedown_types::unescape::{unescape, unescape_html_entity};
 
 use crate::syntax::red::RedNode;
@@ -49,7 +50,7 @@ impl SourceFile {
   pub fn has_nonempty_frontmatter(&self) -> bool {
     self
       .frontmatter()
-      .is_some_and(|frontmatter| frontmatter.syntax().children().count() > 0)
+      .is_some_and(|frontmatter| !frontmatter.syntax().green_children().is_empty())
   }
 
   /// Return the frontmatter of the source file
@@ -80,7 +81,7 @@ pub struct YamlMapping(RedNode);
 
 impl YamlMapping {
   /// Return an iterator over the mapping keys
-  pub fn keys(&self) -> impl Iterator<Item = String> {
+  pub fn keys(&self) -> impl Iterator<Item = IStr> {
     children::<YamlMappingEntry>(&self.0).filter_map(|entry| entry.key())
   }
 
@@ -90,13 +91,14 @@ impl YamlMapping {
   }
 
   /// Return an iterator over the entries
-  pub fn entries(&self) -> impl Iterator<Item = (String, Expr)> {
+  pub fn entries(&self) -> impl Iterator<Item = (IStr, Expr)> {
     children::<YamlMappingEntry>(&self.0).filter_map(|entry| entry.entry())
   }
 
   /// Find a mapping entry by key name
   pub fn find_entry(&self, target: &str) -> Option<YamlMappingEntry> {
-    children::<YamlMappingEntry>(&self.0).find(|entry| entry.key().as_deref() == Some(target))
+    children::<YamlMappingEntry>(&self.0)
+      .find(|entry| entry.key().is_some_and(|key| key.as_str() == target))
   }
 }
 
@@ -106,8 +108,14 @@ pub struct YamlMappingEntry(RedNode);
 
 impl YamlMappingEntry {
   /// Return the key of this mapping entry
-  pub fn key(&self) -> Option<String> {
-    self.key_node().map(|value| value.text())
+  pub fn key(&self) -> Option<IStr> {
+    let key_node = self.key_node()?;
+    key_node.green_children().iter().find_map(|child| {
+      let token = child.as_token()?;
+      (token.kind() == SyntaxKind::Ident)
+        .then(|| token.text())
+        .flatten()
+    })
   }
 
   /// Return the key CST node of this mapping entry
@@ -128,7 +136,7 @@ impl YamlMappingEntry {
   }
 
   /// Return the entry of this mapping entry
-  pub fn entry(&self) -> Option<(String, Expr)> {
+  pub fn entry(&self) -> Option<(IStr, Expr)> {
     Some((self.key()?, self.value()?))
   }
 
@@ -159,7 +167,7 @@ impl YamlMappingEntry {
     };
     YamlMappingEntry::cast(properties_entry)
       .and_then(|entry| entry.key())
-      .is_some_and(|key| key.trim() == "properties")
+      .is_some_and(|key| key == IStr::constant_properties())
   }
 }
 
@@ -237,7 +245,7 @@ impl MdHeading {
       .and_then(|child| {
         child.as_token().map(|token| {
           token
-            .text()
+            .text_str()
             .unwrap_or("")
             .chars()
             .filter(|ch| *ch == '#')
@@ -369,9 +377,14 @@ pub struct MdCheckbox(RedNode);
 
 impl MdCheckbox {
   pub fn is_checked(&self) -> bool {
-    self.0.children().any(|child| {
-      let text: String = child.chars().collect();
-      text.to_lowercase() == "x"
+    self.0.green_children().iter().any(|child| {
+      if let Some(token) = child.as_token() {
+        token
+          .text_str()
+          .is_some_and(|text| text.eq_ignore_ascii_case("x"))
+      } else {
+        false
+      }
     })
   }
 }
@@ -403,7 +416,7 @@ impl MdOrderedListItem {
     self.0.children().next().and_then(|child| {
       child
         .as_token()
-        .and_then(|token| token.text().and_then(|text| text.parse().ok()))
+        .and_then(|token| token.text_str().and_then(|text| text.parse().ok()))
     })
   }
 }
@@ -418,13 +431,15 @@ pub struct MdContainerBlock(RedNode);
 
 impl MdContainerBlock {
   /// Collect the kebab-case label (e.g. directory-index)
-  pub fn label(&self) -> Option<String> {
+  pub fn label(&self) -> Option<IStr> {
     let mut label = String::new();
 
     for child in self.0.children() {
       match child.kind() {
-        SyntaxKind::Ident => label.push_str(&child.text()),
-        SyntaxKind::MdSymbol if child.text() == "-" && !label.is_empty() => label.push('-'),
+        SyntaxKind::Ident => label.push_str(child.text().as_str()),
+        SyntaxKind::MdSymbol if child.text() == IStr::constant_dash() && !label.is_empty() => {
+          label.push('-')
+        }
         _ => {
           if !label.is_empty() {
             break;
@@ -433,7 +448,11 @@ impl MdContainerBlock {
       }
     }
 
-    if label.is_empty() { None } else { Some(label) }
+    if label.is_empty() {
+      None
+    } else {
+      Some(IStr::new(&label))
+    }
   }
 
   // Title text after the label on the opening line
@@ -489,7 +508,7 @@ impl MdContainerBlock {
       .filter(|child| child.kind() == SyntaxKind::MdContainerSlotSeparator)
       .filter_map(|separator| {
         let text = separator.text();
-        let rest = text.trim().strip_prefix("===")?;
+        let rest = text.as_str().trim().strip_prefix("===")?;
         let name = rest.trim();
         if name.is_empty() {
           None
@@ -512,13 +531,15 @@ pub struct MdContainerShorthand(RedNode);
 
 impl MdContainerShorthand {
   /// Collect the kebab-case label (e.g. directory-index)
-  pub fn label(&self) -> Option<String> {
+  pub fn label(&self) -> Option<IStr> {
     let mut label = String::new();
 
     for child in self.0.children() {
       match child.kind() {
-        SyntaxKind::Ident => label.push_str(&child.text()),
-        SyntaxKind::MdSymbol if child.text() == "-" && !label.is_empty() => label.push('-'),
+        SyntaxKind::Ident => label.push_str(child.text().as_str()),
+        SyntaxKind::MdSymbol if child.text() == IStr::constant_dash() && !label.is_empty() => {
+          label.push('-')
+        }
         _ => {
           if !label.is_empty() {
             break;
@@ -527,7 +548,11 @@ impl MdContainerShorthand {
       }
     }
 
-    if label.is_empty() { None } else { Some(label) }
+    if label.is_empty() {
+      None
+    } else {
+      Some(IStr::new(&label))
+    }
   }
 
   pub fn props(&self) -> Vec<(String, Option<String>)> {
@@ -561,7 +586,7 @@ fn extract_props_from_container(container: &RedNode) -> Vec<(String, Option<Stri
     .filter(|item| item.kind() == SyntaxKind::MdContainerPropItem)
     .filter_map(|item| {
       let text = item.text();
-      let trimmed = text.trim();
+      let trimmed = text.as_str().trim();
       if let Some(eq) = trimmed.find('=') {
         let key = trimmed[..eq].to_string();
         let raw_value = &trimmed[eq + 1..];
@@ -597,23 +622,23 @@ impl AstNode for MdReferenceLink {
 
 impl MdReferenceLink {
   /// Normalized (lowercased, trimmed) reference label, falling back to link text for `[label][]`.
-  pub fn label(&self) -> String {
+  pub fn label(&self) -> IStr {
     let mut label = String::new();
     let mut link_text = String::new();
     let mut seen_rbracket = false;
     for child in self.0.children() {
       if child.kind() == SyntaxKind::MdLinkLabel {
-        label = child.text().trim().to_lowercase();
+        label = child.text().as_str().trim().to_lowercase();
       } else if child.kind() == SyntaxKind::RBracket && !seen_rbracket {
         seen_rbracket = true;
       } else if !seen_rbracket && child.kind() != SyntaxKind::LBracket {
-        link_text.push_str(&child.text());
+        link_text.push_str(child.text().as_str());
       }
     }
     if label.is_empty() {
-      link_text.trim().to_lowercase()
+      IStr::new(&link_text.trim().to_lowercase())
     } else {
-      label
+      IStr::new(&label)
     }
   }
 }
@@ -638,10 +663,10 @@ impl MdLinkReferenceDefinition {
       .find(|child| child.kind() == SyntaxKind::MdLinkLabel)
   }
 
-  /// Normalized (lowercased, trimmed) reference label.
-  pub fn label(&self) -> Option<String> {
-    let label = self.label_node()?.text().trim().to_lowercase();
-    (!label.is_empty()).then_some(label)
+  /// Normalized (lowercased, trimmed) reference label
+  pub fn label(&self) -> Option<IStr> {
+    let label = self.label_node()?.text().as_str().trim().to_lowercase();
+    (!label.is_empty()).then(|| IStr::new(&label))
   }
 
   /// URL and optional unquoted title.
@@ -749,24 +774,23 @@ pub struct MdWikiLink(RedNode);
 
 impl MdWikiLink {
   /// The note name part (before `#`), or empty string for same-file links like `[[#Heading]]`.
-  pub fn resource_name(&self) -> String {
+  pub fn resource_name(&self) -> IStr {
     let mut result = String::new();
     for child in self.0.children() {
       if child.kind() == SyntaxKind::MdWikiLinkTarget {
         // Target is everything before the first `#`
         for token in child.children() {
-          if token
-            .as_token()
-            .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
-          {
+          if token.as_token().is_some_and(|tok| {
+            tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some(IStr::constant_hash())
+          }) {
             break;
           }
-          result.push_str(&token.text());
+          result.push_str(token.text().as_str());
         }
         break;
       }
     }
-    result.trim().to_string()
+    IStr::new(result.trim())
   }
 
   /// The fragment part (after `#`, before `|`), without the leading `#`.
@@ -780,14 +804,13 @@ impl MdWikiLink {
     let mut result = String::new();
     for token in target.children() {
       if !past_hash {
-        if token
-          .as_token()
-          .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
-        {
+        if token.as_token().is_some_and(|tok| {
+          tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some(IStr::constant_hash())
+        }) {
           past_hash = true;
         }
       } else {
-        result.push_str(&token.text());
+        result.push_str(token.text().as_str());
       }
     }
     past_hash.then(|| result.trim().to_string())
@@ -815,7 +838,7 @@ impl MdWikiLink {
       .0
       .children()
       .find(|child| child.kind() == SyntaxKind::MdWikiLinkDisplay)?;
-    Some(display.text().trim().to_string())
+    Some(display.text().as_str().trim().to_string())
   }
 
   /// The `MdWikiLinkTarget` child node (contains note name and optional fragment).
@@ -832,10 +855,9 @@ impl MdWikiLink {
     let target = self.target_node()?;
     let mut end = None;
     for token in target.children() {
-      if token
-        .as_token()
-        .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
-      {
+      if token.as_token().is_some_and(|tok| {
+        tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some(IStr::constant_hash())
+      }) {
         end = Some(token.start_offset());
         break;
       }
@@ -845,7 +867,7 @@ impl MdWikiLink {
       return None;
     }
     let start = target.start_offset();
-    let end = end.unwrap_or_else(|| target.start_offset() + target.text().len());
+    let end = end.unwrap_or_else(|| target.start_offset() + target.text_len());
     Some((start, end))
   }
 
@@ -854,16 +876,15 @@ impl MdWikiLink {
     let target = self.target_node()?;
     let mut hash_end = None;
     for token in target.children() {
-      if token
-        .as_token()
-        .is_some_and(|tok| tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some("#"))
-      {
+      if token.as_token().is_some_and(|tok| {
+        tok.kind() == SyntaxKind::MdSymbol && tok.text() == Some(IStr::constant_hash())
+      }) {
         hash_end = Some(token.start_offset() + 1);
         break;
       }
     }
     let hash_end = hash_end?;
-    let target_end = target.start_offset() + target.text().len();
+    let target_end = target.start_offset() + target.text_len();
     if hash_end >= target_end {
       return None;
     }
@@ -886,9 +907,9 @@ pub struct MdBlockId(RedNode);
 
 impl MdBlockId {
   /// The block ID string without the leading `^`
-  pub fn id(&self) -> String {
+  pub fn id(&self) -> IStr {
     let raw = self.0.text();
-    raw.trim().trim_start_matches('^').to_string()
+    IStr::new(raw.as_str().trim().trim_start_matches('^'))
   }
 
   /// The byte range (start, end) of just the ID part, excluding the leading `^`
@@ -897,8 +918,9 @@ impl MdBlockId {
     let end = start + self.0.text_len();
     // skip leading whitespace and `^`
     let raw = self.0.text();
-    let prefix_len = raw.len()
-      - raw
+    let raw_str = raw.as_str();
+    let prefix_len = raw_str.len()
+      - raw_str
         .trim_start_matches(|ch: char| ch.is_whitespace() || ch == '^')
         .len();
     (start + prefix_len, end)
@@ -954,17 +976,18 @@ impl MdStrikethrough {
 pub struct MdFootnoteRef(RedNode);
 
 impl MdFootnoteRef {
-  pub fn label(&self) -> String {
-    self
+  pub fn label(&self) -> IStr {
+    let result: String = self
       .0
       .children()
       .filter(|child| {
         matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber)
-          || (child.kind() == SyntaxKind::MdSymbol && child.text() == "-")
+          || (child.kind() == SyntaxKind::MdSymbol && child.text() == IStr::constant_dash())
       })
-      .map(|child| child.text())
+      .map(|child| child.text().as_str().to_string())
       .collect::<Vec<_>>()
-      .join("")
+      .join("");
+    IStr::new(&result)
   }
 }
 
@@ -973,17 +996,18 @@ impl MdFootnoteRef {
 pub struct MdFootnoteDefinition(RedNode);
 
 impl MdFootnoteDefinition {
-  pub fn label(&self) -> String {
-    self
+  pub fn label(&self) -> IStr {
+    let result: String = self
       .0
       .children()
       .filter(|child| {
         matches!(child.kind(), SyntaxKind::Ident | SyntaxKind::MdNumber)
-          || (child.kind() == SyntaxKind::MdSymbol && child.text() == "-")
+          || (child.kind() == SyntaxKind::MdSymbol && child.text() == IStr::constant_dash())
       })
-      .map(|child| child.text())
+      .map(|child| child.text().as_str().to_string())
       .collect::<Vec<_>>()
-      .join("")
+      .join("");
+    IStr::new(&result)
   }
 
   pub fn inline_elements(&self) -> impl Iterator<Item = MdInlineElement> {
@@ -1006,7 +1030,7 @@ impl MdHighlight {
 pub struct MdComment(RedNode);
 
 impl MdComment {
-  pub fn value(&self) -> String {
+  pub fn value(&self) -> IStr {
     self.0.text()
   }
 }
@@ -1017,7 +1041,7 @@ impl MdComment {
 pub struct MdText(RedNode);
 
 impl MdText {
-  pub fn value(&self) -> String {
+  pub fn value(&self) -> IStr {
     self.0.text()
   }
 }
@@ -1045,10 +1069,10 @@ pub enum Expr {}
 
 pub enum LitValue {
   Number(f64),
-  Str(Vec<Either<String, InterpFragment>>),
-  Code(String),
-  Math(String),
-  Ident(String),
+  Str(Vec<Either<IStr, InterpFragment>>),
+  Code(IStr),
+  Math(IStr),
+  Ident(IStr),
   List(Vec<ListItem>),
   Dict(Vec<DictEntry>),
 }
@@ -1104,33 +1128,80 @@ pub enum YamlOpKind {
   Mod,
   Pow,
   Dot,
-  Tag(String),
+  Tag(IStr),
+}
+
+impl YamlOpKind {
+  pub fn as_str(&self) -> &str {
+    match self {
+      YamlOpKind::Plus => "+",
+      YamlOpKind::Minus => "-",
+      YamlOpKind::Tilde => "~",
+      YamlOpKind::Not => "!",
+      YamlOpKind::And => "&&",
+      YamlOpKind::Or => "||",
+      YamlOpKind::Pipe => "|",
+      YamlOpKind::Eq => "==",
+      YamlOpKind::NotEq => "!=",
+      YamlOpKind::Lt => "<",
+      YamlOpKind::Gt => ">",
+      YamlOpKind::LtEq => "<=",
+      YamlOpKind::GtEq => ">=",
+      YamlOpKind::Mul => "*",
+      YamlOpKind::Div => "/",
+      YamlOpKind::Mod => "%",
+      YamlOpKind::Pow => "**",
+      YamlOpKind::Dot => ".",
+      YamlOpKind::Tag(tag) => tag.as_str(),
+    }
+  }
 }
 
 impl YamlOp {
   pub fn kind(&self) -> Option<YamlOpKind> {
-    let text = self.0.as_token()?.text()?.to_string();
-    let kind = match text.as_str() {
-      "+" => YamlOpKind::Plus,
-      "-" => YamlOpKind::Minus,
-      "~" => YamlOpKind::Tilde,
-      "!" => YamlOpKind::Not,
-      "&&" => YamlOpKind::And,
-      "||" => YamlOpKind::Or,
-      "|" => YamlOpKind::Pipe,
-      "==" => YamlOpKind::Eq,
-      "!=" => YamlOpKind::NotEq,
-      "<" => YamlOpKind::Lt,
-      ">" => YamlOpKind::Gt,
-      "<=" => YamlOpKind::LtEq,
-      ">=" => YamlOpKind::GtEq,
-      "*" => YamlOpKind::Mul,
-      "/" => YamlOpKind::Div,
-      "%" => YamlOpKind::Mod,
-      "**" => YamlOpKind::Pow,
-      "." => YamlOpKind::Dot,
-      op if op.starts_with('!') => YamlOpKind::Tag(op[1..].to_string()),
-      _ => None?,
+    let text = self.0.as_token()?.text()?;
+    let kind = if text == IStr::constant_plus() {
+      YamlOpKind::Plus
+    } else if text == IStr::constant_dash() {
+      YamlOpKind::Minus
+    } else if text == IStr::constant_tilde() {
+      YamlOpKind::Tilde
+    } else if text == IStr::constant_bang() {
+      YamlOpKind::Not
+    } else if text == IStr::constant_double_eq() {
+      YamlOpKind::Eq
+    } else if text == IStr::constant_star() {
+      YamlOpKind::Mul
+    } else if text == IStr::constant_double_star() {
+      YamlOpKind::Pow
+    } else if text == IStr::constant_dot() {
+      YamlOpKind::Dot
+    } else if text == IStr::constant_pipe() {
+      YamlOpKind::Pipe
+    } else if text == IStr::constant_gt() {
+      YamlOpKind::Gt
+    } else if text == IStr::constant_double_amp() {
+      YamlOpKind::And
+    } else if text == IStr::constant_double_pipe() {
+      YamlOpKind::Or
+    } else if text == IStr::constant_bang_eq() {
+      YamlOpKind::NotEq
+    } else if text == IStr::constant_lt() {
+      YamlOpKind::Lt
+    } else if text == IStr::constant_lt_eq() {
+      YamlOpKind::LtEq
+    } else if text == IStr::constant_gt_eq() {
+      YamlOpKind::GtEq
+    } else if text == IStr::constant_slash() {
+      YamlOpKind::Div
+    } else if text == IStr::constant_percent() {
+      YamlOpKind::Mod
+    } else {
+      // Tag: !typename
+      {
+        let tag = text.as_str().strip_prefix('!')?;
+        YamlOpKind::Tag(IStr::new(tag))
+      }
     };
     Some(kind)
   }
@@ -1278,7 +1349,7 @@ impl DictLit {
     children::<DictEntry>(&self.0)
   }
 
-  pub fn keys(&self) -> impl Iterator<Item = String> {
+  pub fn keys(&self) -> impl Iterator<Item = IStr> {
     children::<DictEntry>(&self.0).filter_map(|expr| expr.key())
   }
 
@@ -1291,7 +1362,7 @@ impl DictLit {
 pub struct DictEntry(RedNode);
 
 impl DictEntry {
-  pub fn key(&self) -> Option<String> {
+  pub fn key(&self) -> Option<IStr> {
     self
       .0
       .children()
@@ -1307,7 +1378,7 @@ impl DictEntry {
     child::<Expr>(&red_node)
   }
 
-  pub fn entry(&self) -> Option<(String, Expr)> {
+  pub fn entry(&self) -> Option<(IStr, Expr)> {
     Some((self.key()?, self.value()?))
   }
 }
@@ -1323,26 +1394,30 @@ impl StringLit {
       .any(|child| child.kind() == SyntaxKind::InterpFragment)
   }
 
-  pub fn plain_value(&self) -> Option<String> {
+  pub fn plain_value(&self) -> Option<IStr> {
     if self.is_interpolated() {
       return None;
     }
-    Some(
-      self
-        .fragments()
-        .filter_map(|fragment| match fragment {
-          Either::Left(string) => Some(string),
-          _ => None,
-        })
-        .collect::<String>(),
-    )
+    let fragments: Vec<IStr> = self
+      .fragments()
+      .filter_map(|fragment| match fragment {
+        Either::Left(string) => Some(string),
+        _ => None,
+      })
+      .collect();
+    if fragments.len() == 1 {
+      Some(fragments.into_iter().next().unwrap())
+    } else {
+      let joined: String = fragments.iter().map(|string| string.as_str()).collect();
+      Some(IStr::new(&joined))
+    }
   }
 
-  pub fn fragments(&self) -> impl Iterator<Item = Either<String, InterpFragment>> {
+  pub fn fragments(&self) -> impl Iterator<Item = Either<IStr, InterpFragment>> {
     self.0.children().filter_map(|child| match child.kind() {
       SyntaxKind::DqStrContent | SyntaxKind::SqStrContent => {
         let raw = child.as_token()?.text()?.to_string();
-        Some(Either::Left(unescape(&raw).unwrap_or(raw)))
+        Some(Either::Left(IStr::new(&unescape(&raw).unwrap_or(raw))))
       }
       SyntaxKind::YamlLiteralBlockStrLit => Some(Either::Left(extract_literal_block(&child))),
       SyntaxKind::YamlFoldedBlockStrLit => Some(Either::Left(extract_folded_block(&child))),
@@ -1350,7 +1425,7 @@ impl StringLit {
       // Inline math/code inside a string is preserved as display text
       SyntaxKind::MathLit => {
         let value = MathLit(child).value()?;
-        Some(Either::Left(format!("${}$", value)))
+        Some(Either::Left(IStr::new(&format!("${}$", value))))
       }
       SyntaxKind::CodeLit => {
         let value = CodeLit(child).value()?;
@@ -1374,7 +1449,7 @@ impl InterpFragment {
 pub struct MathLit(RedNode);
 
 impl MathLit {
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     child::<InlineMath>(&self.0)
       .and_then(|node| node.value())
       .or_else(|| child::<MathBlock>(&self.0).and_then(|node| node.value()))
@@ -1385,11 +1460,11 @@ impl MathLit {
 pub struct CodeLit(RedNode);
 
 impl CodeLit {
-  pub fn label(&self) -> Option<String> {
+  pub fn label(&self) -> Option<IStr> {
     child::<CodeBlock>(&self.0).and_then(|node| node.label())
   }
 
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     child::<InlineCode>(&self.0)
       .and_then(|node| node.value())
       .or_else(|| child::<CodeBlock>(&self.0).and_then(|node| node.value()))
@@ -1406,9 +1481,18 @@ impl NumberLit {
       .children()
       .find(|child| child.kind() == SyntaxKind::Number)?
       .as_token()?
-      .text()?
+      .text_str()?
       .parse()
       .ok()
+  }
+
+  pub fn raw_text(&self) -> Option<IStr> {
+    self
+      .0
+      .children()
+      .find(|child| child.kind() == SyntaxKind::Number)?
+      .as_token()?
+      .text()
   }
 }
 
@@ -1416,14 +1500,13 @@ impl NumberLit {
 pub struct IdentLit(RedNode);
 
 impl IdentLit {
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     self
       .0
       .children()
       .find(|child| child.kind() == SyntaxKind::Ident)?
       .as_token()?
       .text()
-      .map(str::to_string)
   }
 }
 
@@ -1431,12 +1514,13 @@ impl IdentLit {
 pub struct InlineMath(RedNode);
 
 impl InlineMath {
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     let text = self.0.text();
+    let text = text.as_str();
     let fence_count = text.chars().take_while(|char| *char == '$').count();
     // Strip opening and closing fence
     let content = text.get(fence_count..text.len().checked_sub(fence_count)?)?;
-    Some(content.to_string())
+    Some(IStr::new(content))
   }
 }
 
@@ -1444,8 +1528,9 @@ impl InlineMath {
 pub struct MathBlock(RedNode);
 
 impl MathBlock {
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     let text = self.0.text();
+    let text = text.as_str();
     let fence_count = text.chars().take_while(|char| *char == '$').count();
     // Skip opening fence then the newline
     let after_fence = text.get(fence_count..)?;
@@ -1453,7 +1538,7 @@ impl MathBlock {
     let content = after_fence.get(content_start..)?;
     // Strip closing fence
     let content = content.get(..content.len().checked_sub(fence_count)?)?;
-    Some(content.to_string())
+    Some(IStr::new(content))
   }
 }
 
@@ -1461,11 +1546,12 @@ impl MathBlock {
 pub struct InlineCode(RedNode);
 
 impl InlineCode {
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     let text = self.0.text();
+    let text = text.as_str();
     let fence_count = text.chars().take_while(|char| *char == '`').count();
     let content = text.get(fence_count..text.len().checked_sub(fence_count)?)?;
-    Some(content.to_string())
+    Some(IStr::new(content))
   }
 }
 
@@ -1479,8 +1565,9 @@ pub struct CodeLineRange {
 
 impl CodeBlock {
   // Full label text after the opening fence (e.g. "js{1,3,5-8}")
-  pub fn label(&self) -> Option<String> {
+  pub fn label(&self) -> Option<IStr> {
     let text = self.0.text();
+    let text = text.as_str();
     let fence_count = text.chars().take_while(|char| *char == '`').count();
     let after_fence = text.get(fence_count..)?;
     let label_end = after_fence.find('\n')?;
@@ -1488,13 +1575,14 @@ impl CodeBlock {
     if label.is_empty() {
       None
     } else {
-      Some(label.to_string())
+      Some(IStr::new(label))
     }
   }
 
   // Language identifier without the range indicator (e.g. "js" from "js{1,3}")
   pub fn language(&self) -> Option<String> {
     let label = self.label()?;
+    let label = label.as_str();
     let lang = match label.find('{') {
       Some(index) => label[..index].trim(),
       None => label.trim(),
@@ -1509,6 +1597,7 @@ impl CodeBlock {
   // Parsed line ranges from the range indicator (e.g. {1,3,5-8} -> [(1,1), (3,3), (5,8)])
   pub fn line_ranges(&self) -> Option<Vec<CodeLineRange>> {
     let label = self.label()?;
+    let label = label.as_str();
     let start = label.find('{')?;
     let end = label.find('}')?;
     let inner = label.get(start + 1..end)?.trim();
@@ -1545,6 +1634,7 @@ impl CodeBlock {
       Some(label) => label,
       None => return Vec::new(),
     };
+    let label = label.as_str();
     let start = match label.find('{') {
       Some(index) => index,
       None => return Vec::new(),
@@ -1584,8 +1674,9 @@ impl CodeBlock {
       .map(|value| value.to_string())
   }
 
-  pub fn value(&self) -> Option<String> {
+  pub fn value(&self) -> Option<IStr> {
     let text = self.0.text();
+    let text = text.as_str();
     let fence_count = text.chars().take_while(|char| *char == '`').count();
     // Skip opening fence and optional language tag, then the newline
     let after_fence = text.get(fence_count..)?;
@@ -1593,7 +1684,7 @@ impl CodeBlock {
     let content = after_fence.get(content_start..)?;
     // Strip closing fence
     let content = content.get(..content.len().checked_sub(fence_count)?)?;
-    Some(content.to_string())
+    Some(IStr::new(content))
   }
 }
 
@@ -1603,6 +1694,7 @@ impl CodeBlock {
 // Indent size is the number of leading spaces on the first content line
 fn block_scalar_content(node: &RedNode) -> (Vec<String>, usize) {
   let raw = node.text();
+  let raw = raw.as_str();
 
   // Skip past the `|`/`>` marker and the newline that follows it
   let content_start = match raw.find('\n') {
@@ -1630,7 +1722,7 @@ fn strip_indent(line: &str, indent_size: usize) -> &str {
 }
 
 // Reconstruct a literal block string (`|`): preserve newlines, strip indentation
-fn extract_literal_block(node: &RedNode) -> String {
+fn extract_literal_block(node: &RedNode) -> IStr {
   let (lines, indent_size) = block_scalar_content(node);
   let mut result = String::new();
 
@@ -1644,12 +1736,12 @@ fn extract_literal_block(node: &RedNode) -> String {
     result.pop();
   }
 
-  result
+  IStr::new(&result)
 }
 
 // Reconstruct a folded block string (`>`): fold newlines into spaces,
 // blank lines become paragraph breaks
-fn extract_folded_block(node: &RedNode) -> String {
+fn extract_folded_block(node: &RedNode) -> IStr {
   let (lines, indent_size) = block_scalar_content(node);
 
   // Drop trailing blank lines
@@ -1658,7 +1750,7 @@ fn extract_folded_block(node: &RedNode) -> String {
     .rposition(|line| !strip_indent(line, indent_size).is_empty());
   let lines = match last_non_blank {
     Some(position) => &lines[..=position],
-    None => return "\n".to_string(),
+    None => return IStr::new("\n"),
   };
 
   let mut result = String::new();
@@ -1679,7 +1771,7 @@ fn extract_folded_block(node: &RedNode) -> String {
   }
 
   result.push('\n');
-  result
+  IStr::new(&result)
 }
 
 /// Parse code block props from the content inside `{...}`

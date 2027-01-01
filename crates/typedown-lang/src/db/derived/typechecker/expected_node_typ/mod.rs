@@ -1,8 +1,11 @@
 //! Tracked query for the expected (top-down) type of an AST node
+use crate::syntax::ast::{DictEntry, YamlMappingEntry};
+use typedown_types::istr::IStr;
 // This is the idea of bidirectional typechecking
 
 use crate::db::TypedownDatabase;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
+use typedown_types::HashSet;
 
 use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use crate::db::derived::get_builtin_typs::{
@@ -89,7 +92,7 @@ pub(super) fn expected_node_typ_content<'db>(
     let resolved_typ = resolve_lazy_typ(db, &current_typ, step_project_node);
 
     current_typ = match step {
-      PathStep::Field(name) => match traverse_field(db, &resolved_typ, name) {
+      PathStep::Field(name) => match traverse_field(db, &resolved_typ, name.clone()) {
         Some(lazy) => lazy,
         None => return TypResult::new(db, None, vec![]),
       },
@@ -349,18 +352,13 @@ fn collect_path_to_anchor<'db>(
         if entry.kind() != SyntaxKind::YamlMappingEntry {
           return None;
         }
-        let key_name = entry
-          .children()
-          .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)?
-          .text()
-          .trim()
-          .to_string();
+        let key_name = YamlMappingEntry::cast(entry.clone())?.key()?;
 
-        if key_name == "_type" {
+        if key_name == IStr::constant_builtin_type() {
           return None;
         }
 
-        path.push((PathStep::Field(key_name.clone()), current.clone()));
+        path.push((PathStep::Field(key_name), current.clone()));
 
         let mapping = entry.parent()?;
         if mapping.kind() != SyntaxKind::YamlMapping {
@@ -400,14 +398,9 @@ fn collect_path_to_anchor<'db>(
         if entry.kind() != SyntaxKind::DictEntry {
           return None;
         }
-        let key_name = entry
-          .children()
-          .find(|child| child.kind() == SyntaxKind::DictEntryKey)?
-          .text()
-          .trim()
-          .to_string();
+        let key_name = DictEntry::cast(entry.clone())?.key()?;
 
-        if key_name == "_type" {
+        if key_name == IStr::constant_builtin_type() {
           return None;
         }
 
@@ -452,19 +445,18 @@ fn resolve_typ_anchor<'db>(
     if entry_kind != SyntaxKind::YamlMappingEntry && entry_kind != SyntaxKind::DictEntry {
       continue;
     }
-    let key_kind = if entry_kind == SyntaxKind::YamlMappingEntry {
-      SyntaxKind::YamlMappingEntryKey
-    } else {
-      SyntaxKind::DictEntryKey
-    };
     let value_kind = if entry_kind == SyntaxKind::YamlMappingEntry {
       SyntaxKind::YamlMappingEntryValue
     } else {
       SyntaxKind::DictEntryValue
     };
 
-    let key = entry.children().find(|child| child.kind() == key_kind)?;
-    if key.text().trim() != "_type" {
+    let key = if entry_kind == SyntaxKind::YamlMappingEntry {
+      YamlMappingEntry::cast(entry.clone()).and_then(|typed| typed.key())
+    } else {
+      DictEntry::cast(entry.clone()).and_then(|typed| typed.key())
+    };
+    if key != Some(IStr::constant_builtin_type()) {
       continue;
     }
     let entry_value = entry.children().find(|child| child.kind() == value_kind)?;
@@ -537,9 +529,9 @@ fn pick_most_specific_arm<'db>(
 fn traverse_field<'db>(
   db: &'db TypedownDatabase,
   lazy: &LazyTyp<'db>,
-  field_name: &str,
+  field_name: IStr,
 ) -> Option<LazyTyp<'db>> {
-  if let Some(builtin_typ) = TdSchemaTyp::builtin_field_typ(db, field_name) {
+  if let Some(builtin_typ) = TdSchemaTyp::builtin_field_typ(db, field_name.clone()) {
     return Some(LazyTyp::eager(builtin_typ));
   }
   let typ = lazy.resolve(db)?;

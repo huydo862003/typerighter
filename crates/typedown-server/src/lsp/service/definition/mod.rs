@@ -3,6 +3,8 @@ mod tests;
 
 use std::path::PathBuf;
 use typedown_lang::db::types::ScopeKind;
+use typedown_lang::syntax::ast::{IdentLit, YamlMappingEntry};
+use typedown_types::istr::IStr;
 
 use lsp_types::{GotoDefinitionParams, GotoDefinitionResponse, Location, Range, Uri};
 use ropey::Rope;
@@ -199,7 +201,12 @@ fn resolve_field_key_definition(
 ) -> Option<GotoDefinitionResponse> {
   // Must be on a mapping entry key
   let entry_key = find_ancestor(node, SyntaxKind::YamlMappingEntryKey)?;
-  let key_text = entry_key.text().trim().to_string();
+  let key_text = entry_key
+    .parent()
+    .and_then(YamlMappingEntry::cast)
+    .and_then(|typed| typed.key())?
+    .as_str()
+    .to_string();
 
   // Skip reserved keys
   if key_text.starts_with('_') {
@@ -272,9 +279,9 @@ fn find_field_in_schema_chain(
 fn find_entry_by_key(node: &RedNode, key_name: &str) -> Option<RedNode> {
   for child in node.children() {
     if child.kind() == SyntaxKind::YamlMappingEntry
-      && child.children().any(|child| {
-        child.kind() == SyntaxKind::YamlMappingEntryKey && child.text().trim() == key_name
-      })
+      && YamlMappingEntry::cast(child.clone())
+        .and_then(|typed| typed.key())
+        .is_some_and(|key| key.as_str() == key_name)
     {
       return Some(child);
     }
@@ -285,11 +292,11 @@ fn find_entry_by_key(node: &RedNode, key_name: &str) -> Option<RedNode> {
   None
 }
 
-fn get_entry_value_text(entry: &RedNode) -> Option<String> {
-  entry
+fn get_entry_value_text(entry: &RedNode) -> Option<IStr> {
+  let value = entry
     .children()
-    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)
-    .map(|value| value.text().trim().to_string())
+    .find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)?;
+  value.children().find_map(IdentLit::cast)?.value()
 }
 
 fn get_entry_key_offset(entry: &RedNode) -> Option<usize> {
@@ -324,14 +331,15 @@ fn resolve_component_definition(
   let component_name = MdContainerBlock::cast(parent.clone())
     .and_then(|block| block.label())
     .or_else(|| MdContainerShorthand::cast(parent).and_then(|container| container.label()))?;
-  let pascal = kebab_to_pascal(&component_name);
+  let component_name_str = component_name.to_string();
+  let pascal = kebab_to_pascal(&component_name_str);
 
   let contract_file = project.value(db).custom_component_contract?;
   let contract = get_component_contract(db, contract_file);
   let entries = &contract.value(db).entries;
   let entry = entries
     .iter()
-    .find(|entry| entry.name == component_name || entry.name == pascal)?;
+    .find(|entry| entry.name == component_name_str || entry.name == pascal)?;
 
   // Resolve source path relative to project root
   let source = entry.source.trim_start_matches("./");
@@ -410,10 +418,14 @@ fn resolve_markdown_link_definition(
 ) -> Option<GotoDefinitionResponse> {
   // Find the enclosing MdLink or MdMedia
   let url = if let Some(link_node) = find_ancestor(node, SyntaxKind::MdLink) {
-    MdLink::cast(link_node)?.url().map(|text| text.value())?
+    MdLink::cast(link_node)?
+      .url()
+      .map(|text| text.value().to_string())?
   } else {
     let media_node = find_ancestor(node, SyntaxKind::MdMedia)?;
-    MdMedia::cast(media_node)?.url().map(|text| text.value())?
+    MdMedia::cast(media_node)?
+      .url()
+      .map(|text| text.value().to_string())?
   };
 
   if is_external_url(&url) || url.starts_with('#') {
@@ -472,8 +484,8 @@ fn get_fref_target(
     let file_dir = file.value(db).handle.path()?.parent()?.to_path_buf();
     // Resolve_fref_path handles ./ ../ and / prefixed paths
     // Bare paths (no prefix) fall back to vault root
-    return resolve_fref_path(&path_string, &file_dir, root_dir)
-      .or_else(|| Some(root_dir.join(&path_string)));
+    return resolve_fref_path(path_string.as_str(), &file_dir, root_dir)
+      .or_else(|| Some(root_dir.join(path_string.as_str())));
   }
   None
 }

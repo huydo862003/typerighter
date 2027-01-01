@@ -78,7 +78,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialTyp<'db> {
   }
 
   #[inline]
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     self
       .value(db)
       .body
@@ -129,12 +129,12 @@ impl<'db> TdRuntimeObj<'db> for TdExistentialTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -188,7 +188,7 @@ impl<'db> TdStaticTyp<'db> for TdExistentialVariableTyp<'db> {
   }
 
   #[inline]
-  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     self.resolve_bound(db)?.lookup_field_typ(db, name)
   }
 
@@ -224,12 +224,12 @@ impl<'db> TdRuntimeObj<'db> for TdExistentialVariableTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -263,7 +263,7 @@ mod tests {
     let string_typ: TdTypEnum = get_string_typ(&db).into();
 
     let mut fields = BTreeMap::new();
-    fields.insert(IStr::new("title"), LazyTyp::eager(string_typ.clone()));
+    fields.insert(IStr::constant_title(), LazyTyp::eager(string_typ.clone()));
     let body_struct: TdTypEnum = TdProductTyp::new(&db, None, fields).into();
 
     let existential_params = TypParams::new(&db, vec![], vec![]);
@@ -271,13 +271,16 @@ mod tests {
       TdExistentialTyp::new(&db, existential_params, Some(LazyTyp::eager(body_struct)));
 
     assert_eq!(
-      existential_typ.lookup_field_typ(&db, "title"),
+      existential_typ.lookup_field_typ(&db, IStr::constant_title()),
       Some(string_typ.clone())
     );
-    assert_eq!(existential_typ.lookup_field_typ(&db, "nonexistent"), None);
+    assert_eq!(
+      existential_typ.lookup_field_typ(&db, IStr::new("nonexistent")),
+      None
+    );
 
     let fields_map = existential_typ.get_fields(&db);
-    assert!(fields_map.contains_key(&IStr::new("title")));
+    assert!(fields_map.contains_key(&IStr::constant_title()));
   }
 
   // existential typ forwards index_typ to its body

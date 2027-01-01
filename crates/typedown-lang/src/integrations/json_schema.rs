@@ -18,9 +18,11 @@ pub fn parse_json_schema<'db>(
   // { const: "auto" }
   if let Some(constant) = value.get("const") {
     let typ: TdTypEnum = match constant {
-      serde_json::Value::String(string) => get_lit_typ(db, LitValue::String(string.clone())).into(),
+      serde_json::Value::String(string) => {
+        get_lit_typ(db, LitValue::String(IStr::new(string))).into()
+      }
       serde_json::Value::Number(number) => {
-        get_lit_typ(db, LitValue::Number(number.to_string())).into()
+        get_lit_typ(db, LitValue::Number(IStr::new(&number.to_string()))).into()
       }
       serde_json::Value::Bool(bool) => get_lit_typ(db, LitValue::Bool(*bool)).into(),
       serde_json::Value::Null => get_null_typ(db).into(),
@@ -60,10 +62,10 @@ fn parse_enum<'db>(
     .filter_map(|member| {
       let typ: TdTypEnum = match member {
         serde_json::Value::String(string) => {
-          get_lit_typ(db, LitValue::String(string.clone())).into()
+          get_lit_typ(db, LitValue::String(IStr::new(string))).into()
         }
         serde_json::Value::Number(number) => {
-          get_lit_typ(db, LitValue::Number(number.to_string())).into()
+          get_lit_typ(db, LitValue::Number(IStr::new(&number.to_string()))).into()
         }
         serde_json::Value::Bool(bool) => get_lit_typ(db, LitValue::Bool(*bool)).into(),
         serde_json::Value::Null => get_null_typ(db).into(),

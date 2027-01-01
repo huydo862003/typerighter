@@ -56,7 +56,9 @@ fn build_fref_hint(
   rope: &ropey::Rope,
 ) -> Option<InlayHint> {
   let callee = call_node.children().next()?;
-  if callee.text().trim() != "fref" {
+  if typedown_lang::syntax::ast::IdentLit::cast(callee)?.value()
+    != Some(typedown_types::istr::IStr::constant_fref())
+  {
     return None;
   }
 
@@ -67,7 +69,7 @@ fn build_fref_hint(
 
   let config = get_vault_config(db, project);
   let root_dir = &config.value(db).root_dir;
-  let target_path = root_dir.join(&path_string);
+  let target_path = root_dir.join(path_string.as_str());
   let target_file = *project.value(db).files.get(&target_path)?;
   let symbol = file_symbol(db, project, target_file).value(db).value?;
   let label = get_resource_label(db, symbol)?;

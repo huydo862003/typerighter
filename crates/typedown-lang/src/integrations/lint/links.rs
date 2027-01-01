@@ -17,7 +17,10 @@ pub(super) fn lint_inline_elements(node: &RedNode, diagnostics: &mut Vec<TdDiagn
   match node.kind() {
     SyntaxKind::MdMedia => {
       if let Some(media) = MdMedia::cast(node.clone()) {
-        let alt = media.alt().map(|text| text.value()).unwrap_or_default();
+        let alt = media
+          .alt()
+          .map(|text| text.value().to_string())
+          .unwrap_or_default();
         if alt.trim().is_empty() {
           let (offset, len) = node.trimmed_range();
           diagnostics.push(TdDiagnosticKind::MissingAltText {}.into_warning(offset, offset + len));
@@ -26,7 +29,10 @@ pub(super) fn lint_inline_elements(node: &RedNode, diagnostics: &mut Vec<TdDiagn
     }
     SyntaxKind::MdLink => {
       if let Some(link) = MdLink::cast(node.clone()) {
-        let text = link.alt().map(|text| text.value()).unwrap_or_default();
+        let text = link
+          .alt()
+          .map(|text| text.value().to_string())
+          .unwrap_or_default();
         let lower = text.trim().to_lowercase();
         if GENERIC_LINK_TEXTS.contains(&lower.as_str()) {
           let (offset, len) = node.trimmed_range();

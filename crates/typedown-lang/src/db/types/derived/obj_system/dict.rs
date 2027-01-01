@@ -30,12 +30,12 @@ impl<'db> TdRuntimeObj<'db> for TdDictTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -113,7 +113,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
       let key_obj = pair.get(db, 0)?;
       let key_string = key_obj.as_td_string_obj()?.value(db).value.clone();
       let value = pair.get(db, 1)?;
-      entries.insert(IStr::new(&key_string), Either::Right(value));
+      entries.insert(key_string, Either::Right(value));
     }
     Some(TdDictObj::new(db, entries).into())
   }
@@ -261,8 +261,8 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.value(db).entries.get(key).cloned()? {
+  fn get_owned_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    match self.value(db).entries.get(&key).cloned()? {
       Either::Left(project_node) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
@@ -275,11 +275,11 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
   }
 
   #[inline]
-  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    if !key.starts_with('_') {
+  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    if !key.as_str().starts_with('_') {
       return None;
     }
-    match self.value(db).entries.get(key).cloned()? {
+    match self.value(db).entries.get(&key).cloned()? {
       Either::Left(project_node) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
@@ -299,7 +299,7 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
   #[inline]
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let string_key = key.as_td_string_obj()?;
-    self.get_owned_field(db, &string_key.value(db).value)
+    self.get_owned_field(db, string_key.value(db).value.clone())
   }
 
   #[inline]

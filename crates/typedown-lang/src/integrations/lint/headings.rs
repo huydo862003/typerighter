@@ -42,7 +42,7 @@ pub(super) fn lint_headings(body: &MdBody, diagnostics: &mut Vec<TdDiagnostic>) 
 
 fn heading_text(heading: &MdHeading) -> String {
   let text = heading.syntax().text();
-  let trimmed = text.trim();
+  let trimmed = text.as_str().trim();
   let hash_count = trimmed.chars().take_while(|char| *char == '#').count();
   trimmed[hash_count..].trim().to_string()
 }
@@ -53,7 +53,7 @@ pub(super) fn lint_heading_spacing(body: &MdBody, diagnostics: &mut Vec<TdDiagno
       continue;
     }
     let text = block.syntax().text();
-    let trimmed = text.trim();
+    let trimmed = text.as_str().trim();
     let hash_count = trimmed.chars().take_while(|char| *char == '#').count();
     if hash_count == 0 {
       continue;

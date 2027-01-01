@@ -1,7 +1,8 @@
 //! Tracked query to get the actual (bottom-up) type of an AST node
 // This is the idea of bidirectional typechecking
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
+use typedown_types::{HashMap, HashSet};
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
@@ -28,7 +29,7 @@ use crate::db::utils::is_typ_file;
 use crate::db::utils::resolve_fref_path;
 use crate::syntax::ast::{
   AstNode, CallExpr, ClosureExpr, DictLit, Expr, IdentLit, IndexExpr, NumberLit, PostfixExpr,
-  SourceFile, StringLit, YamlFrontmatter, YamlMapping, YamlOpKind,
+  SourceFile, StringLit, YamlFrontmatter, YamlMapping, YamlMappingEntry, YamlOpKind,
 };
 use crate::syntax::diagnostic::*;
 use crate::syntax::red::RedNode;
@@ -94,7 +95,7 @@ pub(super) fn actual_node_typ_content<'db>(
   // IdentLit covers ident references plus YAML null/bool scalars
   let node = match IdentLit::cast_or_recover(node) {
     Either::Left(ident) => {
-      return match ident.value().as_deref() {
+      return match ident.value().as_ref().map(|value| value.as_str()) {
         Some("null") => TypResult::new(db, Some(get_null_typ(db).into()), vec![]),
         Some("true") => TypResult::new(
           db,
@@ -129,7 +130,7 @@ pub(super) fn actual_node_typ_content<'db>(
           matches!(
             child.kind(),
             SyntaxKind::DqStrContent | SyntaxKind::SqStrContent
-          ) && !child.text().trim().is_empty()
+          ) && child.has_non_whitespace()
         });
         if !has_text
           && children
@@ -138,19 +139,12 @@ pub(super) fn actual_node_typ_content<'db>(
         {
           return TypResult::new(db, Some(get_math_typ(db).into()), vec![]);
         }
-        let value: String = string_lit
-          .fragments()
-          .filter_map(|fragment| match fragment {
-            Either::Left(string) => Some(string),
-            _ => None,
-          })
-          .collect::<Vec<_>>()
-          .concat();
-        let typ = if is_valid_iso_datetime(&value) {
+        let value = string_lit.plain_value().unwrap_or_default();
+        let typ = if is_valid_iso_datetime(value.as_str()) {
           get_datetime_typ(db).into()
-        } else if is_valid_iso_date(&value) {
+        } else if is_valid_iso_date(value.as_str()) {
           get_date_typ(db).into()
-        } else if is_valid_iso_time(&value) {
+        } else if is_valid_iso_time(value.as_str()) {
           get_time_typ(db).into()
         } else {
           get_lit_typ(db, LitValue::String(value)).into()
@@ -163,15 +157,14 @@ pub(super) fn actual_node_typ_content<'db>(
 
   let node = match NumberLit::cast_or_recover(node) {
     Either::Left(number) => {
-      let value = number
-        .value()
-        .map(|value| value.to_string())
-        .unwrap_or_default();
-      return TypResult::new(
-        db,
-        Some(get_lit_typ(db, LitValue::Number(value)).into()),
-        vec![],
-      );
+      if let Some(text) = number.raw_text() {
+        return TypResult::new(
+          db,
+          Some(get_lit_typ(db, LitValue::Number(text)).into()),
+          vec![],
+        );
+      }
+      return TypResult::new(db, None, vec![]);
     }
     Either::Right(node) => node,
   };
@@ -231,11 +224,14 @@ pub(super) fn actual_node_typ_content<'db>(
         get_prefix_typ(db, op)
       }
       Expr::PostfixExpr(postfix) => {
-        let op_text = postfix
-          .op()
-          .map(|op| op.syntax().text())
-          .unwrap_or_default();
-        get_postfix_typ(db, &op_text, postfix, project, file)
+        let op_text = postfix.op().map(|op| op.syntax().text());
+        get_postfix_typ(
+          db,
+          op_text.as_ref().map(|text| text.as_str()).unwrap_or(""),
+          postfix,
+          project,
+          file,
+        )
       }
       Expr::ClosureExpr(_) => get_closure_typ(db, project_node),
       Expr::CodeLit(_) => TypResult::new(db, Some(get_string_typ(db).into()), vec![]),
@@ -262,7 +258,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   let file = project_node.file;
 
   // Collect entries from YamlMapping or DictLit
-  let entries: Vec<(String, ProjectRedNode)> = match YamlMapping::cast_or_recover(node) {
+  let entries: Vec<(IStr, ProjectRedNode)> = match YamlMapping::cast_or_recover(node) {
     Either::Left(mapping) => mapping
       .entries()
       .map(|(key, value)| {
@@ -292,7 +288,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
 
   // If _type is present, resolve the schema
   for (key, value_node) in &entries {
-    if key == "_type" {
+    if *key == IStr::constant_builtin_type() {
       let resolved = referee(db, value_node.clone());
       if let Some(symbol) = resolved.value(db).value {
         return evaluate_typ(db, symbol);
@@ -304,7 +300,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
         None,
         vec![
           TdDiagnosticKind::UnresolvedSchema {
-            name: red_node.text(),
+            name: red_node.text().as_str().to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
         ],
@@ -314,7 +310,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
 
   // If the parent field's declared type contains a schema, infer this mapping as that schema
   let parent_field_name = get_parent_field_name(&project_node.node);
-  let expected = parent_field_name.and_then(|name| TdSchemaTyp::builtin_field_typ(db, &name));
+  let expected = parent_field_name.and_then(|name| TdSchemaTyp::builtin_field_typ(db, name));
   let schema_candidates: Vec<TdSchemaTyp> = match expected.as_ref() {
     Some(TdTypEnum::TdSchemaTyp(schema)) => vec![*schema],
     Some(TdTypEnum::TdSumTyp(sum)) => sum
@@ -330,13 +326,13 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
     _ => vec![],
   };
 
-  let entry_keys: HashSet<&str> = entries.iter().map(|(key, _)| key.as_str()).collect();
+  let entry_keys: HashSet<&IStr> = entries.iter().map(|(key, _)| key).collect();
 
   for schema in &schema_candidates {
     let schema_fields = schema.get_fields(db);
     let all_keys_known = entry_keys
       .iter()
-      .all(|key| key.starts_with('_') || schema_fields.contains_key(&IStr::new(key)));
+      .all(|key| key.as_str().starts_with('_') || schema_fields.contains_key(key));
     if all_keys_known {
       return TypResult::new(db, Some((*schema).into()), vec![]);
     }
@@ -349,7 +345,7 @@ fn get_mapping_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
     let field_result = actual_node_typ(db, value_node);
     diagnostics.extend(field_result.value(db).diagnostics.iter().cloned());
     if let Some(typ) = field_result.value(db).typ.clone() {
-      fields.insert(IStr::new(&key), LazyTyp::eager(typ));
+      fields.insert(key, LazyTyp::eager(typ));
     }
   }
   TypResult::new(
@@ -371,7 +367,7 @@ fn get_tag_typ<'db>(db: &'db TypedownDatabase, tag_node: ProjectRedNode) -> TypR
         None,
         vec![
           TdDiagnosticKind::UnresolvedSchema {
-            name: red_node.text(),
+            name: red_node.text().as_str().to_string(),
           }
           .into_error(trimmed_offset, trimmed_offset + trimmed_len),
         ],
@@ -424,14 +420,14 @@ fn get_field_access_typ<'db>(
     Some(name) => name,
     None => return TypResult::new(db, None, diagnostics),
   };
-  match left_typ.lookup_field_typ(db, &field_name) {
+  match left_typ.lookup_field_typ(db, field_name.clone()) {
     Some(typ) => TypResult::new(db, Some(typ), diagnostics),
     None => {
       let red_node = &right_node.node;
       let (trimmed_offset, trimmed_len) = red_node.trimmed_range();
       diagnostics.push(
         TdDiagnosticKind::UnknownField {
-          field: field_name,
+          field: field_name.as_str().to_string(),
           on_typ: left_typ.display_name(db),
         }
         .into_error(trimmed_offset, trimmed_offset + trimmed_len),
@@ -579,11 +575,10 @@ fn get_fref_typ<'db>(
     Some(string_lit) if !string_lit.is_interpolated() => string_lit
       .fragments()
       .filter_map(|fragment| match fragment {
-        Either::Left(string) => Some(string),
+        Either::Left(string) => Some(string.into_string()),
         _ => None,
       })
-      .collect::<Vec<_>>()
-      .concat(),
+      .collect::<String>(),
     _ => {
       return TypResult::new(
         db,
@@ -832,12 +827,12 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   let project = project_node.project;
   let file = project_node.file;
 
-  let params: Vec<String> = match closure.params() {
+  let params: Vec<IStr> = match closure.params() {
     Some(Either::Left(param_list)) => param_list
       .params()
       .filter_map(|param| param.value())
       .collect(),
-    Some(Either::Right(ident)) => ident.value().map(|node| vec![node]).unwrap_or_default(),
+    Some(Either::Right(ident)) => ident.value().map(|value| vec![value]).unwrap_or_default(),
     None => vec![],
   };
 
@@ -923,7 +918,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   };
 
   let mut bound_variables: Vec<TdBoundVariableTyp> = vec![];
-  let mut free_to_bound: HashMap<TdFreeVariableTyp, TdBoundVariableTyp> = HashMap::new();
+  let mut free_to_bound: HashMap<TdFreeVariableTyp, TdBoundVariableTyp> = HashMap::default();
   let param_typs: Vec<TdTypEnum> = param_typs
     .into_iter()
     .enumerate()
@@ -967,7 +962,7 @@ fn get_closure_typ<'db>(db: &'db TypedownDatabase, project_node: ProjectRedNode)
   )
 }
 
-fn get_parent_field_name(node: &RedNode) -> Option<String> {
+fn get_parent_field_name(node: &RedNode) -> Option<IStr> {
   let value_node = node.parent()?;
   if value_node.kind() != SyntaxKind::YamlMappingEntryValue {
     return None;
@@ -976,12 +971,7 @@ fn get_parent_field_name(node: &RedNode) -> Option<String> {
   if entry_node.kind() != SyntaxKind::YamlMappingEntry {
     return None;
   }
-  Some(
-    entry_node
-      .children()
-      .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)?
-      .text(),
-  )
+  YamlMappingEntry::cast(entry_node)?.key()
 }
 
 #[cfg(test)]

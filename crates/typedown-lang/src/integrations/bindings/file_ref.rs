@@ -1,5 +1,6 @@
 //! Reference resolution for fref interpolations and display names
 
+use typedown_types::istr::IStr;
 use typedown_types::string::split_pascal_case;
 
 use crate::db::TypedownDatabase;
@@ -123,19 +124,23 @@ fn resolve_fref_icon(db: &TypedownDatabase, project: Project, symbol: &Symbol) -
         .value(db)
         .value
         .clone()?;
-      obj.get_builtin_field(db, "_icon").and_then(|obj| {
-        obj
-          .as_td_icon_obj()
-          .map(|icon| icon.value(db).lucide_name.clone())
-      })
+      obj
+        .get_builtin_field(db, IStr::constant_builtin_icon())
+        .and_then(|obj| {
+          obj
+            .as_td_icon_obj()
+            .map(|icon| icon.value(db).lucide_name.as_str().to_string())
+        })
     }
     SymbolKind::UserDefinedSchema(_, _) => {
       let typ = evaluate_typ(db, *symbol).value(db).typ.clone()?;
-      typ.get_builtin_field(db, "_icon").and_then(|obj| {
-        obj
-          .as_td_icon_obj()
-          .map(|icon| icon.value(db).lucide_name.clone())
-      })
+      typ
+        .get_builtin_field(db, IStr::constant_builtin_icon())
+        .and_then(|obj| {
+          obj
+            .as_td_icon_obj()
+            .map(|icon| icon.value(db).lucide_name.as_str().to_string())
+        })
     }
     _ => None,
   }
@@ -146,10 +151,10 @@ pub fn resolve_schema_label(db: &TypedownDatabase, project: Project, file: File)
   // Try _label from the schema type
   if let Some(symbol) = file_symbol(db, project, file).value(db).value
     && let Some(typ) = evaluate_typ(db, symbol).value(db).typ.clone()
-    && let Some(label_obj) = typ.get_builtin_field(db, "_label")
+    && let Some(label_obj) = typ.get_builtin_field(db, IStr::constant_builtin_label())
     && let Some(string_obj) = label_obj.as_td_string_obj()
   {
-    return string_obj.value(db).value.clone();
+    return string_obj.value(db).value.as_str().to_string();
   }
 
   // Fall back to PascalCase split of file stem
@@ -171,18 +176,18 @@ fn resolve_display_name(db: &TypedownDatabase, project: Project, symbol: &Symbol
     SymbolKind::UserDefinedResource(_, target_file) => {
       if let Some(target_symbol) = file_symbol(db, project, *target_file).value(db).value
         && let Some(obj) = evaluate_resource(db, target_symbol).value(db).value.clone()
-        && let Some(label_obj) = obj.get_builtin_field(db, "_label")
+        && let Some(label_obj) = obj.get_builtin_field(db, IStr::constant_builtin_label())
         && let Some(string_obj) = label_obj.as_td_string_obj()
       {
-        return string_obj.value(db).value.clone();
+        return string_obj.value(db).value.as_str().to_string();
       }
     }
     SymbolKind::UserDefinedSchema(_, _) => {
       if let Some(typ) = evaluate_typ(db, *symbol).value(db).typ.clone()
-        && let Some(label_obj) = typ.get_builtin_field(db, "_label")
+        && let Some(label_obj) = typ.get_builtin_field(db, IStr::constant_builtin_label())
         && let Some(string_obj) = label_obj.as_td_string_obj()
       {
-        return string_obj.value(db).value.clone();
+        return string_obj.value(db).value.as_str().to_string();
       }
     }
     _ => {}

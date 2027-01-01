@@ -4,6 +4,7 @@ use std::{
 };
 
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 use typedown_types::stream::Utf8Stream;
 
 use crate::syntax::{
@@ -171,7 +172,7 @@ impl<S: Utf8Stream> PeekableLexCtx<S> {
       if token.kind() == SyntaxKind::Eof {
         break LexResult { token, diagnostic };
       }
-      if token.kind() == SyntaxKind::YamlOp && token.text() == Some("---") {
+      if token.kind() == SyntaxKind::YamlOp && token.text() == Some(IStr::constant_triple_dash()) {
         break LexResult { token, diagnostic };
       }
 

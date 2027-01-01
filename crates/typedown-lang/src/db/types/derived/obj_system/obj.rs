@@ -3,7 +3,7 @@ use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
-use super::base::{BUILTIN_TO_STRING, TdRuntimeObj, TdStaticTyp, TdTypTyp};
+use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::func::TdFuncObj;
 use super::native_func::{FuncKind, NativeFuncKind};
 use super::{TdObjEnum, TdTypEnum};
@@ -32,11 +32,11 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
     let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
     let to_string_fn = TdFuncObj::new(
       db,
-      BUILTIN_TO_STRING.to_string(),
+      IStr::constant_to_string(),
       signature,
       FuncKind::Native(NativeFuncKind::ToStringMethod),
     );
-    result.insert(IStr::new(BUILTIN_TO_STRING), to_string_fn);
+    result.insert(IStr::constant_to_string(), to_string_fn);
     result
   }
 
@@ -45,7 +45,7 @@ impl<'db> TdStaticTyp<'db> for TdObjTyp<'db> {
     let mut result = BTreeMap::new();
     let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
     let func_type = get_func_typ(db, signature).into();
-    result.insert(IStr::new(BUILTIN_TO_STRING), func_type);
+    result.insert(IStr::constant_to_string(), func_type);
     result
   }
 }
@@ -57,12 +57,12 @@ impl<'db> TdRuntimeObj<'db> for TdObjTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -92,7 +92,9 @@ mod tests {
     let db = make_db();
     let obj_typ = get_obj_typ(&db);
 
-    let to_string_typ = obj_typ.lookup_field_typ(&db, "to_string").unwrap();
+    let to_string_typ = obj_typ
+      .lookup_field_typ(&db, IStr::constant_to_string())
+      .unwrap();
     let expected_signature = FuncSignature::new(
       &db,
       None,

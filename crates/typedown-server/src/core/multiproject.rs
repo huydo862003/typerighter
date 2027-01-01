@@ -4,10 +4,10 @@ use std::{
   sync::{Arc, RwLock},
 };
 
-use dashmap::DashMap;
-use dashmap::mapref::entry::Entry;
 use typedown_incremental::QueryStorage;
 use typedown_lang::db::TypedownDatabase;
+use typedown_types::DashMap;
+use typedown_types::mapref::entry::Entry;
 
 use crate::core::analysis_host::AnalysisHost;
 
@@ -23,16 +23,9 @@ impl Debug for ProjectEntry {
   }
 }
 
+#[derive(Default)]
 pub struct Multiproject {
   projects: DashMap<PathBuf, Arc<ProjectEntry>>,
-}
-
-impl Default for Multiproject {
-  fn default() -> Self {
-    Multiproject {
-      projects: DashMap::new(),
-    }
-  }
 }
 
 impl Multiproject {

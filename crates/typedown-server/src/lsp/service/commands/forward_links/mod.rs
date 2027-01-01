@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 
 use lsp_types::{Location, Range};
@@ -36,7 +36,7 @@ pub fn execute(analysis: &Analysis, args: ForwardLinksArgs) -> Vec<Location> {
     None => return vec![],
   };
 
-  let def_id_to_path: HashMap<String, PathBuf> = project
+  let def_id_to_path: FxHashMap<String, PathBuf> = project
     .value(db)
     .files
     .clone()

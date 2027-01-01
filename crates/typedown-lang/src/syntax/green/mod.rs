@@ -5,8 +5,9 @@ pub mod node;
 pub mod token;
 
 use std::fmt::Debug;
-use std::hash::{Hash, Hasher};
+use std::hash::{Hash, Hasher as _};
 
+use typedown_types::Hasher;
 use typedown_types::either::Either;
 
 use crate::syntax::syntax_kind::SyntaxKind;
@@ -17,14 +18,14 @@ pub use token::SyntaxToken;
 // Bottom-up content hashes used by the cache and stored in node/token headers
 
 pub(crate) fn compute_token_hash(kind: SyntaxKind, text: &str) -> u64 {
-  let mut hasher = std::hash::DefaultHasher::new();
+  let mut hasher = Hasher::default();
   hasher.write_u32(kind as u32);
   hasher.write(text.as_bytes());
   hasher.finish()
 }
 
 pub(crate) fn compute_node_hash(kind: SyntaxKind, children: &[GreenNode]) -> u64 {
-  let mut hasher = std::hash::DefaultHasher::new();
+  let mut hasher = Hasher::default();
   hasher.write_u32(kind as u32);
   for child in children {
     hasher.write_u64(child.cached_hash());
@@ -90,6 +91,7 @@ impl GreenNode {
     Some(cloned)
   }
 
+  #[inline]
   pub fn kind(&self) -> SyntaxKind {
     if self.is_token() {
       self.as_token().unwrap().kind()
@@ -104,6 +106,7 @@ impl GreenNode {
     self.0
   }
 
+  #[inline]
   pub fn text_len(&self) -> usize {
     if self.is_token() {
       self.as_token().unwrap().text_len()
@@ -161,6 +164,7 @@ impl Clone for GreenNode {
 }
 
 impl Drop for GreenNode {
+  #[inline]
   fn drop(&mut self) {
     if self.is_node() {
       drop(SyntaxNode(self.0 as *const _));
@@ -171,6 +175,7 @@ impl Drop for GreenNode {
 }
 
 impl PartialEq for GreenNode {
+  #[inline]
   fn eq(&self, other: &Self) -> bool {
     // Pointer identity (interned nodes)
     self.0 == other.0
@@ -188,6 +193,7 @@ impl PartialEq for GreenNode {
 impl Eq for GreenNode {}
 
 impl Debug for GreenNode {
+  #[inline]
   fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     if self.is_node() {
       self.as_node().unwrap().fmt(formatter)
@@ -199,11 +205,12 @@ impl Debug for GreenNode {
 
 impl Hash for GreenNode {
   #[inline]
-  fn hash<H: Hasher>(&self, state: &mut H) {
+  fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
     state.write_u64(self.cached_hash());
   }
 
-  fn hash_slice<H: Hasher>(data: &[Self], state: &mut H)
+  #[inline]
+  fn hash_slice<H: std::hash::Hasher>(data: &[Self], state: &mut H)
   where
     Self: Sized,
   {

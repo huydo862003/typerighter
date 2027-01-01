@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::file_document_symbols::file_document_symbols;
 use crate::db::TypedownDatabase;
@@ -32,9 +33,8 @@ pub fn schema_members<'db>(db: &'db TypedownDatabase, project: Project) -> Membe
       let name = path
         .file_stem()
         .and_then(|stem| stem.to_str())
-        .unwrap_or_default()
-        .to_string();
-      members.insert(name, symbol);
+        .unwrap_or_default();
+      members.insert(IStr::new(name), symbol);
     }
   }
 
@@ -59,11 +59,11 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
           .to_string();
 
         if !name.is_empty() {
-          members.insert(name, symbol);
+          members.insert(IStr::new(&name), symbol);
         }
 
         // self resolves to the file's own resource symbol
-        members.insert("self".to_string(), symbol);
+        members.insert(IStr::constant_kw_self(), symbol);
       }
 
       members.extend(collect_document_symbols(db, project, file));
@@ -87,9 +87,8 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
           let name = path
             .file_stem()
             .and_then(|stem| stem.to_str())
-            .unwrap_or_default()
-            .to_string();
-          members.insert(name, symbol);
+            .unwrap_or_default();
+          members.insert(IStr::new(name), symbol);
         }
       }
 
@@ -108,7 +107,7 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
 
         for ident in param_idents {
           if let Some(name) = ident.value()
-            && name != "self"
+            && name != IStr::constant_kw_self()
           {
             let symbol = Symbol::new(
               db,
@@ -126,7 +125,7 @@ pub fn members<'db>(db: &'db TypedownDatabase, scope: Scope) -> MembersResult<'d
 
 // Collect all members visible at a scope by walking up the scope chain
 // Inner scopes shadow outer scopes
-pub fn all_visible_members(db: &TypedownDatabase, start: Scope) -> BTreeMap<String, Symbol> {
+pub fn all_visible_members(db: &TypedownDatabase, start: Scope) -> BTreeMap<IStr, Symbol> {
   let mut result = BTreeMap::new();
   let mut current = Some(start);
 
@@ -150,7 +149,7 @@ fn collect_document_symbols(
   db: &TypedownDatabase,
   project: Project,
   file: File,
-) -> BTreeMap<String, Symbol> {
+) -> BTreeMap<IStr, Symbol> {
   file_document_symbols(db, project, file)
     .iter()
     .filter_map(|symbol| {
@@ -167,7 +166,7 @@ fn collect_document_symbols(
         }
         _ => return None,
       };
-      Some((key, *symbol))
+      Some((IStr::new(&key), *symbol))
     })
     .collect()
 }
@@ -177,12 +176,15 @@ fn resolve_import_members(
   db: &TypedownDatabase,
   project: Project,
   file: File,
-  members: &mut BTreeMap<String, Symbol>,
+  members: &mut BTreeMap<IStr, Symbol>,
 ) {
   let root_node = parse_file(db, project, file).value(db).ast.clone();
   let entries = root_node.mapping_entries();
   let Some(entries) = entries else { return };
-  let Some((_, imports_node)) = entries.iter().find(|(key, _)| key == "_imports") else {
+  let Some((_, imports_node)) = entries
+    .iter()
+    .find(|(key, _)| *key == IStr::constant_builtin_imports())
+  else {
     return;
   };
   let Some(import_entries) = imports_node.mapping_entries() else {
@@ -198,7 +200,7 @@ fn resolve_import_members(
     else {
       continue;
     };
-    let target_path = root_dir.join(&path);
+    let target_path = root_dir.join(path.as_str());
     let Some(&target_file) = project.value(db).files.get(&target_path) else {
       continue;
     };

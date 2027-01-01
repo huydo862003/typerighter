@@ -6,11 +6,12 @@ pub use lsp_types::{
   TextDocumentIdentifier, TextDocumentPositionParams,
 };
 pub use ropey::Rope;
-pub use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 pub use std::path::PathBuf;
 pub use std::sync::{Arc, Condvar, Mutex};
 pub use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
 pub use typedown_lang::db::{QueryStorage, TypedownDatabase};
+pub use typedown_types::HashMap;
 
 pub const VAULT_CONFIG: &str = r#"
 version: "1"
@@ -105,7 +106,7 @@ pub fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
     ),
   );
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (root.join("typedown.yaml"), config_file),
     (root.join("_types/Person.td"), person_file),
     (root.join("alice.td"), alice_file),
@@ -116,8 +117,8 @@ pub fn setup(content: &str) -> (Analysis, lsp_types::Uri) {
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
   (analysis, uri)

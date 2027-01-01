@@ -9,6 +9,7 @@ use crate::db::types::{
 use crate::syntax::diagnostic::TdDiagnostic;
 use strum::FromRepr;
 use typedown_types::either::Either;
+use typedown_types::istr::IStr;
 
 pub type NativeFunc<'db> = fn(
   &'db TypedownDatabase,
@@ -60,7 +61,11 @@ fn to_string_method<'db>(
   let Some(this) = this else {
     return Err(vec![]);
   };
-  Ok(TdStringObj::new(db, this.to_display_string(db)).into())
+  // avoid IStr -> String -> IStr roundtrip when the value is already a string
+  if let Some(string_obj) = this.as_td_string_obj() {
+    return Ok((*string_obj).into());
+  }
+  Ok(TdStringObj::new(db, IStr::new(&this.to_display_string(db))).into())
 }
 
 /* Builder operations */
@@ -99,7 +104,7 @@ fn node_set_from_vault<'db>(
     .get(1)
     .filter(|arg| !arg.is_td_null_obj())
     .and_then(|arg| arg.as_td_dict_obj())
-    .and_then(|dict| dict.get_owned_field(db, "where"))
+    .and_then(|dict| dict.get_owned_field(db, IStr::constant_where()))
     .and_then(|field| field.into_td_func_obj().ok());
 
   Ok(
@@ -152,7 +157,7 @@ fn node_set_follow<'db>(
     .get(1)
     .filter(|arg| !arg.is_td_null_obj())
     .and_then(|arg| arg.as_td_dict_obj())
-    .and_then(|dict| dict.get_owned_field(db, "where"))
+    .and_then(|dict| dict.get_owned_field(db, IStr::constant_where()))
     .and_then(|field| field.into_td_func_obj().ok());
   Ok(
     TdNodeSetObj::new(
@@ -304,14 +309,14 @@ mod tests {
   use crate::db::QueryStorage;
   use crate::db::types::TdNodeSetObj;
   use crate::tests::utils::fixture::make_number_obj;
-  use std::collections::HashMap;
   use std::path::PathBuf;
+  use typedown_types::HashMap;
 
   fn make_db() -> (TypedownDatabase, Project) {
     let mut db = TypedownDatabase {
       storage: QueryStorage::default(),
     };
-    let project = Project::new(&mut db, PathBuf::from("/test"), HashMap::new(), None);
+    let project = Project::new(&mut db, PathBuf::from("/test"), HashMap::default(), None);
     (db, project)
   }
 
@@ -496,7 +501,7 @@ mod tests {
     let n1: TdObjEnum = make_number_obj(&db, 1.0_f64.to_bits()).into();
     let node_set = make_node_set(&db, project, vec![n1]);
     let field_arg: TdObjEnum =
-      super::super::string::TdStringObj::new(&db, "nonexistent".to_string()).into();
+      super::super::string::TdStringObj::new(&db, IStr::new("nonexistent")).into();
 
     let follow_result =
       NativeFuncKind::NodeSetFollow.resolve()(&db, project, Some(node_set), vec![field_arg]);

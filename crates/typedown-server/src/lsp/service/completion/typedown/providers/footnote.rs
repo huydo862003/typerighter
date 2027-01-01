@@ -12,7 +12,7 @@ pub(super) fn complete_label(ctx: &CursorContext) -> Option<Vec<CompletionItem>>
         symbol.value(ctx.db).kind.clone()
       {
         Some(CompletionItem {
-          label: label.clone(),
+          label: label.to_string(),
           kind: Some(CompletionItemKind::REFERENCE),
           detail: Some("footnote".to_string()),
           ..Default::default()

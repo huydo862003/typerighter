@@ -1,4 +1,5 @@
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -16,12 +17,12 @@ impl<'db> TdRuntimeObj<'db> for TdMathTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -64,7 +65,7 @@ impl<'db> TdMathTyp<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct TdMathObj<'db> {
-  pub value: String,
+  pub value: IStr,
 }
 
 impl<'db> TdRuntimeObj<'db> for TdMathObj<'db> {
@@ -74,12 +75,12 @@ impl<'db> TdRuntimeObj<'db> for TdMathObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -90,6 +91,6 @@ impl<'db> TdRuntimeObj<'db> for TdMathObj<'db> {
 
   #[inline]
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    format!("${}$", self.value(db).value)
+    format!("${}$", self.value(db).value.as_str())
   }
 }

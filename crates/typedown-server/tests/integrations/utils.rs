@@ -1,7 +1,7 @@
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::SystemTime;
+use typedown_types::HashMap;
 
 use ignore::WalkBuilder;
 use tempfile::TempDir;
@@ -101,7 +101,7 @@ pub fn setup_db_fresh(project_dir: &Path) -> (TypedownDatabase, Project) {
 }
 
 fn register_project_fresh(db: &mut TypedownDatabase, project_dir: &Path) -> Project {
-  let mut files = HashMap::new();
+  let mut files = HashMap::default();
   for path in scan_project_files(project_dir) {
     let meta = std::fs::metadata(&path).ok();
     let mtime = meta

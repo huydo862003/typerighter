@@ -44,7 +44,7 @@ pub fn get_vault_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
 
   let from_nodes_func = TdFuncObj::new(
     db,
-    "from_nodes".to_string(),
+    IStr::constant_from_nodes(),
     FuncSignature::new(
       db,
       Some(TypParams::new(db, vec![from_nodes_variable], vec![])),
@@ -78,7 +78,7 @@ pub fn get_vault_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
 
   let from_node_func = TdFuncObj::new(
     db,
-    "from_node".to_string(),
+    IStr::constant_from_node(),
     FuncSignature::new(
       db,
       Some(TypParams::new(db, vec![from_node_variable], vec![])),
@@ -89,13 +89,13 @@ pub fn get_vault_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   );
 
   let vtable = BTreeMap::from([
-    (IStr::new("from_nodes"), from_nodes_func),
-    (IStr::new("from_node"), from_node_func),
+    (IStr::constant_from_nodes(), from_nodes_func),
+    (IStr::constant_from_node(), from_node_func),
   ]);
 
   TdSchemaTyp::new(
     db,
-    "vault".to_string(),
+    IStr::constant_vault(),
     BTreeMap::new(),
     BTreeMap::new(),
     vtable,

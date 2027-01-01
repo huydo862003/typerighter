@@ -2,7 +2,7 @@ pub(super) use super::super::fixtures::*;
 use crate::core::analysis::Analysis;
 use crate::core::utils::uri::path_to_uri;
 use lsp_types::{CompletionResponse, CompletionTextEdit, Uri};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -29,7 +29,7 @@ vault:
     storage: QueryStorage::default(),
   };
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (
       project_root.join("typedown.yaml"),
       File::new(
@@ -87,8 +87,8 @@ vault:
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

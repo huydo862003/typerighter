@@ -1,7 +1,7 @@
 mod hierarchy;
 mod references;
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::Path;
 
 use serde::Serialize;
@@ -31,7 +31,7 @@ pub fn get_link_graph(analysis: &Analysis) -> RpcResult<serde_json::Value> {
 
   let visible = collect_visible_files(db, project, &root_dir);
   let mut nodes = build_nodes(db, project, &visible);
-  let visible_paths: HashSet<String> = visible.keys().cloned().collect();
+  let visible_paths: FxHashSet<String> = visible.keys().cloned().collect();
 
   let (hierarchy_edges, virtual_indexes) = hierarchy::collect_edges(&visible_paths);
 
@@ -48,7 +48,7 @@ pub fn get_link_graph(analysis: &Analysis) -> RpcResult<serde_json::Value> {
   let mut all_visible = visible_paths;
   all_visible.extend(virtual_indexes);
 
-  let mut edges: HashSet<Edge> = HashSet::new();
+  let mut edges: FxHashSet<Edge> = FxHashSet::default();
   edges.extend(hierarchy_edges);
   edges.extend(references::collect_edges(
     db,
@@ -67,7 +67,7 @@ fn collect_visible_files(
   db: &TypedownDatabase,
   project: Project,
   root_dir: &Path,
-) -> HashMap<String, File> {
+) -> FxHashMap<String, File> {
   let files = &project.value(db).files;
 
   /* Collect eligible files before the parallel phase */
@@ -94,7 +94,7 @@ fn collect_visible_files(
 fn build_nodes(
   db: &TypedownDatabase,
   project: Project,
-  visible: &HashMap<String, File>,
+  visible: &FxHashMap<String, File>,
 ) -> Vec<serde_json::Value> {
   let entries: Vec<_> = visible
     .iter()

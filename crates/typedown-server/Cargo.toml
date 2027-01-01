@@ -27,14 +27,14 @@ serde = "1"
 notify = "9.0.0"
 crossbeam-channel = { workspace = true }
 crossbeam-utils = { workspace = true }
-typedown-incremental = { version = "0.76.1", path = "../typedown-incremental" }
-typedown-lang = { version = "0.76.1", path = "../typedown-lang" }
-typedown-types = { version = "0.76.1", path = "../typedown-types" }
+typedown-incremental = { version = "0.77.0", path = "../typedown-incremental" }
+typedown-lang = { version = "0.77.0", path = "../typedown-lang" }
+typedown-types = { version = "0.77.0", path = "../typedown-types" }
 lsp-types = "0.97"
 lsp-server = "0.7"
 rayon = "1.12"
 ropey = "1.6.1"
-dashmap = "6.2.1"
+rustc-hash = { workspace = true }
 ctrlc = "3"
 pico-args = "0.5.0"
 ignore = "0.4"

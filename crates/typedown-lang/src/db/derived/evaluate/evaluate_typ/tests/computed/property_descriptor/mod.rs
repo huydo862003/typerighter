@@ -1,10 +1,9 @@
-use std::collections::HashSet;
-
 use crate::db::derived::evaluate::evaluate_typ::resolve_property_descriptor;
 use crate::db::types::derived::obj_system::TdStaticTyp;
 use crate::tests::utils::diagnostic::format_diagnostics;
 use crate::tests::utils::fixture::{make_db, make_root_node};
 use crate::tests::utils::obj::render_obj;
+use typedown_types::HashSet;
 
 fn render_property_descriptor(content: &str, property_name: &str) -> String {
   let mut db = make_db();
@@ -28,7 +27,7 @@ fn render_property_descriptor(content: &str, property_name: &str) -> String {
       let default_str = match descriptor.default_value {
         Some(obj) => format!(
           "Some({})",
-          render_obj(&db, &obj, &mut HashSet::new(), false)
+          render_obj(&db, &obj, &mut HashSet::default(), false)
         ),
         None => "None".to_string(),
       };

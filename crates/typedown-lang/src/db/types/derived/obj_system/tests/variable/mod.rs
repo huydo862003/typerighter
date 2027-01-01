@@ -20,7 +20,7 @@ fn free_variable_should_delegate_field_lookup_to_upper_bound() {
 
   let string_typ: TdTypEnum = get_string_typ(&db).into();
   let mut fields = BTreeMap::new();
-  fields.insert(IStr::new("name"), LazyTyp::eager(string_typ.clone()));
+  fields.insert(IStr::constant_name(), LazyTyp::eager(string_typ.clone()));
   let struct_typ: TdTypEnum = TdProductTyp::new(&db, None, fields).into();
 
   let bound = TdBoundVariableTyp::new(
@@ -33,10 +33,13 @@ fn free_variable_should_delegate_field_lookup_to_upper_bound() {
   let free_variable = TdFreeVariableTyp::new(&db, bound, site);
 
   assert_eq!(
-    free_variable.lookup_field_typ(&db, "name"),
+    free_variable.lookup_field_typ(&db, IStr::constant_name()),
     Some(string_typ)
   );
-  assert_eq!(free_variable.lookup_field_typ(&db, "nonexistent"), None);
+  assert_eq!(
+    free_variable.lookup_field_typ(&db, IStr::new("nonexistent")),
+    None
+  );
 }
 
 /* instantiation site identity */

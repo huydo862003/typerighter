@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use typedown_types::HashMap;
 
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
@@ -72,7 +72,7 @@ pub fn make_vault(
   td_files: &[(&str, &str)],
 ) -> HashMap<PathBuf, File> {
   let config_path = vault.join("typedown.yaml");
-  let mut files: HashMap<PathBuf, File> = HashMap::new();
+  let mut files: HashMap<PathBuf, File> = HashMap::default();
 
   files.insert(
     config_path.clone(),

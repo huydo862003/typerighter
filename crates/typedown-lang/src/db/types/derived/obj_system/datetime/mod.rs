@@ -1,4 +1,5 @@
 use typedown_incremental::QueryDependencyId;
+use typedown_types::istr::IStr;
 #[cfg(test)]
 mod tests;
 mod utils;
@@ -23,10 +24,10 @@ impl<'db> TdRuntimeObj<'db> for TdDateTimeTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
@@ -50,7 +51,7 @@ impl<'db> TdStaticTyp<'db> for TdDateTimeTyp<'db> {
     let arg = args.into_iter().next()?;
     let string_obj = arg.as_td_string_obj()?;
     let value = string_obj.value(db).value.clone();
-    if is_valid_iso_datetime(&value) {
+    if is_valid_iso_datetime(value.as_str()) {
       return Some(TdDateTimeObj::new(db, value).into());
     }
     None
@@ -65,28 +66,28 @@ impl<'db> TdDateTimeTyp<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct TdDateTimeObj<'db> {
-  pub value: String,
+  pub value: IStr,
 }
 
 impl<'db> TdRuntimeObj<'db> for TdDateTimeObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdDateTimeTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).value.clone()
+    self.value(db).value.as_str().to_string()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateTimeObj(other) = other {
-      self.value(db).value.clone() == other.value(db).value.clone()
+      self.value(db).value == other.value(db).value
     } else {
       self.as_id() == other.as_id()
     }
@@ -130,10 +131,10 @@ impl<'db> TdRuntimeObj<'db> for TdDateTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
@@ -157,8 +158,8 @@ impl<'db> TdStaticTyp<'db> for TdDateTyp<'db> {
     let arg = args.into_iter().next()?;
     let string_obj = arg.as_td_string_obj()?;
     let value = string_obj.value(db).value.clone();
-    if let Some(canonical) = normalize_to_iso_date(&value) {
-      return Some(TdDateObj::new(db, canonical).into());
+    if let Some(canonical) = normalize_to_iso_date(value.as_str()) {
+      return Some(TdDateObj::new(db, IStr::new(&canonical)).into());
     }
     None
   }
@@ -172,28 +173,28 @@ impl<'db> TdDateTyp<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct TdDateObj<'db> {
-  pub value: String,
+  pub value: IStr,
 }
 
 impl<'db> TdRuntimeObj<'db> for TdDateObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdDateTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).value.clone()
+    self.value(db).value.as_str().to_string()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdDateObj(other) = other {
-      self.value(db).value.clone() == other.value(db).value.clone()
+      self.value(db).value == other.value(db).value
     } else {
       self.as_id() == other.as_id()
     }
@@ -237,10 +238,10 @@ impl<'db> TdRuntimeObj<'db> for TdTimeTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
@@ -264,7 +265,7 @@ impl<'db> TdStaticTyp<'db> for TdTimeTyp<'db> {
     let arg = args.into_iter().next()?;
     let string_obj = arg.as_td_string_obj()?;
     let value = string_obj.value(db).value.clone();
-    if is_valid_iso_time(&value) {
+    if is_valid_iso_time(value.as_str()) {
       return Some(TdTimeObj::new(db, value).into());
     }
     None
@@ -279,28 +280,28 @@ impl<'db> TdTimeTyp<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct TdTimeObj<'db> {
-  pub value: String,
+  pub value: IStr,
 }
 
 impl<'db> TdRuntimeObj<'db> for TdTimeObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTimeTyp::get(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).value.clone()
+    self.value(db).value.as_str().to_string()
   }
   fn eq(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdTimeObj(other) = other {
-      self.value(db).value.clone() == other.value(db).value.clone()
+      self.value(db).value == other.value(db).value
     } else {
       self.as_id() == other.as_id()
     }

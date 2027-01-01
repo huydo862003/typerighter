@@ -1,17 +1,16 @@
-use std::collections::HashSet;
-
 use crate::db::derived::get_builtin_typs::{get_bool_typ, get_number_typ, get_string_typ};
 use crate::db::types::derived::obj_system::TdStaticTyp;
 use crate::db::types::{TdBoolObj, TdNumberObj, TdObjEnum, TdStringObj};
 use crate::tests::utils::evaluate::render_inline_resource;
 use crate::tests::utils::fixture::{make_db, make_project};
 use crate::tests::utils::obj::render_obj;
+use typedown_types::HashSet;
 
 fn render_optional_obj(db: &crate::db::TypedownDatabase, obj: Option<TdObjEnum<'_>>) -> String {
   match obj {
     Some(value) => format!(
       "Some({})",
-      render_obj(db, &value, &mut HashSet::new(), false)
+      render_obj(db, &value, &mut HashSet::default(), false)
     ),
     None => "None".to_string(),
   }
@@ -27,7 +26,7 @@ fn string_typ_should_construct_from_matching_obj() {
   let obj = get_string_typ(&db).construct(
     &db,
     project,
-    vec![TdStringObj::new(&db, "hello".to_string()).into()],
+    vec![TdStringObj::new(&db, typedown_types::istr::IStr::new("hello")).into()],
   );
   let output = render_optional_obj(&db, obj);
   assert_eq!(output, r#"Some("hello")"#);

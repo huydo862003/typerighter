@@ -67,7 +67,7 @@ fn follow<'db>(
   node_set: TdObjEnum<'db>,
   field: &str,
 ) -> TdObjEnum<'db> {
-  let field_arg: TdObjEnum = TdStringObj::new(db, field.to_string()).into();
+  let field_arg: TdObjEnum = TdStringObj::new(db, typedown_types::istr::IStr::new(field)).into();
   NativeFuncKind::NodeSetFollow.resolve()(db, project, Some(node_set), vec![field_arg]).unwrap()
 }
 
@@ -78,7 +78,7 @@ fn follow_back<'db>(
   source_schema: TdObjEnum<'db>,
   field: &str,
 ) -> TdObjEnum<'db> {
-  let field_arg: TdObjEnum = TdStringObj::new(db, field.to_string()).into();
+  let field_arg: TdObjEnum = TdStringObj::new(db, typedown_types::istr::IStr::new(field)).into();
   NativeFuncKind::NodeSetFollowBack.resolve()(
     db,
     project,

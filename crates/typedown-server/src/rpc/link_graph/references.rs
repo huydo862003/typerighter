@@ -1,5 +1,4 @@
-use std::collections::{HashMap, HashSet};
-
+use rustc_hash::{FxHashMap, FxHashSet};
 use typedown_incremental::tasks::iter::{IntoParallelIterator, ParallelIterator};
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
@@ -12,11 +11,11 @@ use super::Edge;
 pub fn collect_edges(
   db: &TypedownDatabase,
   project: Project,
-  visible: &HashMap<String, File>,
-  visible_paths: &HashSet<String>,
+  visible: &FxHashMap<String, File>,
+  visible_paths: &FxHashSet<String>,
 ) -> Vec<Edge> {
   /* Build definition_id -> path map sequentially before the parallel phase */
-  let definition_id_to_path: HashMap<String, String> = visible
+  let definition_id_to_path: FxHashMap<String, String> = visible
     .iter()
     .filter_map(|(relative, file)| {
       let sym = file_symbol(db, project, *file).value(db).value?;

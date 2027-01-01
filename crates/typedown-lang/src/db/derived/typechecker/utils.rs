@@ -30,7 +30,7 @@ pub(super) fn get_descriptor_context(node: &RedNode) -> Option<DescriptorField> 
   let field_name = typed_entry.key()?;
   let descriptor_mapping = entry.parent()?;
 
-  match field_name.trim() {
+  match field_name.as_str().trim() {
     "type" => Some(DescriptorField::Type),
     "default" => Some(DescriptorField::Default(descriptor_mapping)),
     "computed" => Some(DescriptorField::Computed(descriptor_mapping)),
@@ -61,7 +61,9 @@ pub(super) fn is_inside_descriptor_type_field(node: &RedNode) -> bool {
     let Some(typed_entry) = YamlMappingEntry::cast(entry.clone()) else {
       return false;
     };
-    let is_type_key = typed_entry.key().is_some_and(|key| key.trim() == "type");
+    let is_type_key = typed_entry
+      .key()
+      .is_some_and(|key| key == typedown_types::istr::IStr::constant_type());
     if !is_type_key {
       current = entry;
       continue;

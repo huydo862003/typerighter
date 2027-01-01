@@ -3,7 +3,8 @@ use crate::db::derived::name_resolver::file_symbol::file_symbol;
 use crate::db::types::TdRuntimeObj;
 use crate::tests::utils::fixture::load_local_vault;
 use crate::tests::utils::obj::render_obj;
-use std::collections::HashSet;
+use typedown_types::HashSet;
+use typedown_types::istr::IStr;
 
 // lazy fref field access traverses the circular reference without panicking
 #[test]
@@ -19,16 +20,16 @@ fn circular_fref_should_allow_lazy_field_access() {
     .as_ref()
     .expect("object");
   let render = |obj: Option<_>| match obj {
-    Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, &obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   let friend_name = root
-    .get_owned_field(&db, "friend")
-    .and_then(|friend| friend.get_owned_field(&db, "name"));
+    .get_owned_field(&db, IStr::new("friend"))
+    .and_then(|friend| friend.get_owned_field(&db, IStr::constant_name()));
   let friend_friend_name = root
-    .get_owned_field(&db, "friend")
-    .and_then(|friend| friend.get_owned_field(&db, "friend"))
-    .and_then(|friend| friend.get_owned_field(&db, "name"));
+    .get_owned_field(&db, IStr::new("friend"))
+    .and_then(|friend| friend.get_owned_field(&db, IStr::new("friend")))
+    .and_then(|friend| friend.get_owned_field(&db, IStr::constant_name()));
   let output = format!(
     "friend.name: {}\nfriend.friend.name: {}",
     render(friend_name),

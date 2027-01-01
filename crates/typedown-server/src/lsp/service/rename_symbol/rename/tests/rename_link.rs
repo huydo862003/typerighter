@@ -192,7 +192,7 @@ friend: fref("./alice.td")
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -239,8 +239,8 @@ friend: fref("./alice.td")
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(HashMap::default()),
+    Arc::new(HashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
   let uri = path_to_uri(

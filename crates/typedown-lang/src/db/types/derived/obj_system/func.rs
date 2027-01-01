@@ -1,5 +1,6 @@
-use hashbrown::HashMap;
 use typedown_incremental::query_derived;
+use typedown_types::HashMap;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::native_func::FuncKind;
@@ -28,12 +29,12 @@ impl<'db> TdRuntimeObj<'db> for TdFuncTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -200,7 +201,7 @@ impl<'db> TdFuncTyp<'db> {
 #[query_derived(TypedownDatabase)]
 pub struct TdFuncObj<'db> {
   #[id]
-  pub name: String,
+  pub name: IStr,
   #[id]
   pub signature: FuncSignature<'db>,
   pub func: FuncKind<'db>,
@@ -213,12 +214,12 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -229,7 +230,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
 
   #[inline]
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).name.clone()
+    self.value(db).name.as_str().to_string()
   }
 
   #[inline]
@@ -251,11 +252,11 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
           Some(Either::Right(ident)) => vec![ident],
           None => vec![],
         };
-        let params: Vec<String> = param_idents
+        let params: Vec<IStr> = param_idents
           .into_iter()
           .filter_map(|id| id.value())
           .collect();
-        let bindings: Vec<(String, TdObjEnum)> = params.into_iter().zip(args).collect();
+        let bindings: Vec<(IStr, TdObjEnum)> = params.into_iter().zip(args).collect();
         // Chain the defining scope as parent so nested closures can resolve outer params
         let runtime_scope = RuntimeScope::new(
           db,

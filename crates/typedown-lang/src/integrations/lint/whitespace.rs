@@ -3,6 +3,7 @@ use crate::syntax::diagnostic::*;
 
 pub(super) fn lint_trailing_whitespace(body: &MdBody, diagnostics: &mut Vec<TdDiagnostic>) {
   let source = body.syntax().text();
+  let source = source.as_str();
   let body_offset = body.syntax().start_offset();
 
   let mut position = 0;
@@ -29,6 +30,7 @@ pub(super) fn lint_blank_line_after_frontmatter(
     return;
   }
   let text = body.syntax().text();
+  let text = text.as_str();
   if text.trim().is_empty() {
     return;
   }
@@ -41,6 +43,7 @@ pub(super) fn lint_blank_line_after_frontmatter(
 
 pub(super) fn lint_block_blank_lines(body: &MdBody, diagnostics: &mut Vec<TdDiagnostic>) {
   let source = body.syntax().text();
+  let source = source.as_str();
   let body_offset = body.syntax().start_offset();
   let blocks: Vec<_> = body.block_elements().collect();
 
@@ -63,6 +66,7 @@ pub(super) fn lint_block_blank_lines(body: &MdBody, diagnostics: &mut Vec<TdDiag
 
 pub(super) fn lint_consecutive_blank_lines(body: &MdBody, diagnostics: &mut Vec<TdDiagnostic>) {
   let source = body.syntax().text();
+  let source = source.as_str();
   let body_offset = body.syntax().start_offset();
 
   let mut consecutive_newlines = 0;

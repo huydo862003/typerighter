@@ -1,11 +1,9 @@
-use hashbrown::HashMap;
 use std::collections::BTreeMap;
 use typedown_incremental::query_derived;
+use typedown_types::HashMap;
 use typedown_types::istr::IStr;
 
-use super::base::{
-  BUILTIN_TO_STRING, PROTOCOL_CALL, PROTOCOL_INDEX, TdRuntimeObj, TdStaticTyp, TdTypTyp,
-};
+use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::func::TdFuncObj;
 use super::null::TdNullObj;
 use super::product::{PropertyDescriptor, TdProductTyp};
@@ -41,12 +39,12 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaMetaTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -89,7 +87,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
       ],
     );
     BTreeMap::from([(
-      IStr::new("properties"),
+      IStr::constant_properties(),
       LazyTyp::eager(TdTypEnum::TdSumTyp(properties_type)),
     )])
   }
@@ -109,7 +107,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaMetaTyp<'db> {
 // Analogous to a class in JS
 #[query_derived(TypedownDatabase)]
 pub struct TdSchemaTyp<'db> {
-  pub name: String,
+  pub name: IStr,
   pub builtins: BTreeMap<IStr, Either<ProjectRedNode, TdObjEnum<'db>>>,
   pub fields: BTreeMap<IStr, PropertyDescriptor<'db>>,
   pub vtable: BTreeMap<IStr, TdFuncObj<'db>>,
@@ -123,11 +121,11 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaTyp<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     get_schema_meta_typ(db).into()
   }
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
-  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.value(db).builtins.get(key).cloned() {
+  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    match self.value(db).builtins.get(&key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
@@ -147,7 +145,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaTyp<'db> {
 #[query_derived(TypedownDatabase)]
 impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).name.clone()
+    self.value(db).name.as_str().to_string()
   }
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
@@ -181,12 +179,12 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
     let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
     let to_string_func = TdFuncObj::new(
       db,
-      BUILTIN_TO_STRING.to_string(),
+      IStr::constant_to_string(),
       signature,
       FuncKind::Native(NativeFuncKind::ToStringMethod),
     );
     result
-      .entry(IStr::new(BUILTIN_TO_STRING))
+      .entry(IStr::constant_to_string())
       .or_insert(to_string_func);
     result.extend(self.value(db).vtable.clone());
     result
@@ -199,9 +197,7 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
       .unwrap_or_default();
     let signature = FuncSignature::new(db, None, vec![], LazyTyp::eager(get_string_typ(db).into()));
     let func_typ = get_func_typ(db, signature).into();
-    result
-      .entry(IStr::new(BUILTIN_TO_STRING))
-      .or_insert(func_typ);
+    result.entry(IStr::constant_to_string()).or_insert(func_typ);
     for (name, func_obj) in self.value(db).vtable.clone() {
       result.insert(name, get_func_typ(db, func_obj.value(db).signature).into());
     }
@@ -271,24 +267,24 @@ impl<'db> TdSchemaTyp<'db> {
   }
 
   // Resolve the declared type of a built-in underscore-prefixed field
-  pub fn builtin_field_typ(db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
+  pub fn builtin_field_typ(db: &'db TypedownDatabase, name: IStr) -> Option<TdTypEnum<'db>> {
     let null_typ = LazyTyp::eager(get_null_typ(db).into());
     match name {
-      "_label" => {
+      key if key == IStr::constant_builtin_label() => {
         let string_typ = LazyTyp::eager(get_string_typ(db).into());
         Some(get_sum_typ(db, vec![string_typ, null_typ]).into())
       }
-      "_icon" => {
+      key if key == IStr::constant_builtin_icon() => {
         let icon_typ = LazyTyp::eager(get_icon_typ(db).into());
         Some(get_sum_typ(db, vec![icon_typ, null_typ]).into())
       }
-      "_type" => Some(get_schema_meta_typ(db).into()),
-      "_extends" => Some(get_schema_meta_typ(db).into()),
-      "_meta" => {
+      key if key == IStr::constant_builtin_type() => Some(get_schema_meta_typ(db).into()),
+      key if key == IStr::constant_builtin_extends() => Some(get_schema_meta_typ(db).into()),
+      key if key == IStr::constant_builtin_meta() => {
         let meta_typ = LazyTyp::eager(get_schema_meta_builtin_field_typ(db).into());
         Some(get_sum_typ(db, vec![meta_typ, null_typ]).into())
       }
-      "_ssg" => {
+      key if key == IStr::constant_builtin_ssg() => {
         let ssg_typ = LazyTyp::eager(get_schema_ssg_builtin_field_typ(db).into());
         Some(get_sum_typ(db, vec![ssg_typ, null_typ]).into())
       }
@@ -316,8 +312,8 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     self.value(db).schema.clone()
   }
-  fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
-    match self.value(db).fields.get(key).cloned() {
+  fn get_owned_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
+    match self.value(db).fields.get(&key).cloned() {
       Some(Either::Left(project_node)) => {
         let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
@@ -329,7 +325,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
       // Missing fields: check schema for computed/default, then null
       None => {
         if let Some(schema_typ) = self.value(db).schema.as_td_schema_typ()
-          && let Some(prop_descriptor) = schema_typ.value(db).fields.get(key)
+          && let Some(prop_descriptor) = schema_typ.value(db).fields.get(&key)
         {
           let computed_obj = match &prop_descriptor.computed_func {
             Some(Either::Left(node)) => {
@@ -357,9 +353,9 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
       }
     }
   }
-  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, db: &'db TypedownDatabase, key: IStr) -> Option<TdObjEnum<'db>> {
     // Check instance builtins first
-    if let Some(entry) = self.value(db).builtins.get(key).cloned() {
+    if let Some(entry) = self.value(db).builtins.get(&key).cloned() {
       return match entry {
         Either::Left(project_node) => {
           let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
@@ -372,7 +368,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
       };
     }
     // Fall back to schema type for _icon default
-    if key == "_icon" {
+    if key == IStr::constant_builtin_icon() {
       return self.value(db).schema.get_builtin_field(db, key);
     }
     None
@@ -383,7 +379,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let this: TdObjEnum = (*self).into();
     self
-      .lookup_method(db, PROTOCOL_INDEX)?
+      .lookup_method(db, IStr::constant_protocol_index())?
       .call(db, self.value(db).project, Some(this), vec![key.clone()])
       .ok()
   }
@@ -394,7 +390,7 @@ impl<'db> TdRuntimeObj<'db> for TdSchemaObj<'db> {
     this: Option<TdObjEnum<'db>>,
     args: Vec<TdObjEnum<'db>>,
   ) -> Result<TdObjEnum<'db>, Vec<TdDiagnostic>> {
-    let Some(func) = self.lookup_method(db, PROTOCOL_CALL) else {
+    let Some(func) = self.lookup_method(db, IStr::constant_protocol_call()) else {
       return Err(vec![]);
     };
     func.call(db, project, this, args)
@@ -429,7 +425,7 @@ fn resolve_all_fields<'db>(
     for (key, descriptor) in schema_typ.value(db).fields.iter() {
       if !result.contains_key(key)
         && (descriptor.computed_func.is_some() || descriptor.default_value.is_some())
-        && let Some(value) = schema_obj.get_owned_field(db, key.as_ref())
+        && let Some(value) = schema_obj.get_owned_field(db, key.clone())
       {
         result.insert(key.clone(), value);
       }

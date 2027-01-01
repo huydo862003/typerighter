@@ -1,9 +1,10 @@
 //! Fixture loading and factory helpers for tests
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use typedown_types::HashMap;
 
 use typedown_incremental::query_derived;
 
@@ -21,7 +22,7 @@ pub fn make_db() -> TypedownDatabase {
 
 // Create an empty project rooted at /test with no files
 pub fn make_project(db: &mut TypedownDatabase) -> Project {
-  Project::new(db, PathBuf::from("/test"), HashMap::new(), None)
+  Project::new(db, PathBuf::from("/test"), HashMap::default(), None)
 }
 
 // Parse inline content into a root ProjectRedNode
@@ -34,7 +35,7 @@ pub fn make_root_node(db: &mut TypedownDatabase, content: &str) -> ProjectRedNod
       FileMetadata::default(),
     ),
   );
-  let project = Project::new(db, PathBuf::new(), HashMap::new(), None);
+  let project = Project::new(db, PathBuf::new(), HashMap::default(), None);
   parse_file(db, project, file).value(db).ast.clone()
 }
 
@@ -178,7 +179,7 @@ fn collect_vault_files(dir: &Path, db: &mut TypedownDatabase) -> HashMap<PathBuf
     }
   }
 
-  let mut files = HashMap::new();
+  let mut files = HashMap::default();
   walk(dir, db, &mut files);
   files
 }

@@ -4,6 +4,8 @@
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use typedown_types::istr::IStr;
+
 use crate::syntax::green::cache::Cache;
 use crate::syntax::syntax_kind::SyntaxKind;
 
@@ -11,7 +13,7 @@ pub(super) struct TokenBody {
   pub(super) ref_count: AtomicUsize,
   pub(super) kind: SyntaxKind,
   pub(super) cached_hash: u64,
-  pub(super) text: Box<str>,
+  pub(super) text: IStr,
 }
 
 /// The leaf node in the green tree
@@ -29,7 +31,7 @@ impl SyntaxToken {
       ref_count: AtomicUsize::new(1),
       kind,
       cached_hash,
-      text: text.into(),
+      text: IStr::new(text),
     });
     Self(Box::into_raw(body))
   }
@@ -45,22 +47,27 @@ impl SyntaxToken {
   }
 
   pub fn chars(&self) -> impl Iterator<Item = char> + '_ {
-    unsafe { (*self.0).text.chars() }
+    unsafe { (*self.0).text.as_str().chars() }
   }
 
   #[inline(always)]
-  pub fn text(&self) -> Option<&str> {
-    Some(unsafe { &(*self.0).text })
+  pub fn text(&self) -> Option<IStr> {
+    Some(unsafe { (*self.0).text.clone() })
+  }
+
+  #[inline(always)]
+  pub fn text_str(&self) -> Option<&str> {
+    Some(unsafe { (*self.0).text.as_str() })
   }
 
   #[inline(always)]
   pub fn bytes(&self) -> &[u8] {
-    unsafe { (&*self.0).text.as_bytes() }
+    unsafe { (*self.0).text.as_str().as_bytes() }
   }
 
   #[inline(always)]
   pub fn text_len(&self) -> usize {
-    unsafe { (&*self.0).text.len() }
+    unsafe { (*self.0).text.as_str().len() }
   }
 }
 

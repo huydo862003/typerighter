@@ -2,6 +2,7 @@ use std::hash::Hash;
 
 use strum::FromRepr;
 use typedown_incremental::query_interned;
+use typedown_types::istr::IStr;
 
 use super::{TdBoundVariableTyp, TdTypEnum};
 use crate::db::TypedownDatabase;
@@ -131,7 +132,7 @@ impl<'db> LazyTyp<'db> {
         if bindings.is_empty() {
           return Some(base);
         }
-        let binding_map: hashbrown::HashMap<TdBoundVariableTyp<'db>, LazyTyp<'db>> =
+        let binding_map: typedown_types::HashMap<TdBoundVariableTyp<'db>, LazyTyp<'db>> =
           bindings.iter().cloned().collect();
         Some(substitute_variables(db, &base, &binding_map))
       }
@@ -149,9 +150,9 @@ impl<'db> LazyTyp<'db> {
 /// A concrete literal value used in literal constraints
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum LitValue<'db> {
-  String(String),
+  String(IStr),
   Bool(bool),
-  // f64 cannot be hashed so we store in string
-  Number(String),
+  // f64 cannot be hashed so we store in IStr
+  Number(IStr),
   Typ(TdTypEnum<'db>),
 }

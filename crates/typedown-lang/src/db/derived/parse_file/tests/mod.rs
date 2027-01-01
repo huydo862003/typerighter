@@ -5,7 +5,8 @@ use crate::db::{
 };
 use crate::syntax::ast::{AstNode, SourceFile};
 use crate::tests::utils::fixture::load_fixtures_at;
-use std::{collections::HashMap, path::PathBuf};
+use std::path::PathBuf;
+use typedown_types::HashMap;
 
 const FIXTURES_DIR: &str = "src/db/derived/parse_file/tests/fixtures";
 
@@ -20,7 +21,7 @@ fn parse_file_with_content_handle() {
     storage: QueryStorage::default(),
   };
 
-  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::new(), None);
+  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::default(), None);
 
   let file = File::new(
     &mut db,
@@ -54,7 +55,7 @@ fn parse_file_with_path_handle() {
     storage: QueryStorage::default(),
   };
 
-  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::new(), None);
+  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::default(), None);
   let file = File::new(
     &mut db,
     FileHandle::Path(fixture.path.clone(), FileMetadata::default()),
@@ -85,7 +86,7 @@ fn parse_file_without_frontmatter_content_handle() {
     storage: QueryStorage::default(),
   };
 
-  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::new(), None);
+  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::default(), None);
   let file = File::new(
     &mut db,
     FileHandle::Content(
@@ -120,7 +121,7 @@ fn parse_file_without_frontmatter_path_handle() {
     storage: QueryStorage::default(),
   };
 
-  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::new(), None);
+  let project = Project::new(&mut db, PathBuf::from("/"), HashMap::default(), None);
   let file = File::new(
     &mut db,
     FileHandle::Path(fixture.path.clone(), FileMetadata::default()),

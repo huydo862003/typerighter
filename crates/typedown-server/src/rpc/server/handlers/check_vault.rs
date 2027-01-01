@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use std::path::PathBuf;
 
 use ropey::Rope;
@@ -191,7 +192,7 @@ fn convert_diagnostics(
   output: &mut Vec<TdDiagnosticItem>,
 ) {
   // Deduplicate diagnostics by (code, line, column)
-  let mut seen = std::collections::HashSet::new();
+  let mut seen = FxHashSet::default();
   for diagnostic in diagnostics {
     let (start, _) = diagnostic.offsets();
     let start = start.min(rope.len_bytes());

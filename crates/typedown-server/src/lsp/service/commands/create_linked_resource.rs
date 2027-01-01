@@ -290,7 +290,7 @@ fn resolve_backward_link_field(
     .value(db)
     .members
     .clone()
-    .get(target_schema)?;
+    .get(&typedown_types::istr::IStr::new(target_schema))?;
   let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
 

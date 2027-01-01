@@ -17,7 +17,7 @@ pub(in crate::rpc::server) fn get_schema(
   let symbol = schema_members
     .value(db)
     .members
-    .get(schema)
+    .get(&typedown_types::istr::IStr::new(schema))
     .copied()
     .ok_or_else(|| RpcError::invalid_params("Schema not found"))?;
   let SymbolKind::UserDefinedSchema(_, file) = symbol.value(db).kind.clone() else {

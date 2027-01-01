@@ -3,9 +3,10 @@ use crate::db::derived::parse_file::parse_file;
 use crate::db::derived::vault_file_index::vault_file_index;
 use crate::db::types::{File, Project};
 use crate::db::utils::path::strip_content_extension;
-use crate::syntax::ast::{AstNode, SourceFile};
+use crate::syntax::ast::{AstNode, DictEntry, IdentLit, SourceFile, YamlMappingEntry};
 use crate::syntax::red::RedNode;
 use crate::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 /// Find a vault file matching `resource_name` using Obsidian-style resolution
 ///
@@ -24,15 +25,15 @@ pub fn find_file_by_resource_name(
   let vault_paths = index.value(db).vault_paths.clone();
 
   if resource_name.contains('/') {
-    let key = strip_content_extension(resource_name).to_string();
+    let key = IStr::new(strip_content_extension(resource_name));
     if let Some(file) = vault_paths.get(&key) {
       return Some(*file);
     }
   }
 
   stems
-    .get(resource_name)
-    .or_else(|| lowercase_stems.get(&resource_name.to_lowercase()))
+    .get(&IStr::new(resource_name))
+    .or_else(|| lowercase_stems.get(&IStr::new(&resource_name.to_lowercase())))
     .copied()
 }
 
@@ -56,27 +57,31 @@ pub fn is_schemaless_file(db: &TypedownDatabase, project: Project, file: File) -
 }
 
 /// Find the value of the _type field in a mapping or dict node
-pub fn get_mapping_schema_name(mapping: &RedNode) -> Option<String> {
+pub fn get_mapping_schema_name(mapping: &RedNode) -> Option<IStr> {
   for entry in mapping.children() {
     // Block mapping entry
     if entry.kind() == SyntaxKind::YamlMappingEntry {
-      let mut children = entry.children();
-      let key = children.find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)?;
-      if key.text().trim() != "_type" {
+      let typed = YamlMappingEntry::cast(entry.clone())?;
+      if typed.key() != Some(IStr::constant_builtin_type()) {
         continue;
       }
-      let value = children.find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)?;
-      return Some(value.text().trim().to_string());
+      let value = entry
+        .children()
+        .find(|child| child.kind() == SyntaxKind::YamlMappingEntryValue)?;
+      let ident = value.children().find_map(IdentLit::cast)?;
+      return ident.value();
     }
     // Flow dict entry
     if entry.kind() == SyntaxKind::DictEntry {
-      let mut children = entry.children();
-      let key = children.find(|child| child.kind() == SyntaxKind::DictEntryKey)?;
-      if key.text().trim() != "_type" {
+      let typed = DictEntry::cast(entry.clone())?;
+      if typed.key() != Some(IStr::constant_builtin_type()) {
         continue;
       }
-      let value = children.find(|child| child.kind() == SyntaxKind::DictEntryValue)?;
-      return Some(value.text().trim().to_string());
+      let value = entry
+        .children()
+        .find(|child| child.kind() == SyntaxKind::DictEntryValue)?;
+      let ident = value.children().find_map(IdentLit::cast)?;
+      return ident.value();
     }
   }
   None

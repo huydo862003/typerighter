@@ -37,7 +37,7 @@ pub(in crate::rpc::server) fn format_file(
   let original = root.text();
   let formatted = match source_file.body() {
     Some(body) => {
-      let frontmatter = original[..body.syntax().start_offset()].to_string();
+      let frontmatter = original.as_str()[..body.syntax().start_offset()].to_string();
       let body_formatted = format_markdown(&body);
       // Add blank line between frontmatter and body, empty body or no frontmatter gets no separator
       let separator = if !frontmatter.is_empty() && !body_formatted.is_empty() {
@@ -50,7 +50,7 @@ pub(in crate::rpc::server) fn format_file(
     None => original.to_string(),
   };
 
-  let changed = formatted != original;
+  let changed = original != formatted;
   Ok(TdFormatResult {
     content: formatted,
     changed,

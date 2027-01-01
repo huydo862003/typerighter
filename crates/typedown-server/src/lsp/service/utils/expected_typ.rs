@@ -14,6 +14,7 @@ use typedown_lang::db::utils::get_mapping_schema_name;
 use typedown_lang::syntax::ast::{AstNode, Expr, YamlMappingEntry};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 use crate::core::utils::ast::{
   find_ancestor, get_last_child_ending_before, get_nearest_expr_ancestor,
@@ -155,6 +156,7 @@ fn dict_entry_typ<'db>(
       .children()
       .find(|child| child.kind() == SyntaxKind::DictEntryKey)?
       .text()
+      .as_str()
       .trim()
       .to_string();
     let dict_typ = expected_typ_of(db, project, file, &dict)?;
@@ -247,7 +249,7 @@ fn typ_by_entry_key<'db>(
   let mapping = entry
     .parent()
     .filter(|parent| parent.kind() == SyntaxKind::YamlMapping)?;
-  resolve_field_typ_from_schema(db, project, file, &mapping, &key)
+  resolve_field_typ_from_schema(db, project, file, &mapping, key.as_str())
 }
 
 /// Element type of a list, or of a nullable list
@@ -276,12 +278,13 @@ fn lookup_member_field_typ<'db>(
   container_typ: &TdTypEnum<'db>,
   key: &str,
 ) -> Option<TdTypEnum<'db>> {
+  let key = IStr::new(key);
   if let Some(schema) = container_typ.as_td_schema_typ()
-    && let Some(property) = schema.value(db).fields.clone().get(key)
+    && let Some(property) = schema.value(db).fields.get(&key)
   {
     return property.field_typ.resolve(db);
   }
-  if let Some(field_typ) = container_typ.get_owned_field_typ(db, key) {
+  if let Some(field_typ) = container_typ.get_owned_field_typ(db, key.clone()) {
     return Some(field_typ);
   }
   if let Some(dict) = container_typ.as_td_dict_typ() {
@@ -297,5 +300,5 @@ fn lookup_member_field_typ<'db>(
     .members
     .clone()
     .into_iter()
-    .find_map(|member| lookup_member_field_typ(db, &member.resolve(db)?, key))
+    .find_map(|member| lookup_member_field_typ(db, &member.resolve(db)?, key.as_str()))
 }

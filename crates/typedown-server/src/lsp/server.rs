@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use crate::rpc::server::utils::request_barrier::RequestBarrier;
 use anyhow::Error;
-use dashmap::DashMap;
 use ropey::Rope;
 use typedown_incremental::Cancelled;
 use typedown_lang::db::utils::is_typ_file;
+use typedown_types::DashMap;
 
 use crate::core::utils::fs::is_vault_config;
 
@@ -62,7 +62,7 @@ impl Server {
       client_capabilities,
       request_barrier: RequestBarrier::new(),
       full_diagnostic_generation: Arc::new(AtomicU64::new(0)),
-      last_diagnostics_hash: Arc::new(DashMap::new()),
+      last_diagnostics_hash: Arc::new(DashMap::default()),
     }
   }
 

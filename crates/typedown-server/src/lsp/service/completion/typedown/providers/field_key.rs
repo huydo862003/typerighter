@@ -11,9 +11,11 @@ use typedown_lang::db::types::{
   File, Project, ProjectRedNode, Scope, ScopeKind, TdStaticTyp, TdTypEnum,
 };
 use typedown_lang::db::utils::get_mapping_schema_name;
+use typedown_lang::syntax::ast::YamlMappingEntry;
 use typedown_lang::syntax::ast::{AstNode, Expr};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 use crate::core::utils::ast::{find_ancestor, is_in_mapping_value_position};
 use crate::lsp::service::utils::cursor::CursorContext;
@@ -106,7 +108,9 @@ fn find_product_typ_at_deeper_indent<'db>(
     let key_column = key_node.start_offset() - rope.line_to_char(key_line);
 
     if key_column < cursor_column {
-      candidate_key = Some(key_node.text().trim().to_string());
+      candidate_key = YamlMappingEntry::cast(entry.clone())
+        .and_then(|typed| typed.key())
+        .map(|key| key.as_str().to_string());
     }
   }
 
@@ -130,16 +134,11 @@ fn find_product_typ_at_deeper_indent<'db>(
 }
 
 // Collect existing key names from a mapping node
-fn collect_existing_keys(mapping: &RedNode) -> Vec<String> {
+fn collect_existing_keys(mapping: &RedNode) -> Vec<IStr> {
   mapping
     .children()
-    .filter(|child| child.kind() == SyntaxKind::YamlMappingEntry)
-    .filter_map(|entry| {
-      entry
-        .children()
-        .find(|child| child.kind() == SyntaxKind::YamlMappingEntryKey)
-        .map(|key| key.text().trim().to_string())
-    })
+    .filter_map(YamlMappingEntry::cast)
+    .filter_map(|entry| entry.key())
     .collect()
 }
 
@@ -147,12 +146,12 @@ fn collect_existing_keys(mapping: &RedNode) -> Vec<String> {
 fn collect_field_completions_from_typ(
   db: &TypedownDatabase,
   typ: &TdTypEnum,
-  existing: &[String],
+  existing: &[IStr],
 ) -> Vec<CompletionItem> {
   let fields = typ.get_fields(db);
   let mut items: Vec<CompletionItem> = fields
     .iter()
-    .filter(|(field, _)| !existing.iter().any(|key| *field == key.as_str()))
+    .filter(|(field, _)| !existing.contains(field))
     .map(|(field, lazy)| {
       let optional = lazy.resolve(db).is_some_and(|typ| is_nullable(db, &typ));
       let detail = if optional { "optional" } else { "required" };
@@ -168,7 +167,7 @@ fn collect_field_completions_from_typ(
     .collect();
 
   // Add _meta snippet if not already present
-  if !existing.iter().any(|key| key == "_meta") {
+  if !existing.contains(&IStr::constant_builtin_meta()) {
     items.push(CompletionItem {
       label: "_meta".to_string(),
       kind: Some(CompletionItemKind::SNIPPET),

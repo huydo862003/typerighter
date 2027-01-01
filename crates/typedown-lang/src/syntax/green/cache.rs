@@ -54,7 +54,7 @@ impl Cache {
     let hash = compute_token_hash(kind, text);
 
     let entry = self.tokens.raw_entry_mut().from_hash(hash, |existing| {
-      existing.cached_hash() == hash && existing.kind() == kind && existing.text() == Some(text)
+      existing.cached_hash() == hash && existing.kind() == kind && existing.text_str() == Some(text)
     });
 
     match entry {

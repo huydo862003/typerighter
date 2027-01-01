@@ -1,5 +1,6 @@
 use typedown_incremental::QueryDependencyId;
 use typedown_incremental::query_derived;
+use typedown_types::istr::IStr;
 
 use super::base::{TdRuntimeObj, TdStaticTyp, TdTypTyp};
 use super::{TdObjEnum, TdTypEnum};
@@ -18,12 +19,12 @@ impl<'db> TdRuntimeObj<'db> for TdStringTyp<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -81,7 +82,7 @@ impl<'db> TdStringTyp<'db> {
 
 #[query_derived(TypedownDatabase)]
 pub struct TdStringObj<'db> {
-  pub value: String,
+  pub value: IStr,
 }
 
 impl<'db> TdRuntimeObj<'db> for TdStringObj<'db> {
@@ -91,12 +92,12 @@ impl<'db> TdRuntimeObj<'db> for TdStringObj<'db> {
   }
 
   #[inline]
-  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
   #[inline]
-  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
+  fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: IStr) -> Option<TdObjEnum<'db>> {
     None
   }
 
@@ -107,20 +108,20 @@ impl<'db> TdRuntimeObj<'db> for TdStringObj<'db> {
 
   #[inline]
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
-    self.value(db).value.clone()
+    self.value(db).value.as_str().to_string()
   }
 
   #[inline]
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let number = key.as_td_number_obj()?;
     let index = number.value(db).value as usize;
-    let char = self.value(db).value.chars().nth(index)?;
-    Some(TdStringObj::new(db, char.to_string()).into())
+    let char = self.value(db).value.as_str().chars().nth(index)?;
+    Some(TdStringObj::new(db, IStr::new(char.encode_utf8(&mut [0u8; 4]))).into())
   }
 
   #[inline]
   fn len(&self, db: &'db TypedownDatabase) -> Option<usize> {
-    Some(self.value(db).value.chars().count())
+    Some(self.value(db).value.as_str().chars().count())
   }
 
   #[inline]
@@ -135,7 +136,7 @@ impl<'db> TdRuntimeObj<'db> for TdStringObj<'db> {
   #[inline]
   fn lt(&self, db: &'db TypedownDatabase, other: &TdObjEnum<'db>) -> bool {
     if let TdObjEnum::TdStringObj(other) = other {
-      self.value(db).value < other.value(db).value
+      self.value(db).value.as_str() < other.value(db).value.as_str()
     } else {
       self.as_id() < other.as_id()
     }

@@ -1,3 +1,12 @@
+## [0.77.0] - 2027-01-02
+
+### Performance
+
+- crates/typedown-lang, crates/typedown-server, crates/typedown-types
+  - Migrate all internal state to interned strings (IStr), eliminating redundant allocations across the type system, AST, name resolver, and evaluator
+  - Use FxHash-based collections (HashMap, HashSet, DashMap) for faster hashing
+  - Optimize children iterator and Ord implementation
+
 ## [0.76.1] - 2026-12-29
 
 ### Performance

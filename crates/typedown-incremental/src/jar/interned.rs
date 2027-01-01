@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::hash::Hash;
 
-use dashmap::DashMap;
+use typedown_types::DashMap;
 
 use crate::core::SegPool;
 use crate::core::TaggedIndex;
@@ -24,7 +24,7 @@ impl<F: Clone + Hash + PartialEq + Eq + 'static> InternedJar<F> {
   pub fn new() -> Self {
     Self {
       pool: SegPool::new(),
-      map: DashMap::new(),
+      map: DashMap::default(),
     }
   }
 
@@ -46,7 +46,7 @@ impl<F: Clone + Hash + PartialEq + Eq + 'static> InternedJar<F> {
     let cow_key = Cow::Borrowed(unsafe { &*(pool_ref as *const F) });
 
     match self.map.entry(cow_key) {
-      dashmap::mapref::entry::Entry::Occupied(entry) => {
+      typedown_types::mapref::entry::Entry::Occupied(entry) => {
         let existing = *entry.get();
         // Another thread interned the same value concurrently
         if self.pool.get(existing).is_some() {
@@ -56,7 +56,7 @@ impl<F: Clone + Hash + PartialEq + Eq + 'static> InternedJar<F> {
         entry.replace_entry(tagged_index);
         tagged_index
       }
-      dashmap::mapref::entry::Entry::Vacant(entry) => {
+      typedown_types::mapref::entry::Entry::Vacant(entry) => {
         entry.insert(tagged_index);
         tagged_index
       }

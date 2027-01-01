@@ -8,7 +8,7 @@
 ![SSG](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/huydo862003/typerighter/badges/build-speed.json)
 <a href="https://github.com/huydo862003/Fck-AI-Slop#plan"><img src="https://img.shields.io/badge/Human%20slop-90EE90"></a>
 
-Your documents are a typed graph. Typedown is the language for it.
+Typedown is a markdown-variant that treats docs as knowledge bases.
 
 Typedown draws from Notion's relational databases, Obsidian's linked vault model, and TypeScript's structural type system. If you want the flexibility of plain files with the structure of a database, this is for that.
 

@@ -5,7 +5,7 @@ use lsp_types::{
   InlayHintKind, InlayHintLabel, InlayHintParams, Range, TextDocumentIdentifier,
   WorkDoneProgressParams,
 };
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use typedown_lang::db::types::{File, FileHandle, FileMetadata, Project};
@@ -48,7 +48,7 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
     storage: QueryStorage::default(),
   };
 
-  let files = HashMap::from([
+  let files = FxHashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -95,8 +95,8 @@ pub(super) fn get_inlay_hints_snapshot(content: &str) -> String {
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(FxHashMap::default()),
+    Arc::new(FxHashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

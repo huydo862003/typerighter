@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
+use typedown_types::HashMap;
 
 use super::super::export_page_resource_html;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
@@ -86,7 +86,7 @@ fn export_html_should_reference_links() {
       FileMetadata::default(),
     ),
   );
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (
       config_path.clone(),
       File::new(

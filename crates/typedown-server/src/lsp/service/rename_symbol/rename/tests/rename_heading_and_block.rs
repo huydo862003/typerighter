@@ -19,7 +19,7 @@ Some text.
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -54,8 +54,8 @@ Some text.
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(HashMap::default()),
+    Arc::new(HashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 
@@ -103,7 +103,7 @@ Some paragraph. ^my-block
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -149,8 +149,8 @@ Some paragraph. ^my-block
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(HashMap::default()),
+    Arc::new(HashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 
@@ -192,7 +192,7 @@ Some paragraph. ^my-|block
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -227,8 +227,8 @@ Some paragraph. ^my-|block
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(HashMap::default()),
+    Arc::new(HashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 
@@ -271,7 +271,7 @@ Some paragraph. ^my-|block
   let mut db = TypedownDatabase {
     storage: QueryStorage::default(),
   };
-  let files = HashMap::from([
+  let files = HashMap::from_iter([
     (
       root.join("typedown.yaml"),
       File::new(
@@ -317,8 +317,8 @@ Some paragraph. ^my-|block
   let analysis = Analysis::new(
     Arc::new(db),
     project,
-    Arc::new(HashMap::new()),
-    Arc::new(HashMap::new()),
+    Arc::new(HashMap::default()),
+    Arc::new(HashMap::default()),
     Arc::new((Mutex::new(1), Condvar::new())),
   );
 

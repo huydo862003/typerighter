@@ -49,7 +49,7 @@ fn check_extra_indent(
   let children: Vec<_> = item_node.children().collect();
   for window in children.windows(2) {
     if window[0].kind() == SyntaxKind::MdPrefix && window[1].kind() == SyntaxKind::Whitespace {
-      let extra = window[1].text().len();
+      let extra = window[1].text_len();
       let (offset, len) = window[1].trimmed_range();
       diagnostics.push(
         TdDiagnosticKind::ListItemIndentation {

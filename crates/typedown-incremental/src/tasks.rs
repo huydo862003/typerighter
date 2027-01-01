@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use crossbeam_utils::sync::{Parker, Unparker};
-use dashmap::DashMap;
+use typedown_types::DashMap;
 
 use crate::DependencyId;
 use crate::storage::DEPENDENCY_ARENA;

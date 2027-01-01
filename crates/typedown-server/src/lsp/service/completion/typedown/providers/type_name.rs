@@ -29,10 +29,10 @@ fn collect_schema_completions(db: &TypedownDatabase, project: Project) -> Vec<Co
       )
     })
     .map(|(name, symbol)| {
-      let snippet = build_schema_snippet(db, name, symbol);
+      let snippet = build_schema_snippet(db, name.as_str(), symbol);
 
       CompletionItem {
-        label: name.clone(),
+        label: name.as_str().to_string(),
         kind: Some(CompletionItemKind::CLASS),
         insert_text: Some(snippet),
         insert_text_format: Some(InsertTextFormat::SNIPPET),
@@ -94,7 +94,7 @@ fn make_snippet_placeholder(db: &TypedownDatabase, lazy: &LazyTyp, indent: usize
         if let Some(TdTypEnum::TdLitTyp(lit)) = member.resolve(db)
           && let LitValue::String(string) = &lit.value(db).value
         {
-          return Some(string.clone());
+          return Some(string.as_str().to_string());
         }
         None
       });

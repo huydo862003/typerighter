@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use crate::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use crate::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use crate::db::derived::name_resolver::file_symbol::file_symbol;
@@ -10,6 +8,7 @@ use crate::tests::utils::diagnostic::format_diagnostics;
 use crate::tests::utils::fixture::{get_field_node, load_local_vault};
 use crate::tests::utils::obj::render_obj;
 use crate::tests::utils::typ::format_typ_result;
+use typedown_types::HashSet;
 
 fn render_asset_typ_and_resource(caller_file: &str, subdir: &str, file: &str) -> String {
   let (db, project, target_file) = load_local_vault(caller_file, subdir, file);
@@ -26,7 +25,7 @@ fn render_asset_typ_and_resource(caller_file: &str, subdir: &str, file: &str) ->
     .is_some_and(|typ| matches!(typ, TdTypEnum::TdBlobTyp(_)));
   let resource_result = evaluate_resource(&db, symbol);
   let resource_str = match resource_result.value(&db).value.clone() {
-    Some(obj) => render_obj(&db, &obj, &mut HashSet::new(), false),
+    Some(obj) => render_obj(&db, &obj, &mut HashSet::default(), false),
     None => "none".to_string(),
   };
   format!(

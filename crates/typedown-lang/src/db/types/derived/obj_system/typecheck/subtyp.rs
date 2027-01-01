@@ -1,6 +1,7 @@
 //! Shared type compatibility utilities for typechecking
 
 use typedown_incremental::QueryDependencyId;
+use typedown_types::{HashMap, HashSet};
 
 use crate::db::TypedownDatabase;
 use crate::db::derived::get_builtin_typs::{get_null_typ, get_obj_typ};
@@ -13,7 +14,6 @@ use crate::db::types::{
 
 use super::substitute_bound_variables;
 use crate::syntax::diagnostic::*;
-use std::collections::{HashMap, HashSet};
 
 /// Validate type arguments against type parameters for both arity and bounds
 pub fn validate_typ_params(
@@ -71,8 +71,8 @@ struct SubtypEnv<'db> {
 impl<'db> SubtypEnv<'db> {
   fn new() -> Self {
     Self {
-      lower_bounds: HashMap::new(),
-      upper_bounds: HashMap::new(),
+      lower_bounds: HashMap::default(),
+      upper_bounds: HashMap::default(),
     }
   }
 
@@ -588,7 +588,7 @@ fn is_subtyp_of_env<'db>(
       else {
         return false;
       };
-      let mut bindings: hashbrown::HashMap<usize, LazyTyp<'db>> = hashbrown::HashMap::new();
+      let mut bindings: HashMap<usize, LazyTyp<'db>> = HashMap::default();
       for bound_variable in &params {
         let index = (*bound_variable).value(db).offset;
         let upper_bound = (*bound_variable).value(db).upper_bound.clone();
@@ -641,7 +641,7 @@ fn is_subtyp_of_env<'db>(
 // Wrap a type in Sum(T, null)
 pub fn make_nullable<'db>(db: &'db TypedownDatabase, typ: TdTypEnum<'db>) -> TdTypEnum<'db> {
   let null_typ: TdTypEnum = get_null_typ(db).into();
-  let members = HashSet::from([LazyTyp::eager(typ), LazyTyp::eager(null_typ)]);
+  let members = HashSet::from_iter([LazyTyp::eager(typ), LazyTyp::eager(null_typ)]);
   TdSumTyp::new(db, members).into()
 }
 
@@ -688,11 +688,11 @@ mod tests {
   }
 
   fn create_lit_string<'a>(db: &'a TypedownDatabase, value: &str) -> TdTypEnum<'a> {
-    get_lit_typ(db, LitValue::String(value.to_string())).into()
+    get_lit_typ(db, LitValue::String(IStr::new(value))).into()
   }
 
   fn create_lit_number<'a>(db: &'a TypedownDatabase, value: &str) -> TdTypEnum<'a> {
-    get_lit_typ(db, LitValue::Number(value.to_string())).into()
+    get_lit_typ(db, LitValue::Number(IStr::new(value))).into()
   }
 
   fn create_sum_typ<'a>(db: &'a TypedownDatabase, members: Vec<TdTypEnum<'a>>) -> TdTypEnum<'a> {
@@ -789,7 +789,7 @@ mod tests {
   fn string_typ_should_accept_string_lit() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::String("hello".to_string())).into();
+    let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::String(IStr::new("hello"))).into();
     assert!(is_subtyp_of(&db, &lit_typ, &string_typ));
   }
 
@@ -797,7 +797,7 @@ mod tests {
   fn number_typ_should_accept_number_lit() {
     let db = make_db();
     let number_typ: TdTypEnum = get_number_typ(&db).into();
-    let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Number("42".to_string())).into();
+    let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Number(IStr::new("42"))).into();
     assert!(is_subtyp_of(&db, &lit_typ, &number_typ));
   }
 
@@ -813,23 +813,23 @@ mod tests {
   fn string_typ_should_reject_number_lit() {
     let db = make_db();
     let string_typ: TdTypEnum = get_string_typ(&db).into();
-    let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Number("42".to_string())).into();
+    let lit_typ: TdTypEnum = get_lit_typ(&db, LitValue::Number(IStr::new("42"))).into();
     assert!(!is_subtyp_of(&db, &lit_typ, &string_typ));
   }
 
   #[test]
   fn same_value_lits_should_be_mutually_subtypes() {
     let db = make_db();
-    let lit_typ1: TdTypEnum = get_lit_typ(&db, LitValue::String("draft".to_string())).into();
-    let lit_typ2: TdTypEnum = get_lit_typ(&db, LitValue::String("draft".to_string())).into();
+    let lit_typ1: TdTypEnum = get_lit_typ(&db, LitValue::String(IStr::new("draft"))).into();
+    let lit_typ2: TdTypEnum = get_lit_typ(&db, LitValue::String(IStr::new("draft"))).into();
     assert!(is_subtyp_of(&db, &lit_typ2, &lit_typ1));
   }
 
   #[test]
   fn different_value_lits_should_not_be_subtypes() {
     let db = make_db();
-    let lit_typ1: TdTypEnum = get_lit_typ(&db, LitValue::String("draft".to_string())).into();
-    let lit_typ2: TdTypEnum = get_lit_typ(&db, LitValue::String("published".to_string())).into();
+    let lit_typ1: TdTypEnum = get_lit_typ(&db, LitValue::String(IStr::new("draft"))).into();
+    let lit_typ2: TdTypEnum = get_lit_typ(&db, LitValue::String(IStr::new("published"))).into();
     assert!(!is_subtyp_of(&db, &lit_typ2, &lit_typ1));
   }
 
@@ -1303,7 +1303,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )
@@ -1312,7 +1312,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )
@@ -1327,7 +1327,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )
@@ -1346,7 +1346,7 @@ mod tests {
     let expected_typ: TdTypEnum = TdProductTyp::new(
       &db,
       None,
-      BTreeMap::from([(IStr::new("name"), LazyTyp::eager(nullable_string))]),
+      BTreeMap::from([(IStr::constant_name(), LazyTyp::eager(nullable_string))]),
     )
     .into();
     let actual_typ: TdTypEnum = TdProductTyp::new(&db, None, BTreeMap::new()).into();
@@ -1360,7 +1360,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )
@@ -1369,7 +1369,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_number_typ(&db).into()),
       )]),
     )
@@ -1385,7 +1385,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )
@@ -1395,7 +1395,7 @@ mod tests {
       None,
       BTreeMap::from([
         (
-          IStr::new("name"),
+          IStr::constant_name(),
           LazyTyp::eager(get_string_typ(&db).into()),
         ),
         (IStr::new("age"), LazyTyp::eager(get_number_typ(&db).into())),
@@ -1413,12 +1413,12 @@ mod tests {
     let db = make_db();
     let schema_typ: TdTypEnum = TdSchemaTyp::new(
       &db,
-      "Test".to_string(),
+      IStr::new("Test"),
       BTreeMap::new(),
       make_property_descriptors(
         &db,
         BTreeMap::from([(
-          IStr::new("name"),
+          IStr::constant_name(),
           LazyTyp::eager(get_string_typ(&db).into()),
         )]),
       ),
@@ -1431,7 +1431,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )
@@ -1448,12 +1448,12 @@ mod tests {
     let db = make_db();
     let schema_typ: TdTypEnum = TdSchemaTyp::new(
       &db,
-      "Test".to_string(),
+      IStr::new("Test"),
       BTreeMap::new(),
       make_property_descriptors(
         &db,
         BTreeMap::from([(
-          IStr::new("name"),
+          IStr::constant_name(),
           LazyTyp::eager(get_string_typ(&db).into()),
         )]),
       ),
@@ -1466,7 +1466,7 @@ mod tests {
       &db,
       None,
       BTreeMap::from([(
-        IStr::new("name"),
+        IStr::constant_name(),
         LazyTyp::eager(get_string_typ(&db).into()),
       )]),
     )

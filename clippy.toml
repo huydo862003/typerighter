@@ -1,0 +1,5 @@
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "Use typedown_types::HashMap instead" },
+  { path = "std::collections::HashSet", reason = "Use typedown_types::HashSet instead" },
+  { path = "std::hash::DefaultHasher", reason = "Use typedown_types::Hasher instead" },
+]

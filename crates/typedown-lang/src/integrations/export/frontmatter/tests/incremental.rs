@@ -4,8 +4,9 @@ use crate::db::types::TdRuntimeObj;
 use crate::db::types::{File, FileHandle, FileMetadata, Project};
 use crate::db::{QueryStorage, TypedownDatabase};
 use crate::integrations::export::content::export_page_resource_markdown;
-use std::collections::HashMap;
 use std::path::PathBuf;
+use typedown_types::HashMap;
+use typedown_types::istr::IStr;
 
 /* incremental update */
 
@@ -89,7 +90,7 @@ name: "Alice"
       .typ
       .as_ref()
       .unwrap()
-      .get_builtin_field(&db, "_icon")
+      .get_builtin_field(&db, IStr::constant_builtin_icon())
       .is_none()
   );
 
@@ -126,7 +127,7 @@ properties:
       .typ
       .as_ref()
       .unwrap()
-      .get_builtin_field(&db, "_icon")
+      .get_builtin_field(&db, IStr::constant_builtin_icon())
       .is_some(),
     "should have _icon after mutation"
   );

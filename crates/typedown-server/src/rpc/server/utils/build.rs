@@ -45,7 +45,11 @@ pub fn get_schema_label(
 ) -> Option<String> {
   let name = schema?;
   let members = schema_members(db, project);
-  let symbol = members.value(db).members.get(name).copied()?;
+  let symbol = members
+    .value(db)
+    .members
+    .get(&typedown_types::istr::IStr::new(name))
+    .copied()?;
   if let SymbolKind::UserDefinedSchema(_, file) = symbol.value(db).kind.clone() {
     Some(resolve_schema_label(db, project, file))
   } else {

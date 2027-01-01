@@ -1,7 +1,7 @@
 //! Typecheck pipeline helpers for tests
 
-use std::collections::HashMap;
 use std::path::PathBuf;
+use typedown_types::HashMap;
 
 use crate::db::derived::parse_file::parse_file;
 use crate::db::derived::typechecker::actual_node_typ::actual_node_typ;
@@ -97,7 +97,7 @@ pub fn infer_schema_root_typ(relative_file: &str) -> String {
     &mut db,
     FileHandle::Path(schema_file_path.clone(), FileMetadata::default()),
   );
-  let files = HashMap::from([(schema_file_path, file)]);
+  let files = HashMap::from_iter([(schema_file_path, file)]);
   let project = Project::new(&mut db, vault, files, None);
   let root_node = parse_file(&db, project, file).value(&db).ast.clone();
   let result = actual_node_typ(&db, root_node);

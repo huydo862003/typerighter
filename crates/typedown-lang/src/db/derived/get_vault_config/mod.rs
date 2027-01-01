@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Once;
+use typedown_types::istr::IStr;
 
 use typedown_incremental::query_derived;
 
@@ -27,45 +28,49 @@ pub fn get_vault_config<'db>(
     return empty_config(db, &root, diagnostics);
   };
 
-  let version = get_string_field(db, &obj, "version").unwrap_or_default();
+  let version = get_string_field(db, &obj, IStr::constant_version()).unwrap_or_default();
 
   // repo: "url" (string shorthand) or repo: { url: "...", root: "..." } (object form)
-  let (repo_url, repo_root) = match get_string_field(db, &obj, "repo") {
+  let (repo_url, repo_root) = match get_string_field(db, &obj, IStr::constant_repo()) {
     Some(url) => (Some(url), None),
-    None => match get_field(db, &obj, "repo") {
+    None => match get_field(db, &obj, IStr::constant_repo()) {
       Some(repo_obj) => (
-        get_string_field(db, &repo_obj, "url"),
-        get_string_field(db, &repo_obj, "root"),
+        get_string_field(db, &repo_obj, IStr::constant_url()),
+        get_string_field(db, &repo_obj, IStr::constant_root()),
       ),
       None => (None, None),
     },
   };
 
   // Extract vault.root_dir
-  let root_dir = get_nested_string_field(db, &obj, "vault", "root_dir")
-    .map(|string| {
-      if string.is_empty() || string == "." {
-        root.clone()
-      } else {
-        root.join(string)
-      }
-    })
-    .unwrap_or_else(|| root.clone());
+  let root_dir =
+    get_nested_string_field(db, &obj, IStr::constant_vault(), IStr::constant_root_dir())
+      .map(|string| {
+        if string.is_empty() || string == "." {
+          root.clone()
+        } else {
+          root.join(string)
+        }
+      })
+      .unwrap_or_else(|| root.clone());
 
   // Extract site fields
-  let site = get_field(db, &obj, "site");
-  let site_title = get_site_string(db, &site, "title").unwrap_or_default();
-  let site_description = get_site_string(db, &site, "description").unwrap_or_default();
-  let origin = get_site_string(db, &site, "origin").map(|site| normalize_origin(&site));
-  let lang = get_site_string(db, &site, "lang").unwrap_or_else(|| "en".to_string());
-  let base_path = get_site_string(db, &site, "base_path")
+  let site = get_field(db, &obj, IStr::constant_site());
+  let site_title = get_site_string(db, &site, IStr::constant_title()).unwrap_or_default();
+  let site_description =
+    get_site_string(db, &site, IStr::constant_description()).unwrap_or_default();
+  let origin =
+    get_site_string(db, &site, IStr::constant_origin()).map(|site| normalize_origin(&site));
+  let lang = get_site_string(db, &site, IStr::constant_lang()).unwrap_or_else(|| "en".to_string());
+  let base_path = get_site_string(db, &site, IStr::constant_base_path())
     .map(|site| normalize_base_path(&site))
     .unwrap_or_else(|| "/".to_string());
-  let author = get_site_string(db, &site, "author");
-  let license = get_site_string(db, &site, "license");
-  let public_dir = get_site_string(db, &site, "public_dir").unwrap_or_else(|| "public".to_string());
+  let author = get_site_string(db, &site, IStr::constant_author());
+  let license = get_site_string(db, &site, IStr::constant_license());
+  let public_dir =
+    get_site_string(db, &site, IStr::constant_public_dir()).unwrap_or_else(|| "public".to_string());
   // Extract theme fields
-  let theme = get_field(db, &obj, "theme");
+  let theme = get_field(db, &obj, IStr::constant_theme());
   let component_entries = extract_theme_components(db, &theme);
   let layout_config = extract_theme_layout(db, &theme);
 
@@ -130,7 +135,7 @@ fn empty_config<'db>(
 fn get_field<'db>(
   db: &'db TypedownDatabase,
   obj: &TdObjEnum<'db>,
-  key: &str,
+  key: IStr,
 ) -> Option<TdObjEnum<'db>> {
   let field = obj.get_owned_field(db, key)?;
 
@@ -144,20 +149,20 @@ fn get_field<'db>(
 fn get_string_field<'db>(
   db: &'db TypedownDatabase,
   obj: &TdObjEnum<'db>,
-  key: &str,
+  key: IStr,
 ) -> Option<String> {
   get_field(db, obj, key).and_then(|obj| {
     obj
       .as_td_string_obj()
-      .map(|string| string.value(db).value.clone())
+      .map(|string| string.value(db).value.as_str().to_string())
   })
 }
 
 fn get_nested_string_field<'db>(
   db: &'db TypedownDatabase,
   obj: &TdObjEnum<'db>,
-  parent_key: &str,
-  child_key: &str,
+  parent_key: IStr,
+  child_key: IStr,
 ) -> Option<String> {
   let parent = get_field(db, obj, parent_key)?;
   get_string_field(db, &parent, child_key)
@@ -166,7 +171,7 @@ fn get_nested_string_field<'db>(
 fn get_site_string<'db>(
   db: &'db TypedownDatabase,
   site: &Option<TdObjEnum<'db>>,
-  key: &str,
+  key: IStr,
 ) -> Option<String> {
   site
     .as_ref()
@@ -180,7 +185,7 @@ fn extract_nav<'db>(
   let Some(site) = site else {
     return Vec::new();
   };
-  let Some(list) = get_field(db, site, "nav") else {
+  let Some(list) = get_field(db, site, IStr::constant_nav()) else {
     return Vec::new();
   };
   let Some(list_obj) = list.as_td_list_obj() else {
@@ -195,12 +200,12 @@ fn extract_nav<'db>(
     let Some(item) = list_obj.get(db, index) else {
       continue;
     };
-    let title = get_string_field(db, &item, "title").unwrap_or_default();
-    let link = get_string_field(db, &item, "link").unwrap_or_default();
-    let icon = get_field(db, &item, "icon").and_then(|object| {
+    let title = get_string_field(db, &item, IStr::constant_title()).unwrap_or_default();
+    let link = get_string_field(db, &item, IStr::constant_link()).unwrap_or_default();
+    let icon = get_field(db, &item, IStr::constant_icon()).and_then(|object| {
       object
         .as_td_icon_obj()
-        .map(|icon| icon.value(db).lucide_name.clone())
+        .map(|icon| icon.value(db).lucide_name.as_str().to_string())
     });
     if !title.is_empty() && !link.is_empty() {
       items.push((title, link, icon));
@@ -217,7 +222,7 @@ fn extract_theme_components<'db>(
   let Some(theme) = theme else {
     return Vec::new();
   };
-  let Some(components) = get_field(db, theme, "components") else {
+  let Some(components) = get_field(db, theme, IStr::constant_components()) else {
     return Vec::new();
   };
   let Some(list) = components.as_td_list_obj() else {
@@ -236,7 +241,7 @@ fn extract_theme_components<'db>(
     // String item: folder path to scan for .vue files
     if let Some(path) = item
       .as_td_string_obj()
-      .map(|string| string.value(db).value.clone())
+      .map(|string| string.value(db).value.as_str().to_string())
     {
       entries.push(CustomComponentEntry::Dir { path });
       continue;
@@ -245,7 +250,7 @@ fn extract_theme_components<'db>(
     // Mapping item: single {name: source} entry
     if let Some(product) = item.as_td_product_obj() {
       for key in product.value(db).fields.keys() {
-        if let Some(source) = get_string_field(db, &item, key.as_str()) {
+        if let Some(source) = get_string_field(db, &item, key.clone()) {
           entries.push(CustomComponentEntry::Explicit {
             name: key.as_str().to_string(),
             source,
@@ -265,7 +270,7 @@ fn extract_theme_layout<'db>(
   let Some(theme) = theme else {
     return CustomLayoutConfig::default();
   };
-  let Some(layout) = get_field(db, theme, "layout") else {
+  let Some(layout) = get_field(db, theme, IStr::constant_layout()) else {
     return CustomLayoutConfig::default();
   };
 
@@ -275,39 +280,29 @@ fn extract_theme_layout<'db>(
     .map(|string| string.value(db).value.clone())
   {
     return CustomLayoutConfig {
-      component: Some(path),
+      component: Some(path.as_str().to_string()),
       ..CustomLayoutConfig::default()
     };
   }
 
   // Object form: theme.layout = { component, slots, not_found }
-  let component = get_string_field(db, &layout, "component");
-  let not_found = get_string_field(db, &layout, "not_found");
+  let component = get_string_field(db, &layout, IStr::constant_component());
+  let not_found = get_string_field(db, &layout, IStr::constant_not_found());
 
   let mut slots = BTreeMap::new();
-  if let Some(slots_obj) = get_field(db, &layout, "slots") {
+  if let Some(slots_obj) = get_field(db, &layout, IStr::constant_slots()) {
     // Try as dict first (dynamic keys), then as product (typed fields)
-    let keys: Vec<String> = if let Some(dict) = slots_obj.as_td_dict_obj() {
-      dict
-        .value(db)
-        .entries
-        .keys()
-        .map(|key| key.as_str().to_string())
-        .collect()
+    let keys: Vec<IStr> = if let Some(dict) = slots_obj.as_td_dict_obj() {
+      dict.value(db).entries.keys().cloned().collect()
     } else if let Some(product) = slots_obj.as_td_product_obj() {
-      product
-        .value(db)
-        .fields
-        .keys()
-        .map(|key| key.as_str().to_string())
-        .collect()
+      product.value(db).fields.keys().cloned().collect()
     } else {
       Vec::new()
     };
 
     for key in keys {
-      if let Some(value) = get_string_field(db, &slots_obj, &key) {
-        slots.insert(key, value);
+      if let Some(value) = get_string_field(db, &slots_obj, key.clone()) {
+        slots.insert(key.as_str().to_string(), value);
       }
     }
   }

@@ -55,40 +55,40 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   let mut vtable = BTreeMap::new();
 
   vtable.insert(
-    IStr::new("to_list"),
+    IStr::constant_to_list(),
     TdFuncObj::new(
       db,
-      "to_list".to_string(),
+      IStr::constant_to_list(),
       FuncSignature::new(db, None, vec![], LazyTyp::eager(list_of_element)),
       FuncKind::Native(NativeFuncKind::NodeSetToList),
     ),
   );
 
   vtable.insert(
-    IStr::new("first"),
+    IStr::constant_first(),
     TdFuncObj::new(
       db,
-      "first".to_string(),
+      IStr::constant_first(),
       FuncSignature::new(db, None, vec![], LazyTyp::eager(nullable_element)),
       FuncKind::Native(NativeFuncKind::NodeSetFirst),
     ),
   );
 
   vtable.insert(
-    IStr::new("count"),
+    IStr::constant_count(),
     TdFuncObj::new(
       db,
-      "count".to_string(),
+      IStr::constant_count(),
       FuncSignature::new(db, None, vec![], LazyTyp::eager(number_typ)),
       FuncKind::Native(NativeFuncKind::NodeSetCount),
     ),
   );
 
   vtable.insert(
-    IStr::new("contains"),
+    IStr::constant_contains(),
     TdFuncObj::new(
       db,
-      "contains".to_string(),
+      IStr::constant_contains(),
       FuncSignature::new(
         db,
         None,
@@ -102,7 +102,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   // Step 2: build node_set with non-self-ref vtable to get a type we can use as self-ref return
   let node_set_base_schema = TdSchemaTyp::new(
     db,
-    "node_set".to_string(),
+    IStr::constant_node_set(),
     BTreeMap::new(),
     BTreeMap::new(),
     vtable.clone(),
@@ -124,10 +124,10 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   .into();
 
   vtable.insert(
-    IStr::new("filter"),
+    IStr::constant_filter(),
     TdFuncObj::new(
       db,
-      "filter".to_string(),
+      IStr::constant_filter(),
       FuncSignature::new(
         db,
         None,
@@ -165,10 +165,10 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     .clone();
   let follow_params = TypParams::new(db, vec![follow_key_variable], vec![]);
   vtable.insert(
-    IStr::new("follow"),
+    IStr::constant_follow(),
     TdFuncObj::new(
       db,
-      "follow".to_string(),
+      IStr::constant_follow(),
       FuncSignature::new(
         db,
         Some(follow_params),
@@ -197,10 +197,10 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
     .clone();
   let follow_back_params = TypParams::new(db, vec![follow_back_source_variable], vec![]);
   vtable.insert(
-    IStr::new("follow_back"),
+    IStr::constant_follow_back(),
     TdFuncObj::new(
       db,
-      "follow_back".to_string(),
+      IStr::constant_follow_back(),
       FuncSignature::new(
         db,
         Some(follow_back_params),
@@ -217,7 +217,7 @@ pub fn get_node_set_typ<'db>(db: &'db TypedownDatabase) -> TdSchemaTyp<'db> {
   // Step 4: rebuild with complete vtable
   TdSchemaTyp::new(
     db,
-    "node_set".to_string(),
+    IStr::constant_node_set(),
     BTreeMap::new(),
     BTreeMap::new(),
     vtable,
