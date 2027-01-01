@@ -256,11 +256,13 @@ impl<'db> TdStaticTyp<'db> for TdSchemaTyp<'db> {
   }
 }
 
+#[query_derived(TypedownDatabase)]
 impl<'db> TdSchemaTyp<'db> {
   // The argument type for construct: product | self
+  #[query_derived]
   pub fn construct_arg_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     let product: TdTypEnum = TdProductTyp::new(db, None, self.get_fields(db)).into();
-    let schema: TdTypEnum = (*self).into();
+    let schema: TdTypEnum = self.clone().into();
     get_sum_typ(db, vec![LazyTyp::eager(product), LazyTyp::eager(schema)]).into()
   }
 

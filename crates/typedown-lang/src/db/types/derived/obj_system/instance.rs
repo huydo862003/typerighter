@@ -39,9 +39,11 @@ impl<'db> TdRuntimeObj<'db> for TdMetatypeInstanceTyp<'db> {
   }
 }
 
+#[query_derived(TypedownDatabase)]
 impl<'db> TdMetatypeInstanceTyp<'db> {
   // Resolve inner to get the concrete type this represents
   #[inline]
+  #[query_derived]
   pub fn resolve_to_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     match &self.value(db).inner {
       TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {

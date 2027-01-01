@@ -49,8 +49,10 @@ pub struct ResolutionIndex<'db> {
   references: BTreeMap<String, Vec<Reference>>,
 }
 
+#[query_derived(TypedownDatabase)]
 impl<'db> ResolutionIndex<'db> {
   /// Look up all references to a given symbol
+  #[query_derived]
   pub fn get_references(&self, db: &'db TypedownDatabase, symbol: Symbol) -> Vec<Reference> {
     self
       .value(db)
@@ -61,6 +63,7 @@ impl<'db> ResolutionIndex<'db> {
   }
 
   /// Get all def_ids referenced in this file
+  #[query_derived]
   pub fn definition_ids(&self, db: &'db TypedownDatabase) -> Vec<String> {
     self.value(db).references.keys().cloned().collect()
   }

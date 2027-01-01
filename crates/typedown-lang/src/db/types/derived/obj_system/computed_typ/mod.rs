@@ -34,7 +34,9 @@ pub struct TdComputedTyp<'db> {
   pub args: Vec<TdTypEnum<'db>>,
 }
 
+#[query_derived(TypedownDatabase)]
 impl<'db> TdComputedTyp<'db> {
+  #[query_derived]
   pub fn try_resolve(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     match self.value(db).func {
       TypFn::Projection => {

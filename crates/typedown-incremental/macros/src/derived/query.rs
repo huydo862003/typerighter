@@ -368,8 +368,9 @@ fn query_method_impl(db_typ: TypePath, self_typ: TypePath, func: ItemFn) -> Toke
     None => (ret_typ.clone(), false),
   };
   let stored_ret_typ = erase_db_lifetime(&inner_ret_typ);
+  let stored_self_typ = erase_db_lifetime(&Type::Path(self_typ.clone()));
   let stored_key_typs: Vec<_> = key_typs.iter().map(|typ| erase_db_lifetime(typ)).collect();
-  let stored_key_tuple_typ = quote! { (#self_typ, #(#stored_key_typs,)*) };
+  let stored_key_tuple_typ = quote! { (#stored_self_typ, #(#stored_key_typs,)*) };
   let jar_typ = quote! { ::typedown_incremental::QueryJar<#stored_key_tuple_typ, #stored_ret_typ> };
 
   let self_ident = syn::Ident::new("__query_self", proc_macro2::Span::call_site());
@@ -416,7 +417,7 @@ fn query_method_impl(db_typ: TypePath, self_typ: TypePath, func: ItemFn) -> Toke
         #[allow(clippy::useless_transmute)]
         let value = __execute_inner(
           #db_ident,
-          #self_ident,
+          unsafe { ::std::mem::transmute(#self_ident) },
           #(unsafe { ::std::mem::transmute(#key_names) }),*
         );
         #[allow(clippy::useless_transmute)]
@@ -471,7 +472,7 @@ fn query_method_impl(db_typ: TypePath, self_typ: TypePath, func: ItemFn) -> Toke
 
       let jar_offset = __jar_offset().load(::std::sync::atomic::Ordering::Relaxed);
       #[allow(clippy::useless_transmute)]
-      let key: #stored_key_tuple_typ = (#self_clone_expr, #(unsafe { ::std::mem::transmute(#key_names.clone()) },)*);
+      let key: #stored_key_tuple_typ = (unsafe { ::std::mem::transmute(#self_clone_expr) }, #(unsafe { ::std::mem::transmute(#key_names.clone()) },)*);
       #method_wrapper_body
     }
   }
