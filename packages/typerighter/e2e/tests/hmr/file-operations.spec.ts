@@ -69,7 +69,15 @@ e2e.describe('HMR file operations', () => {
     // Add a new Person entry
     await writeFile(
       path.join(testProject.dir, 'vault/people/eve.td'),
-      '---\n_type: Person\n_label: "Eve (QA)"\nname: Eve\nrole: qa\n---\n\nEve tests things.\n',
+      `---
+_type: Person
+_label: "Eve (QA)"
+name: "Eve"
+role: "qa"
+---
+
+Eve tests things.
+`,
       'utf-8',
     );
 
