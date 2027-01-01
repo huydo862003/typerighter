@@ -5,9 +5,13 @@ mod db;
 mod dependency;
 mod ingredients;
 mod jar;
+mod query_call_handle;
 mod storage;
+
 #[cfg(test)]
 mod tests;
+
+pub use query_call_handle::QueryHandle;
 
 #[doc(hidden)]
 pub use core::SegPool;

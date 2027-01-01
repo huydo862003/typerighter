@@ -22,18 +22,22 @@ pub struct TdFuncTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdFuncTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
 
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
 
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
 
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     let signature = self.value(db).signature;
     let params: Vec<String> = signature
@@ -54,6 +58,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncTyp<'db> {
 }
 
 impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     let signature = self.value(db).signature;
     let params: Vec<String> = signature
@@ -72,10 +77,12 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
     format!("fn({}) -> {}", params.join(", "), ret)
   }
 
+  #[inline]
   fn runtime_typ(&self, _db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     Some((*self).into())
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -95,12 +102,12 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
       .iter()
       .filter_map(|param| param.resolve(db))
       .collect();
-    let bound_vars = &typ_params.value(db).params;
-    let target_binder = (bound_vars[0]).value(db).binder.clone();
+    let bound_variables = &typ_params.value(db).params;
+    let target_binder = (bound_variables[0]).value(db).binder.clone();
 
     // Iterative inference: infer, substitute known bindings, re-infer to propagate
     let mut bindings = infer_bindings(db, &params, &arg_typs);
-    for _ in 0..bound_vars.len() {
+    for _ in 0..bound_variables.len() {
       // Extract only bindings matching the target binder for substitution
       let partial: HashMap<usize, LazyTyp<'db>> = bindings
         .iter()
@@ -130,7 +137,7 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
       .iter()
       .filter(|((binder, _), _)| binder == &target_binder)
       .map(|((_, offset), inferred)| {
-        if let Some(bound_variable) = bound_vars.get(*offset) {
+        if let Some(bound_variable) = bound_variables.get(*offset) {
           let upper_bound = (*bound_variable).value(db).upper_bound.clone();
           if let Some(bound) = upper_bound.resolve(db)
             && !is_subtyp_of(db, inferred, &bound)
@@ -156,7 +163,7 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
       .value(db)
       .ret
       .resolve(db)
-      .unwrap_or_else(|| get_func_typ(db, signature).get().into());
+      .unwrap_or_else(|| get_func_typ(db, signature).into());
     let new_ret = substitute_bound_variables(db, &ret_typ, &target_binder, &resolved);
 
     CallTypResult {
@@ -172,6 +179,7 @@ impl<'db> TdStaticTyp<'db> for TdFuncTyp<'db> {
 }
 
 impl<'db> TdFuncTyp<'db> {
+  #[inline]
   pub fn get(
     db: &'db TypedownDatabase,
     params: Vec<TdTypEnum<'db>>,
@@ -186,7 +194,6 @@ impl<'db> TdFuncTyp<'db> {
         LazyTyp::eager(ret),
       ),
     )
-    .get()
   }
 }
 
@@ -200,26 +207,32 @@ pub struct TdFuncObj<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
-    get_func_typ(db, self.value(db).signature).get().into()
+    get_func_typ(db, self.value(db).signature).into()
   }
 
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
 
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
 
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
 
+  #[inline]
   fn to_display_string(&self, db: &'db TypedownDatabase) -> String {
     self.value(db).name.clone()
   }
 
+  #[inline]
   fn call(
     &self,
     db: &'db TypedownDatabase,
@@ -258,7 +271,7 @@ impl<'db> TdRuntimeObj<'db> for TdFuncObj<'db> {
           closure_project_node.file,
           body_expr.syntax().clone(),
         );
-        let result = evaluate_node(db, body_project_node, runtime_scope).get();
+        let result = evaluate_node(db, body_project_node, runtime_scope);
         if let Some(value) = result.value(db).value.clone() {
           Ok(value)
         } else {

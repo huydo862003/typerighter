@@ -2142,7 +2142,7 @@ pub static ICON_ENTRIES: &[IconEntry] = &[
 
 #[query_derived(TypedownDatabase)]
 pub fn get_icon_module_typ<'db>(db: &'db TypedownDatabase) -> TdProductTyp<'db> {
-  let icon_type = get_icon_typ(db).get();
+  let icon_type = get_icon_typ(db);
   let mut fields = BTreeMap::new();
   for entry in ICON_ENTRIES {
     fields.insert(IStr::new(entry.name), LazyTyp::eager(icon_type.into()));

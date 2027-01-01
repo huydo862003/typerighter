@@ -24,15 +24,22 @@ pub struct TdDictTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdDictTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     match (
       self
@@ -57,6 +64,7 @@ impl<'db> TdRuntimeObj<'db> for TdDictTyp<'db> {
 }
 
 impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     match (
       self
@@ -81,12 +89,15 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
     }
   }
 
+  #[inline]
   fn runtime_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     if self.value(db).key_typ.is_none() || self.value(db).value_typ.is_none() {
       return None;
     }
     Some((*self).into())
   }
+
+  #[inline]
   fn construct(
     &self,
     db: &'db TypedownDatabase,
@@ -107,6 +118,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
     Some(TdDictObj::new(db, entries).into())
   }
 
+  #[inline]
   fn arity(&self, db: &'db TypedownDatabase) -> usize {
     if self.value(db).key_typ.is_some() && self.value(db).value_typ.is_some() {
       0
@@ -115,6 +127,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
     }
   }
 
+  #[inline]
   fn get_typ_args(&self, db: &'db TypedownDatabase) -> Vec<TdTypEnum<'db>> {
     match (
       self
@@ -133,10 +146,12 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
     }
   }
 
+  #[inline]
   fn to_typ_enum(&self, _db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     (*self).into()
   }
 
+  #[inline]
   fn instantiate(
     &self,
     db: &'db TypedownDatabase,
@@ -167,8 +182,9 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
     }
   }
 
+  #[inline]
   fn typ_params(&self, db: &'db TypedownDatabase) -> Option<TypParams<'db>> {
-    let obj_typ = LazyTyp::eager(get_obj_typ(db).get().into());
+    let obj_typ = LazyTyp::eager(get_obj_typ(db).into());
     let mut bindings = Vec::new();
     if let Some(key) = self.value(db).key_typ.clone() {
       bindings.push(key);
@@ -198,6 +214,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
     ))
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -213,7 +230,7 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
       .key_typ
       .as_ref()
       .and_then(|typ| typ.resolve(db))
-      .unwrap_or_else(|| get_string_typ(db).get().into());
+      .unwrap_or_else(|| get_string_typ(db).into());
     Some(FuncSignature::new(
       db,
       None,
@@ -224,8 +241,9 @@ impl<'db> TdStaticTyp<'db> for TdDictTyp<'db> {
 }
 
 impl<'db> TdDictTyp<'db> {
+  #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdDictTyp<'db> {
-    get_dict_typ(db).get()
+    get_dict_typ(db)
   }
 }
 
@@ -237,15 +255,17 @@ pub struct TdDictObj<'db> {
 // Hash entry count + keys only, skip values to avoid deep recursion
 
 impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdDictTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     match self.value(db).entries.get(key).cloned()? {
       Either::Left(project_node) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
-          .get()
           .value(db)
           .value
           .clone()
@@ -253,15 +273,16 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
       Either::Right(obj) => Some(obj),
     }
   }
+
+  #[inline]
   fn get_builtin_field(&self, db: &'db TypedownDatabase, key: &str) -> Option<TdObjEnum<'db>> {
     if !key.starts_with('_') {
       return None;
     }
     match self.value(db).entries.get(key).cloned()? {
       Either::Left(project_node) => {
-        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file).get();
+        let file_scope = get_file_runtime_scope(db, project_node.project, project_node.file);
         evaluate_node(db, project_node, file_scope)
-          .get()
           .value(db)
           .value
           .clone()
@@ -269,13 +290,19 @@ impl<'db> TdRuntimeObj<'db> for TdDictObj<'db> {
       Either::Right(obj) => Some(obj),
     }
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.get_typ(db).source_path(db)
   }
+
+  #[inline]
   fn index(&self, db: &'db TypedownDatabase, key: &TdObjEnum<'db>) -> Option<TdObjEnum<'db>> {
     let string_key = key.as_td_string_obj()?;
     self.get_owned_field(db, &string_key.value(db).value)
   }
+
+  #[inline]
   fn len(&self, db: &'db TypedownDatabase) -> Option<usize> {
     Some(self.value(db).entries.len())
   }

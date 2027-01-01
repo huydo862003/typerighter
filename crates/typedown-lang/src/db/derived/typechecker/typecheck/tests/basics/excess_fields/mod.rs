@@ -11,12 +11,8 @@ fn typecheck_file_spans(caller_file: &str, subdir: &str, file: &str) -> String {
     .handle
     .read_to_string()
     .expect("should read fixture file");
-  let root_node = parse_file(&db, project, td_file)
-    .get()
-    .value(&db)
-    .ast
-    .clone();
-  let result = typecheck(&db, root_node).get();
+  let root_node = parse_file(&db, project, td_file).value(&db).ast.clone();
+  let result = typecheck(&db, root_node);
   format_diagnostics(&result.value(&db).diagnostics, Some(&source))
 }
 

@@ -18,22 +18,32 @@ pub struct TdMetatypeInstanceTyp<'db> {
 }
 
 impl<'db> TdRuntimeObj<'db> for TdMetatypeInstanceTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, db: &'db TypedownDatabase) -> String {
     self.display_name(db)
   }
 }
 
+#[query_derived(TypedownDatabase)]
 impl<'db> TdMetatypeInstanceTyp<'db> {
   // Resolve inner to get the concrete type this represents
+  #[inline]
+  #[query_derived]
   pub fn resolve_to_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     match &self.value(db).inner {
       TdTypEnum::TdLitTyp(lit) => match &lit.value(db).value {
@@ -46,6 +56,7 @@ impl<'db> TdMetatypeInstanceTyp<'db> {
 }
 
 impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
+  #[inline]
   fn display_name(&self, db: &'db TypedownDatabase) -> String {
     match self.resolve_to_typ(db) {
       Some(resolved) => resolved.display_name(db),
@@ -56,10 +67,12 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
     }
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, name: &str) -> Option<TdTypEnum<'db>> {
     self.resolve_to_typ(db)?.lookup_field_typ(db, name)
   }
 
+  #[inline]
   fn get_fields(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, LazyTyp<'db>> {
     self
       .resolve_to_typ(db)
@@ -67,6 +80,7 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn runtime_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdFuncObj<'db>> {
     self
       .resolve_to_typ(db)
@@ -74,6 +88,7 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn static_vtable(&self, db: &'db TypedownDatabase) -> BTreeMap<IStr, TdTypEnum<'db>> {
     self
       .resolve_to_typ(db)
@@ -81,6 +96,7 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
       .unwrap_or_default()
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -89,6 +105,7 @@ impl<'db> TdStaticTyp<'db> for TdMetatypeInstanceTyp<'db> {
     self.resolve_to_typ(db)?.index_typ(db, key_typ)
   }
 
+  #[inline]
   fn runtime_typ(&self, db: &'db TypedownDatabase) -> Option<TdTypEnum<'db>> {
     self.resolve_to_typ(db)
   }

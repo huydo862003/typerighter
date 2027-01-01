@@ -28,7 +28,7 @@ pub fn publish_diagnostics(analysis: &Analysis) -> Vec<Notification> {
     None => return vec![],
   };
 
-  let config_result = get_vault_config(db, project).get();
+  let config_result = get_vault_config(db, project);
   let lsp_diagnostics = config_result
     .value(db)
     .diagnostics

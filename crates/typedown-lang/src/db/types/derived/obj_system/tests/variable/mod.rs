@@ -16,9 +16,9 @@ use crate::tests::utils::fixture::load_local_vault;
 #[test]
 fn free_variable_should_delegate_field_lookup_to_upper_bound() {
   let (db, project, file) = load_local_vault(file!(), "my_vault", "valid_person.td");
-  let site = parse_file(&db, project, file).get().value(&db).ast.clone();
+  let site = parse_file(&db, project, file).value(&db).ast.clone();
 
-  let string_typ: TdTypEnum = get_string_typ(&db).get().into();
+  let string_typ: TdTypEnum = get_string_typ(&db).into();
   let mut fields = BTreeMap::new();
   fields.insert(IStr::new("name"), LazyTyp::eager(string_typ.clone()));
   let struct_typ: TdTypEnum = TdProductTyp::new(&db, None, fields).into();
@@ -46,18 +46,10 @@ fn free_variable_should_delegate_field_lookup_to_upper_bound() {
 fn free_variable_should_be_distinct_across_instantiation_sites() {
   let (db, project, _) = load_local_vault(file!(), "my_vault", "valid_person.td");
   let files: Vec<_> = project.value(&db).files.clone().values().copied().collect();
-  let upper_bound = LazyTyp::eager(get_obj_typ(&db).get().into());
+  let upper_bound = LazyTyp::eager(get_obj_typ(&db).into());
 
-  let site_a = parse_file(&db, project, files[0])
-    .get()
-    .value(&db)
-    .ast
-    .clone();
-  let site_b = parse_file(&db, project, files[1])
-    .get()
-    .value(&db)
-    .ast
-    .clone();
+  let site_a = parse_file(&db, project, files[0]).value(&db).ast.clone();
+  let site_b = parse_file(&db, project, files[1]).value(&db).ast.clone();
 
   let bound_a = TdBoundVariableTyp::new(
     &db,

@@ -4,6 +4,7 @@ use std::path::Path;
 use lsp_server::Notification;
 use lsp_types::notification::{Notification as _, PublishDiagnostics};
 use lsp_types::{Diagnostic, NumberOrString, PublishDiagnosticsParams};
+use rayon::prelude::*;
 use ropey::Rope;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::check_schemas::check_schemas;
@@ -29,29 +30,35 @@ use crate::core::analysis::Analysis;
 use crate::core::utils::position::byte_offset_to_lsp_position;
 use crate::core::utils::uri::path_to_uri;
 
-use super::to_lsp_diagnostic;
+use super::DiagnosticsOptions;
+use super::utils::convert_to_lsp_diagnostic;
 
 pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification> {
   let db = analysis.db.as_ref();
   let project = analysis.project;
   let files = project.value(db).files.clone();
 
-  let mut notifications = Vec::new();
-  for (path, file) in &files {
-    if !is_content_file(path) {
-      continue;
-    }
-    let rope = match analysis.file_rope(path) {
-      Some(rope) => rope,
-      None => continue,
-    };
-    notifications.push(get_diagnostics_for_file(
-      analysis, db, project, path, *file, &rope,
-    ));
-  }
+  let mut notifications: Vec<Notification> = files
+    .par_iter()
+    .filter(|(path, _)| is_content_file(path))
+    .filter_map(|(path, file)| {
+      let rope = analysis.file_rope(path)?;
+      Some(get_diagnostics_for_file(
+        analysis,
+        db,
+        project,
+        path,
+        *file,
+        &rope,
+        DiagnosticsOptions {
+          include_lint: false,
+        },
+      ))
+    })
+    .collect();
 
   // Config file diagnostics (typedown.yaml)
-  let config_result = evaluate_config(db, project).get();
+  let config_result = evaluate_config(db, project);
   let config_diagnostics = config_result.value(db).diagnostics.clone();
   if !config_diagnostics.is_empty() {
     let root_dir = project.value(db).root_dir.clone();
@@ -90,14 +97,14 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
   }
 
   // Check for duplicate schema files
-  let schema_check = check_schemas(db, project).get();
+  let schema_check = check_schemas(db, project);
   for diagnostic in &schema_check.value(db).diagnostics {
     if let TdDiagnostic {
       kind: TdDiagnosticKind::DuplicateSchemaName { path, .. },
       ..
     } = diagnostic
     {
-      let root_dir = &get_vault_config(db, project).get().value(db).root_dir;
+      let root_dir = &get_vault_config(db, project).value(db).root_dir;
       let full_path = root_dir.join(path);
       let scheme = analysis
         .scheme_map
@@ -144,7 +151,13 @@ pub fn publish_diagnostics_for_file(analysis: &Analysis, target: &Path) -> Vec<N
     return vec![];
   };
   vec![get_diagnostics_for_file(
-    analysis, db, project, target, *file, &rope,
+    analysis,
+    db,
+    project,
+    target,
+    *file,
+    &rope,
+    DiagnosticsOptions { include_lint: true },
   )]
 }
 
@@ -155,15 +168,16 @@ fn get_diagnostics_for_file(
   path: &Path,
   file: File,
   rope: &Rope,
+  options: DiagnosticsOptions,
 ) -> Notification {
   // Parse errors
-  let parse_result = parse_file(db, project, file).get();
+  let parse_result = parse_file(db, project, file);
   let mut td_diagnostics: Vec<TdDiagnostic> = parse_result.value(db).diagnostics.clone().to_vec();
 
   // Typecheck errors
   let root = parse_result.value(db).ast.clone().node.clone();
   let project_node = ProjectRedNode::new(project, file, root);
-  let typecheck_result = typecheck(db, project_node).get();
+  let typecheck_result = typecheck(db, project_node);
   td_diagnostics.extend(
     typecheck_result
       .value(db)
@@ -174,9 +188,9 @@ fn get_diagnostics_for_file(
   );
 
   // Evaluation errors
-  if let Some(symbol) = file_symbol(db, project, file).get().value(db).value {
+  if let Some(symbol) = file_symbol(db, project, file).value(db).value {
     if symbol.value(db).kind.is_schema() {
-      let evaluated_result = evaluate_typ(db, symbol).get();
+      let evaluated_result = evaluate_typ(db, symbol);
       td_diagnostics.extend(
         evaluated_result
           .value(db)
@@ -186,7 +200,7 @@ fn get_diagnostics_for_file(
           .cloned(),
       );
     } else {
-      let evaluated_result = evaluate_resource(db, symbol).get();
+      let evaluated_result = evaluate_resource(db, symbol);
       td_diagnostics.extend(
         evaluated_result
           .value(db)
@@ -200,22 +214,24 @@ fn get_diagnostics_for_file(
 
   let mut lsp_diagnostics: Vec<Diagnostic> = td_diagnostics
     .iter()
-    .filter_map(|diagnostic| to_lsp_diagnostic(diagnostic, rope))
+    .filter_map(|diagnostic| convert_to_lsp_diagnostic(diagnostic, rope))
     .collect();
 
-  // Lint warnings
-  let root = parse_result.value(db).ast.clone().node.clone();
-  if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
-    for diagnostic in lint_markdown(&body) {
-      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+  // Lint warnings (skipped during full vault passes)
+  if options.include_lint {
+    let root = parse_result.value(db).ast.clone().node.clone();
+    if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
+      for diagnostic in lint_markdown(&body) {
+        lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+      }
+      for diagnostic in lint_body(db, project, body.syntax()) {
+        lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+      }
     }
-    for diagnostic in lint_body(db, project, body.syntax()) {
-      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
-    }
-  }
 
-  for diagnostic in lint_duplicate_block_ids(db, project, file) {
-    lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+    for diagnostic in lint_duplicate_block_ids(db, project, file) {
+      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+    }
   }
 
   let scheme = analysis

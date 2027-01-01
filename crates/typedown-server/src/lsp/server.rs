@@ -1,9 +1,12 @@
 use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use crate::rpc::server::utils::request_barrier::RequestBarrier;
 use anyhow::Error;
+use dashmap::DashMap;
 use ropey::Rope;
 use typedown_incremental::Cancelled;
 use typedown_lang::db::utils::is_typ_file;
@@ -13,7 +16,7 @@ use crate::core::utils::fs::is_vault_config;
 use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
   DidChangeTextDocument, DidChangeWatchedFiles, DidCloseTextDocument, DidOpenTextDocument,
-  DidRenameFiles, Notification as NotificationTrait,
+  DidRenameFiles, DidSaveTextDocument, Notification as NotificationTrait,
 };
 use lsp_types::request::{ExecuteCommand, RegisterCapability, Request as RequestTrait};
 use lsp_types::{
@@ -28,7 +31,9 @@ use crate::core::analysis_host::AnalysisHost;
 use crate::core::multiproject::{Multiproject, ProjectEntry};
 use crate::core::utils::lsp::{try_extract_path_from_notification, try_extract_path_from_request};
 use crate::core::utils::uri::uri_to_path;
-use crate::lsp::notification::diagnostics::{publish_diagnostics, publish_diagnostics_for_file};
+use crate::lsp::notification::diagnostics::{
+  publish_diagnostics, publish_diagnostics_for_file, send_changed_diagnostics,
+};
 use crate::lsp::service::commands::backlinks::BacklinksArgs;
 use crate::lsp::service::commands::create_linked_resource::{
   self as create_linked, CreateLinkedResourceArgs,
@@ -41,6 +46,8 @@ pub struct Server {
   multiproject: Multiproject,
   client_capabilities: ClientCapabilities,
   request_barrier: RequestBarrier,
+  full_diagnostic_generation: Arc<AtomicU64>,
+  last_diagnostics_hash: Arc<DashMap<String, u64>>,
 }
 
 impl Server {
@@ -54,6 +61,8 @@ impl Server {
       multiproject,
       client_capabilities,
       request_barrier: RequestBarrier::new(),
+      full_diagnostic_generation: Arc::new(AtomicU64::new(0)),
+      last_diagnostics_hash: Arc::new(DashMap::new()),
     }
   }
 
@@ -250,11 +259,12 @@ impl Server {
     Ok(())
   }
 
-  fn handle_notification(&self, note: Notification) -> anyhow::Result<()> {
+  fn handle_notification(&self, notification: Notification) -> anyhow::Result<()> {
     // DidChangeWatchedFiles can contain changes spanning multiple projects
     // Route each change to its own project independently
-    if note.method == DidChangeWatchedFiles::METHOD {
-      let params = serde_json::from_value::<DidChangeWatchedFilesParams>(note.params.clone())?;
+    if notification.method == DidChangeWatchedFiles::METHOD {
+      let params =
+        serde_json::from_value::<DidChangeWatchedFilesParams>(notification.params.clone())?;
       // Collect affected projects so we push diagnostics once per project, not per file
       let mut affected_projects = Vec::new();
       for change in params.changes {
@@ -304,8 +314,8 @@ impl Server {
     }
 
     // workspace/didRenameFiles: update the project state for each renamed file
-    if note.method == DidRenameFiles::METHOD {
-      let params = serde_json::from_value::<RenameFilesParams>(note.params.clone())?;
+    if notification.method == DidRenameFiles::METHOD {
+      let params = serde_json::from_value::<RenameFilesParams>(notification.params.clone())?;
       let mut affected_projects = Vec::new();
       for file_rename in &params.files {
         let old_uri: lsp_types::Uri = match file_rename.old_uri.parse() {
@@ -344,39 +354,83 @@ impl Server {
 
     // For other notifications, extract the document URI and route to a single project
     // Notifications without a textDocument URI (initialized, $/setTrace, etc) are ignored
-    let uri = match try_extract_path_from_notification(&note) {
+    let uri = match try_extract_path_from_notification(&notification) {
       Ok(uri) => uri,
       Err(_) => return Ok(()),
     };
     let path = uri_to_path(&uri).ok_or_else(|| Error::msg("Failed to convert URI to path"))?;
+
+    if notification.method == DidSaveTextDocument::METHOD
+      && !is_typ_file(&path)
+      && !is_vault_config(&path)
+    {
+      return Ok(());
+    }
+
     let project_entry = self.multiproject.load_nearest_project(&path)?;
 
-    let method = note.method.clone();
+    let method = notification.method.clone();
 
     let analysis = {
       let mut host = project_entry
         .host
         .write()
         .expect("RwLock should not be poisoned");
-      handle_text_notification(&mut host, &note)?;
+      handle_text_notification(&mut host, &notification)?;
       host.snapshot()
     };
 
     if method == DidOpenTextDocument::METHOD {
-      // didOpen: Full project diagnostics so cross-file errors show immediately
-      self.send_diagnostics_with_snapshot(analysis, None);
+      // didOpen: Only check the opened file for fast startup on big vaults
+      self.send_diagnostics_with_snapshot(analysis, Some(path));
     } else if method == DidChangeTextDocument::METHOD {
-      // didChange: Full diagnostics for schema and config files (affect the whole project), single-file for content files
-      let needs_full = is_typ_file(&path) || is_vault_config(&path);
-      self.send_diagnostics_with_snapshot(analysis, if needs_full { None } else { Some(path) });
+      // didChange: Only re-check the edited file for instant feedback
+      self.send_diagnostics_with_snapshot(analysis, Some(path));
+    } else if method == DidSaveTextDocument::METHOD {
+      // didSave: Debounced full project diagnostics when a schema or config file is saved
+      self.schedule_full_diagnostics(analysis);
     }
     // didClose: No diagnostics needed
 
     Ok(())
   }
 
+  // Debounce full project diagnostics so autosave bursts only run the latest snapshot
+  fn schedule_full_diagnostics(&self, analysis: Analysis) {
+    let generation = self
+      .full_diagnostic_generation
+      .fetch_add(1, Ordering::Relaxed)
+      + 1;
+    let generation_ref = Arc::clone(&self.full_diagnostic_generation);
+    let last_hashes = Arc::clone(&self.last_diagnostics_hash);
+    let sender = self.connection.sender.clone();
+    self.request_barrier.spawn(move || {
+      std::thread::sleep(Duration::from_millis(250));
+
+      if generation_ref.load(Ordering::Relaxed) != generation {
+        return;
+      }
+
+      let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        Cancelled::catch(|| publish_diagnostics(&analysis))
+      }));
+
+      let notifications = match result {
+        Ok(Ok(notification)) => notification,
+        Ok(Err(_)) => return,
+        Err(payload) => {
+          log::error!("diagnostics panicked: {}", panic_message(&payload));
+          return;
+        }
+      };
+
+      send_changed_diagnostics(&sender, &last_hashes, notifications);
+    });
+  }
+
   // Compute and send diagnostics on a worker thread using an existing snapshot
   fn send_diagnostics_with_snapshot(&self, analysis: Analysis, path: Option<PathBuf>) {
+    let last_hashes = Arc::clone(&self.last_diagnostics_hash);
     let sender = self.connection.sender.clone();
     self.request_barrier.spawn(move || {
       // Silently drop if cancelled by a newer didChange
@@ -395,12 +449,7 @@ impl Server {
           return;
         }
       };
-      for notification in notifications {
-        if let Err(error) = sender.send(Message::Notification(notification)) {
-          log::error!("Failed to send diagnostics: {error}");
-          break;
-        }
-      }
+      send_changed_diagnostics(&sender, &last_hashes, notifications);
     });
   }
 

@@ -10,29 +10,39 @@ use crate::db::types::{CallTypResult, FuncSignature, LazyTyp};
 pub struct TdNeverTyp<'db> {}
 
 impl<'db> TdRuntimeObj<'db> for TdNeverTyp<'db> {
+  #[inline]
   fn get_typ(&self, db: &'db TypedownDatabase) -> TdTypEnum<'db> {
     TdTypTyp::get(db).into()
   }
+
+  #[inline]
   fn get_owned_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn get_builtin_field(&self, _db: &'db TypedownDatabase, _key: &str) -> Option<TdObjEnum<'db>> {
     None
   }
+
+  #[inline]
   fn source_path(&self, _db: &'db TypedownDatabase) -> String {
     "@builtin::never".to_string()
   }
 }
 
 impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
+  #[inline]
   fn display_name(&self, _db: &'db TypedownDatabase) -> String {
     "never".to_string()
   }
 
+  #[inline]
   fn lookup_field_typ(&self, db: &'db TypedownDatabase, _name: &str) -> Option<TdTypEnum<'db>> {
-    Some(get_never_typ(db).get().into())
+    Some(get_never_typ(db).into())
   }
 
+  #[inline]
   fn index_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -42,10 +52,11 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
       db,
       None,
       vec![LazyTyp::eager(key_typ.clone())],
-      LazyTyp::eager(get_never_typ(db).get().into()),
+      LazyTyp::eager(get_never_typ(db).into()),
     ))
   }
 
+  #[inline]
   fn call_typ(
     &self,
     db: &'db TypedownDatabase,
@@ -56,7 +67,7 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
         db,
         None,
         arg_typs.into_iter().map(LazyTyp::eager).collect(),
-        LazyTyp::eager(get_never_typ(db).get().into()),
+        LazyTyp::eager(get_never_typ(db).into()),
       )),
       diagnostics: vec![],
     }
@@ -64,8 +75,9 @@ impl<'db> TdStaticTyp<'db> for TdNeverTyp<'db> {
 }
 
 impl<'db> TdNeverTyp<'db> {
+  #[inline]
   pub fn get(db: &'db TypedownDatabase) -> TdNeverTyp<'db> {
-    get_never_typ(db).get()
+    get_never_typ(db)
   }
 }
 
@@ -94,7 +106,7 @@ mod tests {
     );
 
     // index type returns signature returning never
-    let number_typ: TdTypEnum = get_number_typ(&db).get().into();
+    let number_typ: TdTypEnum = get_number_typ(&db).into();
     let index_signature = never_typ.index_typ(&db, &number_typ).unwrap();
     assert_eq!(
       index_signature.value(&db).ret.clone().resolve(&db),

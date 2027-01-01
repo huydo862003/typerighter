@@ -179,6 +179,7 @@ impl_from_typ_for_obj_enum!(
 );
 
 impl TdTypEnum<'_> {
+  #[inline]
   pub fn as_id(&self) -> DependencyId {
     match self {
       TdTypEnum::TdTypTyp(value) => value.as_id(),
@@ -213,6 +214,7 @@ impl TdTypEnum<'_> {
 }
 
 impl TdObjEnum<'_> {
+  #[inline]
   pub fn as_id(&self) -> DependencyId {
     match self {
       TdObjEnum::TdTypObj(value) => value.as_id(),
@@ -238,18 +240,21 @@ impl TdObjEnum<'_> {
 }
 
 impl QueryDependencyId for TdTypEnum<'_> {
+  #[inline]
   fn as_id(&self) -> DependencyId {
     TdTypEnum::as_id(self)
   }
 }
 
 impl QueryDependencyId for TdObjEnum<'_> {
+  #[inline]
   fn as_id(&self) -> DependencyId {
     TdObjEnum::as_id(self)
   }
 }
 
 impl PartialEq for TdTypEnum<'_> {
+  #[inline]
   fn eq(&self, other: &Self) -> bool {
     self.as_id() == other.as_id()
   }
@@ -257,12 +262,14 @@ impl PartialEq for TdTypEnum<'_> {
 impl Eq for TdTypEnum<'_> {}
 
 impl Hash for TdTypEnum<'_> {
+  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
     self.as_id().hash(state);
   }
 }
 
 impl PartialEq for TdObjEnum<'_> {
+  #[inline]
   fn eq(&self, other: &Self) -> bool {
     self.as_id() == other.as_id()
   }
@@ -270,6 +277,7 @@ impl PartialEq for TdObjEnum<'_> {
 impl Eq for TdObjEnum<'_> {}
 
 impl Hash for TdObjEnum<'_> {
+  #[inline]
   fn hash<H: Hasher>(&self, state: &mut H) {
     self.as_id().hash(state);
   }

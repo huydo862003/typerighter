@@ -9,11 +9,10 @@ use crate::tests::utils::typ::format_typ_result;
 fn schema_computed_field_should_populate_computed_func() {
   let (db, project, file) = load_local_vault(file!(), "fixture", "_types/ComputedValid.td");
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
   assert_eq!(
     output,
     r#"type: ComputedValid

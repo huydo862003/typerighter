@@ -13,11 +13,10 @@ fn extends_with_overridden_default_should_have_no_diagnostics() {
     "_types/NarrowChild.td",
   );
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
   assert_eq!(
     output,
     r#"type: NarrowChild
@@ -35,11 +34,10 @@ fn extends_with_identical_field_typ_should_have_no_diagnostics() {
     "_types/RedundantChild.td",
   );
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
   assert_eq!(
     output,
     r#"type: RedundantChild
@@ -56,11 +54,10 @@ fn extends_with_literal_narrowing_should_have_no_diagnostics() {
     "_types/LiteralNarrowChild.td",
   );
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
   assert_eq!(
     output,
     r#"type: LiteralNarrowChild
@@ -79,11 +76,10 @@ fn extends_with_subschema_field_narrowing_should_have_no_diagnostics() {
     "_types/EntityChild.td",
   );
   let symbol = file_symbol(&db, project, file)
-    .get()
     .value(&db)
     .value
     .expect("symbol");
-  let output = format_typ_result(&db, &evaluate_typ(&db, symbol).get());
+  let output = format_typ_result(&db, &evaluate_typ(&db, symbol));
   assert_eq!(
     output,
     r#"type: EntityChild

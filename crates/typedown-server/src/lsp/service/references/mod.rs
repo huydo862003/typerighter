@@ -125,7 +125,7 @@ fn resolve_symbol(
   let rename_symbol = find_symbol_at_cursor(db, project, file, offset)?;
   match &rename_symbol {
     CursorSymbol::MdLinkUrl { target_file, .. } => {
-      file_symbol(db, project, *target_file).get().value(db).value
+      file_symbol(db, project, *target_file).value(db).value
     }
     _ => {
       let syntax = match &rename_symbol {
@@ -134,7 +134,6 @@ fn resolve_symbol(
         CursorSymbol::MdLinkUrl { .. } => unreachable!(),
       };
       referee(db, ProjectRedNode::new(project, file, syntax))
-        .get()
         .value(db)
         .value
     }
@@ -149,7 +148,6 @@ fn resolve_wiki_link_symbol(
   offset: usize,
 ) -> Option<Symbol> {
   let root = parse_file(db, project, file)
-    .get()
     .value(db)
     .ast
     .clone()
@@ -159,7 +157,6 @@ fn resolve_wiki_link_symbol(
   let wiki_link_node = find_ancestor(&node, SyntaxKind::MdWikiLink)?;
   MdWikiLink::cast(wiki_link_node.clone())?;
   referee(db, ProjectRedNode::new(project, file, wiki_link_node))
-    .get()
     .value(db)
     .value
 }
