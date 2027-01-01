@@ -49,7 +49,7 @@ impl SourceFile {
   pub fn has_nonempty_frontmatter(&self) -> bool {
     self
       .frontmatter()
-      .is_some_and(|frontmatter| frontmatter.syntax().children().count() > 0)
+      .is_some_and(|frontmatter| !frontmatter.syntax().green_children().is_empty())
   }
 
   /// Return the frontmatter of the source file
@@ -369,9 +369,14 @@ pub struct MdCheckbox(RedNode);
 
 impl MdCheckbox {
   pub fn is_checked(&self) -> bool {
-    self.0.children().any(|child| {
-      let text: String = child.chars().collect();
-      text.to_lowercase() == "x"
+    self.0.green_children().iter().any(|child| {
+      if let Some(token) = child.as_token() {
+        token
+          .text()
+          .is_some_and(|text| text.eq_ignore_ascii_case("x"))
+      } else {
+        false
+      }
     })
   }
 }

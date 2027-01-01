@@ -417,7 +417,10 @@ impl<'a> HtmlEmitter<'a> {
   fn emit_list_item(&mut self, node: &RedNode) {
     self.write("<li>");
 
-    let has_block = node.children().any(|child| child.kind().is_md_block());
+    let has_block = node
+      .green_children()
+      .iter()
+      .any(|child| child.kind().is_md_block());
 
     if has_block {
       self.write("\n");
@@ -1820,7 +1823,10 @@ mod tests {
 
     assert!(list_item.is_some());
     let list_item = list_item.unwrap();
-    let has_block = list_item.children().any(|child| child.kind().is_md_block());
+    let has_block = list_item
+      .green_children()
+      .iter()
+      .any(|child| child.kind().is_md_block());
 
     assert!(has_block, "list item with media should have block children");
   }
