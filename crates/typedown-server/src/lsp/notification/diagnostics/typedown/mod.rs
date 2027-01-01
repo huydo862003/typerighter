@@ -4,6 +4,7 @@ use std::path::Path;
 use lsp_server::Notification;
 use lsp_types::notification::{Notification as _, PublishDiagnostics};
 use lsp_types::{Diagnostic, NumberOrString, PublishDiagnosticsParams};
+use rayon::prelude::*;
 use ropey::Rope;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::check_schemas::check_schemas;
@@ -36,19 +37,16 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
   let project = analysis.project;
   let files = project.value(db).files.clone();
 
-  let mut notifications = Vec::new();
-  for (path, file) in &files {
-    if !is_content_file(path) {
-      continue;
-    }
-    let rope = match analysis.file_rope(path) {
-      Some(rope) => rope,
-      None => continue,
-    };
-    notifications.push(get_diagnostics_for_file(
-      analysis, db, project, path, *file, &rope,
-    ));
-  }
+  let mut notifications: Vec<Notification> = files
+    .par_iter()
+    .filter(|(path, _)| is_content_file(path))
+    .filter_map(|(path, file)| {
+      let rope = analysis.file_rope(path)?;
+      Some(get_diagnostics_for_file(
+        analysis, db, project, path, *file, &rope,
+      ))
+    })
+    .collect();
 
   // Config file diagnostics (typedown.yaml)
   let config_result = evaluate_config(db, project);

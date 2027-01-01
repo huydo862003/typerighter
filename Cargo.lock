@@ -1688,6 +1688,7 @@ dependencies = [
  "mimalloc",
  "notify",
  "pico-args",
+ "rayon",
  "ropey",
  "serde",
  "serde_json",

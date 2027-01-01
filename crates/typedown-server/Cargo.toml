@@ -32,6 +32,7 @@ typedown-lang = { version = "0.76.1", path = "../typedown-lang" }
 typedown-types = { version = "0.76.1", path = "../typedown-types" }
 lsp-types = "0.97"
 lsp-server = "0.7"
+rayon = "1.12"
 ropey = "1.6.1"
 dashmap = "6.2.1"
 ctrlc = "3"
