@@ -1,5 +1,9 @@
+#[cfg(test)]
+mod tests;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::OnceLock;
 
 use lsp_server::Notification;
 use lsp_types::notification::{Notification as _, PublishDiagnostics};
@@ -15,6 +19,7 @@ use typedown_lang::db::derived::name_resolver::file_document_symbols::file_docum
 use typedown_lang::db::derived::name_resolver::file_symbol::file_symbol;
 use typedown_lang::db::derived::parse_file::parse_file;
 use typedown_lang::db::derived::typechecker::typecheck::typecheck;
+use typedown_lang::db::types::SymbolKind;
 use typedown_lang::db::types::{File, Project, ProjectRedNode};
 use typedown_lang::db::utils::{find_file_by_resource_name, is_content_file};
 use typedown_lang::integrations::lint::lint_markdown;
@@ -32,29 +37,46 @@ use crate::core::utils::uri::path_to_uri;
 use super::DiagnosticsOptions;
 use super::utils::convert_to_lsp_diagnostic;
 
+// Dedicated bounded pool for full-vault diagnostics so they never starve interactive LSP requests
+fn diagnostics_pool() -> &'static rayon::ThreadPool {
+  static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
+  POOL.get_or_init(|| {
+    let threads = std::thread::available_parallelism()
+      .map(|count| (count.get() / 2).max(1))
+      .unwrap_or(1);
+    rayon::ThreadPoolBuilder::new()
+      .num_threads(threads)
+      .thread_name(|index| format!("lsp-diagnostic-pool-{index}"))
+      .build()
+      .expect("failed to build diagnostics thread pool")
+  })
+}
+
 pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification> {
   let db = analysis.db.as_ref();
   let project = analysis.project;
   let files = project.value(db).files.clone();
 
-  let mut notifications: Vec<Notification> = files
-    .par_iter()
-    .filter(|(path, _)| is_content_file(path))
-    .filter_map(|(path, file)| {
-      let rope = analysis.file_rope(path)?;
-      Some(get_diagnostics_for_file(
-        analysis,
-        db,
-        project,
-        path,
-        *file,
-        &rope,
-        DiagnosticsOptions {
-          include_lint: false,
-        },
-      ))
-    })
-    .collect();
+  let mut notifications: Vec<Notification> = diagnostics_pool().install(|| {
+    files
+      .par_iter()
+      .filter(|(path, _)| is_content_file(path))
+      .filter_map(|(path, file)| {
+        let rope = analysis.file_rope(path)?;
+        Some(get_diagnostics_for_file(
+          analysis,
+          db,
+          project,
+          path,
+          *file,
+          &rope,
+          DiagnosticsOptions {
+            include_lint: false,
+          },
+        ))
+      })
+      .collect()
+  });
 
   // Check for duplicate schema files
   let schema_check = check_schemas(db, project);
@@ -182,15 +204,15 @@ fn get_diagnostics_for_file(
     let root = parse_result.value(db).ast.clone().node.clone();
     if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
       for diagnostic in lint_markdown(&body) {
-        lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+        lsp_diagnostics.push(lint_diagnostic_to_lsp(&diagnostic, rope));
       }
       for diagnostic in lint_body(db, project, body.syntax()) {
-        lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+        lsp_diagnostics.push(lint_diagnostic_to_lsp(&diagnostic, rope));
       }
     }
 
     for diagnostic in lint_duplicate_block_ids(db, project, file) {
-      lsp_diagnostics.push(lint_diag_to_lsp(&diagnostic, rope));
+      lsp_diagnostics.push(lint_diagnostic_to_lsp(&diagnostic, rope));
     }
   }
 
@@ -331,7 +353,6 @@ fn lint_duplicate_block_ids(
   let mut seen: BTreeMap<String, bool> = BTreeMap::new();
   let mut diagnostics = Vec::new();
   for symbol in symbols {
-    use typedown_lang::db::types::SymbolKind;
     if let SymbolKind::DocumentBlockId(_, _, ref project_node, ref block_id) =
       symbol.value(db).kind.clone()
       && seen.insert(block_id.to_string(), true).is_some()
@@ -350,7 +371,7 @@ fn lint_duplicate_block_ids(
   diagnostics
 }
 
-fn lint_diag_to_lsp(lint: &TdDiagnostic, rope: &Rope) -> Diagnostic {
+fn lint_diagnostic_to_lsp(lint: &TdDiagnostic, rope: &Rope) -> Diagnostic {
   let (start, end) = lint.offsets();
   let start = start.min(rope.len_bytes());
   let end = end.min(rope.len_bytes());
@@ -366,6 +387,3 @@ fn lint_diag_to_lsp(lint: &TdDiagnostic, rope: &Rope) -> Diagnostic {
     ..Default::default()
   }
 }
-
-#[cfg(test)]
-mod tests;

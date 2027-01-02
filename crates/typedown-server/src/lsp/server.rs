@@ -386,12 +386,27 @@ impl Server {
 
     let method = notification.method.clone();
 
+    // Note: didSave does not mutate host state, so it only needs a read lock for a snapshot
+    if method == DidSaveTextDocument::METHOD {
+      let analysis = project_entry
+        .host
+        .read()
+        .expect("RwLock should not be poisoned")
+        .snapshot();
+      self.schedule_full_diagnostics(analysis);
+      return Ok(());
+    }
+
+    // Step 1: parse notification params before acquiring the host write lock
+    let action = parse_text_notification(&notification)?;
+
+    // Step 2: apply the parsed mutation under the write lock and grab a fresh snapshot
     let analysis = {
       let mut host = project_entry
         .host
         .write()
         .expect("RwLock should not be poisoned");
-      handle_text_notification(&mut host, &notification)?;
+      apply_text_notification(&mut host, action);
       host.snapshot()
     };
 
@@ -401,9 +416,6 @@ impl Server {
     } else if method == DidChangeTextDocument::METHOD {
       // didChange: Only re-check the edited file for instant feedback
       self.send_diagnostics_with_snapshot(analysis, Some(path));
-    } else if method == DidSaveTextDocument::METHOD {
-      // didSave: Debounced full project diagnostics when a schema or config file is saved
-      self.schedule_full_diagnostics(analysis);
     }
     // didClose: No diagnostics needed
 
@@ -602,36 +614,71 @@ impl Server {
   }
 }
 
-/// Handle text document notifications (open, change, close)
-fn handle_text_notification(host: &mut AnalysisHost, note: &Notification) -> anyhow::Result<()> {
+enum TextNotificationAction {
+  Open {
+    uri: lsp_types::Uri,
+    text: String,
+  },
+  Change {
+    path: PathBuf,
+    changes: Vec<TextDocumentContentChangeEvent>,
+  },
+  Close {
+    path: PathBuf,
+  },
+  None,
+}
+
+/// Parse text document notification params without holding the host lock
+fn parse_text_notification(note: &Notification) -> anyhow::Result<TextNotificationAction> {
   match note.method.as_str() {
-    // Editor opened a file: take ownership of its content from the editor buffer
     DidOpenTextDocument::METHOD => {
       let params = serde_json::from_value::<DidOpenTextDocumentParams>(note.params.clone())?;
-      host.on_editor_open_file(&params.text_document.uri, params.text_document.text);
+      Ok(TextNotificationAction::Open {
+        uri: params.text_document.uri,
+        text: params.text_document.text,
+      })
     }
-    // Editor sent incremental diffs: apply each change to the in-memory rope
     DidChangeTextDocument::METHOD => {
       let params = serde_json::from_value::<DidChangeTextDocumentParams>(note.params.clone())?;
       let path = uri_to_path(&params.text_document.uri)
         .ok_or_else(|| Error::msg("Failed to convert URI to path"))?;
+      Ok(TextNotificationAction::Change {
+        path,
+        changes: params.content_changes,
+      })
+    }
+    DidCloseTextDocument::METHOD => {
+      let params = serde_json::from_value::<DidCloseTextDocumentParams>(note.params.clone())?;
+      let path = uri_to_path(&params.text_document.uri)
+        .ok_or_else(|| Error::msg("Failed to convert URI to path"))?;
+      Ok(TextNotificationAction::Close { path })
+    }
+    _ => Ok(TextNotificationAction::None),
+  }
+}
 
+/// Apply a pre-parsed text document notification under the host write lock
+fn apply_text_notification(host: &mut AnalysisHost, action: TextNotificationAction) {
+  match action {
+    // Editor opened a file: take ownership of its content from the editor buffer
+    TextNotificationAction::Open { uri, text } => {
+      host.on_editor_open_file(&uri, text);
+    }
+    // Editor sent incremental diffs: apply each change to the in-memory rope
+    TextNotificationAction::Change { path, changes } => {
       let mut rope = host.open_file_content(&path).cloned().unwrap_or_default();
-      for change in params.content_changes {
+      for change in changes {
         rope = apply_content_change(rope, change);
       }
       host.on_editor_change_file(path, rope);
     }
     // Editor closed the file: fall back to the on-disk version
-    DidCloseTextDocument::METHOD => {
-      let params = serde_json::from_value::<DidCloseTextDocumentParams>(note.params.clone())?;
-      let path = uri_to_path(&params.text_document.uri)
-        .ok_or_else(|| Error::msg("Failed to convert URI to path"))?;
+    TextNotificationAction::Close { path } => {
       host.on_close_file(&path);
     }
-    _ => {}
-  };
-  Ok(())
+    TextNotificationAction::None => {}
+  }
 }
 
 /// Apply a single incremental change to a rope
