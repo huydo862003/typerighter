@@ -1,3 +1,13 @@
+## [0.77.1] - 2027-01-02
+
+### Performance
+
+- crates/typedown-server, crates/typedown-lang
+  - Debounce full-vault diagnostics on schema, config, create, and delete events via a dedicated thread
+  - Run full-vault diagnostics on a dedicated bounded rayon thread pool so interactive LSP requests stay responsive
+  - Reduce `host.write()` contention by parsing text notifications before acquiring the write lock and using `host.read().snapshot()` on `didSave`
+  - Handle config file diagnostics directly on `didOpen`/`didChange` and avoid cloning the project files map
+
 ## [0.77.0] - 2027-01-02
 
 ### Performance
