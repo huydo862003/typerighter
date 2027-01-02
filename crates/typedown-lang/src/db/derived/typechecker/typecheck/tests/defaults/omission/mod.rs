@@ -19,3 +19,12 @@ fn typecheck_should_produce_no_errors_when_computed_field_is_omitted() {
   let output = typecheck_file(file!(), "fixture", input);
   assert_eq!(output, expected_output);
 }
+
+#[test]
+// content file setting a computed field emits computed-field-assignment
+fn typecheck_should_flag_setting_computed_field_on_instance() {
+  let input = "computed_field_set.td";
+  let expected_output = r#"[computed-field-assignment] Cannot assign to computed field 'fullName' on type 'WithComputed'"#;
+  let output = typecheck_file(file!(), "fixture", input);
+  assert_eq!(output, expected_output);
+}

@@ -175,6 +175,8 @@ pub enum TdDiagnosticKind {
   UnresolvedImport { path: String },
   #[message("unknown field '{field}' on type '{on_typ}'")]
   UnknownField { field: String, on_typ: String },
+  #[message("cannot assign to computed field '{field}' on type '{on_typ}'")]
+  ComputedFieldAssignment { field: String, on_typ: String },
   #[message("index {index} is out of bounds for length {length}")]
   IndexOutOfBounds { index: usize, length: usize },
   #[message("duplicate schema name '{name}' in '{path}', already defined in '{duplicate_of}'")]

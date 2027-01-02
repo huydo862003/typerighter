@@ -313,6 +313,11 @@ fn check_mapping_fields<'db>(
   let effective_typ = unwrap_nullable(db, expected_typ);
   let mut declared_fields = effective_typ.get_fields(db);
 
+  let schema_descriptors = effective_typ
+    .as_td_schema_typ()
+    .map(|schema| schema.value(db).fields.clone())
+    .unwrap_or_default();
+
   // Collect builtin fields and insert to declared fields
   // Skip _type/_extends (handled separately as schema references)
   for (key, _) in entries {
@@ -328,6 +333,30 @@ fn check_mapping_fields<'db>(
 
   // Type check each entry
   for (key, value_node) in entries {
+    // Computed fields are derived by the schema and cannot be assigned on an instance
+    if schema_descriptors
+      .get(key)
+      .is_some_and(|descriptor| descriptor.computed_func.is_some())
+    {
+      let (key_start, key_len) = YamlMapping::cast(mapping_node.node.clone())
+        .and_then(|mapping| mapping.find_entry(key.as_str()))
+        .map(|entry| {
+          entry
+            .key_node()
+            .map(|node| node.trimmed_range())
+            .unwrap_or_else(|| entry.syntax().trimmed_range())
+        })
+        .unwrap_or_else(|| value_node.node.trimmed_range());
+      diagnostics.push(
+        TdDiagnosticKind::ComputedFieldAssignment {
+          field: key.to_string(),
+          on_typ: effective_typ.display_name(db),
+        }
+        .into_error(key_start, key_start + key_len),
+      );
+      continue;
+    }
+
     // _type and _extends require the value to resolve to a schema symbol
     if *key == IStr::constant_builtin_type() || *key == IStr::constant_builtin_extends() {
       let resolved = referee(db, value_node.clone());
@@ -416,11 +445,6 @@ fn check_mapping_fields<'db>(
   // Check required fields are present (null values are checked above)
   let (trimmed_offset, trimmed_len) = mapping_node.node.trimmed_range();
   let present_keys: HashSet<&str> = entries.iter().map(|(key, _)| key.as_str()).collect();
-
-  let schema_descriptors = effective_typ
-    .as_td_schema_typ()
-    .map(|schema| schema.value(db).fields.clone())
-    .unwrap_or_default();
 
   // Fields with defaults or computed values can be omitted
   let optional_fields: HashSet<&str> = schema_descriptors
