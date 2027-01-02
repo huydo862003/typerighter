@@ -275,6 +275,9 @@ impl Server {
           );
           continue;
         };
+        let needs_full_diagnostics = is_typ_file(&path)
+          || is_vault_config(&path)
+          || matches!(change.typ, FileChangeType::CREATED | FileChangeType::DELETED);
         let project_entry = match self.multiproject.load_nearest_project(&path) {
           Ok(entry) => entry,
           Err(error) => {
@@ -300,15 +303,21 @@ impl Server {
             _ => {}
           }
         }
-        if !affected_projects
-          .iter()
-          .any(|p: &Arc<ProjectEntry>| p.root_dir == project_entry.root_dir)
+        if needs_full_diagnostics
+          && !affected_projects
+            .iter()
+            .any(|project: &Arc<ProjectEntry>| project.root_dir == project_entry.root_dir)
         {
           affected_projects.push(project_entry);
         }
       }
       for project_entry in &affected_projects {
-        self.send_diagnostics_async(project_entry, None);
+        let analysis = project_entry
+          .host
+          .read()
+          .expect("RwLock should not be poisoned")
+          .snapshot();
+        self.schedule_full_diagnostics(analysis);
       }
       return Ok(());
     }
@@ -341,7 +350,7 @@ impl Server {
           .on_did_rename_file(old_path, new_path);
         if !affected_projects
           .iter()
-          .any(|p: &Arc<ProjectEntry>| p.root_dir == project_entry.root_dir)
+          .any(|project: &Arc<ProjectEntry>| project.root_dir == project_entry.root_dir)
         {
           affected_projects.push(project_entry);
         }
@@ -396,6 +405,7 @@ impl Server {
   }
 
   // Debounce full project diagnostics so autosave bursts only run the latest snapshot
+  // Sleep on a dedicated short-lived thread so we never block a worker pool thread
   fn schedule_full_diagnostics(&self, analysis: Analysis) {
     let generation = self
       .full_diagnostic_generation
@@ -404,28 +414,37 @@ impl Server {
     let generation_ref = Arc::clone(&self.full_diagnostic_generation);
     let last_hashes = Arc::clone(&self.last_diagnostics_hash);
     let sender = self.connection.sender.clone();
-    self.request_barrier.spawn(move || {
-      std::thread::sleep(Duration::from_millis(250));
+    let barrier = self.request_barrier.clone();
+    let _ = std::thread::Builder::new()
+      .name("lsp-diagnostic-debounce".to_string())
+      .spawn(move || {
+        std::thread::sleep(Duration::from_millis(250));
 
-      if generation_ref.load(Ordering::Relaxed) != generation {
-        return;
-      }
-
-      let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        Cancelled::catch(|| publish_diagnostics(&analysis))
-      }));
-
-      let notifications = match result {
-        Ok(Ok(notification)) => notification,
-        Ok(Err(_)) => return,
-        Err(payload) => {
-          log::error!("diagnostics panicked: {}", panic_message(&payload));
+        if generation_ref.load(Ordering::Relaxed) != generation {
           return;
         }
-      };
 
-      send_changed_diagnostics(&sender, &last_hashes, notifications);
-    });
+        barrier.spawn(move || {
+          if generation_ref.load(Ordering::Relaxed) != generation {
+            return;
+          }
+
+          let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            Cancelled::catch(|| publish_diagnostics(&analysis))
+          }));
+
+          let notifications = match result {
+            Ok(Ok(notification)) => notification,
+            Ok(Err(_)) => return,
+            Err(payload) => {
+              log::error!("diagnostics panicked: {}", panic_message(&payload));
+              return;
+            }
+          };
+
+          send_changed_diagnostics(&sender, &last_hashes, notifications);
+        });
+      });
   }
 
   // Compute and send diagnostics on a worker thread using an existing snapshot
