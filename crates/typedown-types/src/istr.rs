@@ -9,13 +9,14 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 
 use lasso::{Spur, ThreadedRodeo};
+use rustc_hash::FxBuildHasher;
 
-static INTERNER: OnceLock<ThreadedRodeo> = OnceLock::new();
+static INTERNER: OnceLock<ThreadedRodeo<Spur, FxBuildHasher>> = OnceLock::new();
 
 const INTERN_THRESHOLD: usize = 16;
 
-pub(crate) fn interner() -> &'static ThreadedRodeo {
-  INTERNER.get_or_init(ThreadedRodeo::default)
+pub(crate) fn interner() -> &'static ThreadedRodeo<Spur, FxBuildHasher> {
+  INTERNER.get_or_init(|| ThreadedRodeo::with_hasher(FxBuildHasher))
 }
 
 /// A string that is either interned (short/repeated) or ref-counted (long)

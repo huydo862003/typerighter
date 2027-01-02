@@ -36,8 +36,7 @@ impl Analysis {
     if let Some(rope) = self.open_files.get(path) {
       return Some(rope.clone());
     }
-    let files = self.project.value(&self.db).files.clone();
-    let file = files.get(path)?;
+    let file = self.project.value(&self.db).files.get(path)?;
     let content = file.value(&self.db).handle.clone().read_to_string().ok()?;
     Some(Rope::from(content))
   }
