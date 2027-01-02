@@ -45,7 +45,7 @@ Reference: ${|}
   // Label should be the display name, not the path
   let alice_item = items
     .iter()
-    .find(|item| item.label == "Alice Chen")
+    .find(|item| item.label == "Person: Alice Chen")
     .or_else(|| items.iter().find(|item| item.label.contains("alice")));
   assert!(
     alice_item.is_some(),

@@ -39,16 +39,40 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
     ));
   }
 
+  let suppress_fref =
+    inside_str || expected.as_ref().is_some_and(|typ| is_string_literal_or_union(ctx.db, typ));
+
   items.extend([make_keyword_item("true"), make_keyword_item("false")]);
-  push_scope_symbols(ctx, inside_str, &mut items);
+  push_scope_symbols(ctx, ScopeSymbolOptions { suppress_fref }, &mut items);
   if let Some(typ) = &expected {
     push_typed_values(ctx.db, typ, inside_str, &mut items);
   }
   items
 }
 
+/// True when the expected type is a string literal or a union containing string literals
+fn is_string_literal_or_union(db: &TypedownDatabase, typ: &TdTypEnum) -> bool {
+  match typ {
+    TdTypEnum::TdLitTyp(lit) => matches!(lit.value(db).value, LitValue::String(_)),
+    TdTypEnum::TdSumTyp(sum) => sum.value(db).members.iter().any(|member| {
+      member
+        .resolve(db)
+        .is_some_and(|member_typ| matches!(member_typ, TdTypEnum::TdLitTyp(lit) if matches!(lit.value(db).value, LitValue::String(_))))
+    }),
+    _ => false,
+  }
+}
+
+struct ScopeSymbolOptions {
+  suppress_fref: bool,
+}
+
 /// Variables, builtins, schemas and files visible at the cursor
-fn push_scope_symbols(ctx: &CursorContext, inside_str: bool, items: &mut Vec<CompletionItem>) {
+fn push_scope_symbols(
+  ctx: &CursorContext,
+  options: ScopeSymbolOptions,
+  items: &mut Vec<CompletionItem>,
+) {
   // Resolve the scope from the nearest expression so enclosing closure params are visible
   let current_scope = get_nearest_expr_ancestor(&ctx.node)
     .map(|expr| {
@@ -64,8 +88,8 @@ fn push_scope_symbols(ctx: &CursorContext, inside_str: bool, items: &mut Vec<Com
     {
       continue;
     }
-    // fref is usable in any expression position outside string literals
-    if name == IStr::constant_fref() && inside_str {
+    // fref is usable outside string literals and string-literal enum fields
+    if name == IStr::constant_fref() && options.suppress_fref {
       continue;
     }
     let kind = scope_symbol_kind(ctx.db, symbol);

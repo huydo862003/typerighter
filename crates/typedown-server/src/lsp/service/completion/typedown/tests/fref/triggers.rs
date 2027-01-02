@@ -24,7 +24,7 @@ featured: |
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -67,7 +67,7 @@ featured: a|
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -112,7 +112,7 @@ assignee: |
 [Keyword] false
 [Keyword] null
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean

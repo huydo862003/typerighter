@@ -261,6 +261,12 @@ pub(super) fn collect_fref_wrapped_completions(
   let candidates = collect_fref_candidates(db, project, expected_typ);
   candidates
     .iter()
-    .map(|candidate| build_candidate_completion(candidate, "", |path| format!("fref(\"{path}\")")))
+    .map(|candidate| {
+      let mut item = build_candidate_completion(candidate, "", |path| format!("fref(\"{path}\")"));
+      if let Some(schema) = &candidate.schema {
+        item.label = format!("{schema}: {}", item.label);
+      }
+      item
+    })
     .collect()
 }

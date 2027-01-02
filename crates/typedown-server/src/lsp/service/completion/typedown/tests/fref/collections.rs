@@ -149,7 +149,7 @@ authors: [|]
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -182,7 +182,7 @@ authors: [fref("/alice.td"), |]
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -216,7 +216,7 @@ authors:
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -251,7 +251,7 @@ authors:
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -297,7 +297,7 @@ members_by_role: {lead: |}
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -330,7 +330,7 @@ members_by_role: {lead: a|}
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -363,7 +363,7 @@ members_by_role: {lead: fref("/alice.td"), backup: |}
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -397,7 +397,7 @@ members_by_role:
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -431,7 +431,7 @@ members_by_role:
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
@@ -466,7 +466,7 @@ members_by_role:
 [Function] fref | insert="fref(\"$1\")"
 [Keyword] false
 [Keyword] true
-[Reference] Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
+[Reference] Person: Alice Chen | detail="/alice.td" | insert="fref(\"/alice.td\")" | filter="/alice.td alice Alice Chen"
 [Variable] alice
 [Variable] birthday
 [Variable] boolean
