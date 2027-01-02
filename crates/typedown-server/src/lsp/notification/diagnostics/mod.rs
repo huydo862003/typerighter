@@ -8,6 +8,8 @@ use std::path::Path;
 use lsp_server::{Message, Notification};
 use typedown_types::DashMap;
 
+use crate::core::utils::fs::is_vault_config;
+
 use crate::core::analysis::Analysis;
 
 #[derive(Default, serde::Deserialize)]
@@ -24,6 +26,11 @@ pub fn publish_diagnostics(analysis: &Analysis) -> Vec<Notification> {
 }
 
 pub fn publish_diagnostics_for_file(analysis: &Analysis, path: &Path) -> Vec<Notification> {
+  // Note: config edits only recheck the config file itself; full project diagnostics run on save
+  if is_vault_config(path) {
+    return config::publish_diagnostics(analysis);
+  }
+
   typedown::publish_diagnostics_for_file(analysis, path)
 }
 

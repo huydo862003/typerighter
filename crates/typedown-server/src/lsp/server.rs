@@ -275,9 +275,14 @@ impl Server {
           );
           continue;
         };
+        // Note: only schema, config, create, or delete events can affect other files in the vault
+        // Plain content edits are already checked via single-file diagnostics on didOpen/didChange
         let needs_full_diagnostics = is_typ_file(&path)
           || is_vault_config(&path)
-          || matches!(change.typ, FileChangeType::CREATED | FileChangeType::DELETED);
+          || matches!(
+            change.typ,
+            FileChangeType::CREATED | FileChangeType::DELETED
+          );
         let project_entry = match self.multiproject.load_nearest_project(&path) {
           Ok(entry) => entry,
           Err(error) => {
@@ -311,6 +316,7 @@ impl Server {
           affected_projects.push(project_entry);
         }
       }
+      // Step 3: schedule debounced full diagnostics once per affected project
       for project_entry in &affected_projects {
         let analysis = project_entry
           .host
@@ -405,8 +411,9 @@ impl Server {
   }
 
   // Debounce full project diagnostics so autosave bursts only run the latest snapshot
-  // Sleep on a dedicated short-lived thread so we never block a worker pool thread
+  // Note: sleep on a dedicated short-lived thread so we never block a shared rayon worker thread
   fn schedule_full_diagnostics(&self, analysis: Analysis) {
+    // Step 1: bump generation to supersede any pending debounce timers
     let generation = self
       .full_diagnostic_generation
       .fetch_add(1, Ordering::Relaxed)
@@ -415,15 +422,18 @@ impl Server {
     let last_hashes = Arc::clone(&self.last_diagnostics_hash);
     let sender = self.connection.sender.clone();
     let barrier = self.request_barrier.clone();
+
     let _ = std::thread::Builder::new()
       .name("lsp-diagnostic-debounce".to_string())
       .spawn(move || {
+        // Step 2: wait out the debounce window before claiming a worker thread
         std::thread::sleep(Duration::from_millis(250));
 
         if generation_ref.load(Ordering::Relaxed) != generation {
           return;
         }
 
+        // Step 3: dispatch the full pass onto the worker pool if still latest
         barrier.spawn(move || {
           if generation_ref.load(Ordering::Relaxed) != generation {
             return;
@@ -442,6 +452,7 @@ impl Server {
             }
           };
 
+          // Step 4: send only notifications whose diagnostic hash changed
           send_changed_diagnostics(&sender, &last_hashes, notifications);
         });
       });

@@ -14,10 +14,11 @@ pub fn publish_diagnostics(analysis: &Analysis) -> Vec<Notification> {
   let project = analysis.project;
   let root = project.value(db).root_dir.clone();
 
-  // Find the vault config file path
+  // Step 1: locate the vault config file without cloning the full files map
+  let files = &project.value(db).files;
   let config_path = [root.join("typedown.yaml"), root.join("typedown.yml")]
     .into_iter()
-    .find(|path| project.value(db).files.clone().contains_key(path));
+    .find(|path| files.contains_key(path));
 
   let Some(config_path) = config_path else {
     return vec![];
@@ -28,11 +29,11 @@ pub fn publish_diagnostics(analysis: &Analysis) -> Vec<Notification> {
     None => return vec![],
   };
 
+  // Step 2: evaluate config and map diagnostics to LSP ranges
   let config_result = get_vault_config(db, project);
   let lsp_diagnostics = config_result
     .value(db)
     .diagnostics
-    .clone()
     .iter()
     .map(|diagnostic| to_lsp_diagnostic(diagnostic, &rope))
     .collect();

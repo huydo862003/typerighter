@@ -8,7 +8,6 @@ use rayon::prelude::*;
 use ropey::Rope;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::check_schemas::check_schemas;
-use typedown_lang::db::derived::evaluate::evaluate_config::evaluate_config;
 use typedown_lang::db::derived::evaluate::evaluate_resource::evaluate_resource;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use typedown_lang::db::derived::get_vault_config::get_vault_config;
@@ -56,45 +55,6 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
       ))
     })
     .collect();
-
-  // Config file diagnostics (typedown.yaml)
-  let config_result = evaluate_config(db, project);
-  let config_diagnostics = config_result.value(db).diagnostics.clone();
-  if !config_diagnostics.is_empty() {
-    let root_dir = project.value(db).root_dir.clone();
-    let config_path = root_dir.join("typedown.yaml");
-    let alt_path = root_dir.join("typedown.yml");
-    let path = if files.contains_key(&config_path) {
-      &config_path
-    } else {
-      &alt_path
-    };
-    let scheme = analysis
-      .scheme_map
-      .get(path)
-      .map(|scheme| scheme.as_str())
-      .unwrap_or("file");
-    let uri = path_to_uri(path, scheme);
-    let diagnostics: Vec<Diagnostic> = config_diagnostics
-      .iter()
-      .map(|diagnostic| Diagnostic {
-        range: lsp_types::Range::default(),
-        severity: Some(lsp_types::DiagnosticSeverity::ERROR),
-        code: Some(NumberOrString::String(diagnostic.code_str().into())),
-        source: Some("typedown".into()),
-        message: diagnostic.message(),
-        ..Default::default()
-      })
-      .collect();
-    notifications.push(Notification::new(
-      PublishDiagnostics::METHOD.to_string(),
-      PublishDiagnosticsParams {
-        uri,
-        diagnostics,
-        version: None,
-      },
-    ));
-  }
 
   // Check for duplicate schema files
   let schema_check = check_schemas(db, project);

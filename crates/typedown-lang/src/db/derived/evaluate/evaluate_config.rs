@@ -15,7 +15,7 @@ use crate::syntax::red::RedNode;
 #[query_derived(TypedownDatabase)]
 pub fn evaluate_config<'db>(db: &'db TypedownDatabase, project: Project) -> ResourceResult<'db> {
   let root_dir = project.value(db).root_dir.clone();
-  let files = project.value(db).files.clone();
+  let files = &project.value(db).files;
 
   let yaml_path = root_dir.join("typedown.yaml");
   let yml_path = root_dir.join("typedown.yml");
