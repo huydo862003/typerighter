@@ -62,14 +62,13 @@ pub fn publish_diagnostics_for_project(analysis: &Analysis) -> Vec<Notification>
       .par_iter()
       .filter(|(path, _)| is_content_file(path))
       .filter_map(|(path, file)| {
-        let rope = analysis.file_rope(path)?;
         Some(get_diagnostics_for_file(
           analysis,
           db,
           project,
           path,
           *file,
-          &rope,
+          None,
           DiagnosticsOptions {
             include_lint: false,
           },
@@ -138,7 +137,7 @@ pub fn publish_diagnostics_for_file(analysis: &Analysis, target: &Path) -> Vec<N
     project,
     target,
     *file,
-    &rope,
+    Some(rope),
     DiagnosticsOptions { include_lint: true },
   )]
 }
@@ -149,7 +148,7 @@ fn get_diagnostics_for_file(
   project: Project,
   path: &Path,
   file: File,
-  rope: &Rope,
+  rope: Option<Rope>,
   options: DiagnosticsOptions,
 ) -> Notification {
   // Parse errors
@@ -194,13 +193,20 @@ fn get_diagnostics_for_file(
     }
   }
 
-  let mut lsp_diagnostics: Vec<Diagnostic> = td_diagnostics
-    .iter()
-    .filter_map(|diagnostic| convert_to_lsp_diagnostic(diagnostic, rope))
-    .collect();
+  let mut rope = rope;
+  let mut lsp_diagnostics: Vec<Diagnostic> = Vec::new();
+  if !td_diagnostics.is_empty() {
+    let rope = rope.get_or_insert_with(|| analysis.file_rope(path).unwrap_or_default());
+    lsp_diagnostics.extend(
+      td_diagnostics
+        .iter()
+        .filter_map(|diagnostic| convert_to_lsp_diagnostic(diagnostic, rope)),
+    );
+  }
 
   // Lint warnings (skipped during full vault passes)
   if options.include_lint {
+    let rope = rope.get_or_insert_with(|| analysis.file_rope(path).unwrap_or_default());
     let root = parse_result.value(db).ast.clone().node.clone();
     if let Some(body) = SourceFile::cast(root.clone()).and_then(|source_file| source_file.body()) {
       for diagnostic in lint_markdown(&body) {
