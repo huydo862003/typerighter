@@ -327,8 +327,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@lucide/vue':
-        specifier: ^1.94.0
-        version: 1.94.0(vue@3.5.47(typescript@6.0.3))
+        specifier: ^1.96.0
+        version: 1.96.0(vue@3.5.47(typescript@6.0.3))
       '@shikijs/transformers':
         specifier: ^4.6.0
         version: 4.6.0
@@ -348,8 +348,8 @@ importers:
         specifier: ^7.1.0
         version: 7.1.0
       katex:
-        specifier: ^0.19.1
-        version: 0.19.1
+        specifier: ^0.19.5
+        version: 0.19.5
       picocolors:
         specifier: ^1.1.1
         version: 1.1.1
@@ -809,8 +809,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@lucide/vue@1.94.0':
-    resolution: {integrity: sha512-p5Zn9teNLyrZqF3hC5ZnynqXqOOmw+Ax5d1aZ8QgqvkU1tQ9sI+m2M3AQdz4q2JwGWnkY6sz1q0CpD2jsGIfZQ==}
+  '@lucide/vue@1.96.0':
+    resolution: {integrity: sha512-d7vCKQX8XcYbZHMWEn26w2hkc4uWuqKypY7ig8lt7TSixmMhM0itGukE7M7MM00Jq6ImmwsZozTzpAPRy7vjYg==}
     peerDependencies:
       vue: '>=3.0.1'
 
@@ -2483,8 +2483,8 @@ packages:
   jws@4.0.1:
     resolution: {integrity: sha512-EKI/M/yqPncGUUh44xz0PxSidXFr/+r0pA70+gIYhjv+et7yxM+s29Y+VGDkovRofQem0fs7Uvf4+YmAdyRduA==}
 
-  katex@0.19.1:
-    resolution: {integrity: sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA==}
+  katex@0.19.5:
+    resolution: {integrity: sha512-S25t9vxEtuKec76SkvZRZCef14ft4/fhIqG9ony76PqBg3abLCl48uI0IhljR3kR0MgJ17WiulJ4mOlLha+yBw==}
     hasBin: true
 
   keyv@5.6.0:
@@ -3964,7 +3964,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@lucide/vue@1.94.0(vue@3.5.47(typescript@6.0.3))':
+  '@lucide/vue@1.96.0(vue@3.5.47(typescript@6.0.3))':
     dependencies:
       vue: 3.5.47(typescript@6.0.3)
 
@@ -5883,7 +5883,7 @@ snapshots:
       jwa: 2.0.1
       safe-buffer: 5.1.2
 
-  katex@0.19.1:
+  katex@0.19.5:
     dependencies:
       commander: 15.1.0
 
