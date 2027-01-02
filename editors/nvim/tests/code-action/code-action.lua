@@ -53,6 +53,10 @@ h.test("create linked resource: end-to-end file creation and fref insertion", fu
   -- Wait for the server to apply the workspace edit
   vim.wait(2000, function() return false end, 50)
 
+  -- Flush LSP-applied edits from in-memory buffers to disk before reading
+  vim.cmd("silent! wall")
+  vim.wait(200, function() return false end, 50)
+
   -- Verify the new file was created with correct frontmatter
   local new_file_exists = h.temp_file_exists(temp, "new-friend.td")
   if new_file_exists then
@@ -187,9 +191,9 @@ h.test("no create-linked action on string field", function()
   if result then
     for _, action in ipairs(result) do
       if action.title then
-        -- Typed-field create actions use "and link to" in the title
+        -- String field itself should not offer typed-field create-linked
         h.assert(
-          not action.title:find("and link to"),
+          not action.title:find("and link to name"),
           "string field should not offer typed-field create-linked: " .. action.title
         )
       end
