@@ -179,31 +179,5 @@ name: "ali|"
   );
   let (analysis, uri) = setup_with_content(&content);
   let output = get_completion_snapshot(&analysis, uri, &content, offset);
-  assert_eq!(
-    output,
-    r#"[Class] Collection
-[Class] Directory
-[Class] Event
-[Class] Person
-[Class] TaskRef
-[Keyword] false
-[Keyword] true
-[Variable] alice
-[Variable] birthday
-[Variable] boolean
-[Variable] date
-[Variable] datetime
-[Variable] dict
-[Variable] file
-[Variable] icon
-[Variable] list
-[Variable] math
-[Variable] number
-[Variable] schema
-[Variable] self
-[Variable] string
-[Variable] time
-[Variable] type
-[Variable] vault"#
-  );
+  assert_eq!(output, "EMPTY");
 }

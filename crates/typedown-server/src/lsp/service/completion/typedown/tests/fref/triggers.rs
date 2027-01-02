@@ -266,34 +266,7 @@ assignee: "f|"
   );
   let (analysis, uri) = setup_with_content(&content);
   let output = get_completion_snapshot(&analysis, uri, &content, offset);
-  assert_eq!(
-    output,
-    r#"[Class] Collection
-[Class] Directory
-[Class] Event
-[Class] Person
-[Class] TaskRef
-[Keyword] false
-[Keyword] null
-[Keyword] true
-[Variable] alice
-[Variable] birthday
-[Variable] boolean
-[Variable] date
-[Variable] datetime
-[Variable] dict
-[Variable] file
-[Variable] icon
-[Variable] list
-[Variable] math
-[Variable] number
-[Variable] schema
-[Variable] self
-[Variable] string
-[Variable] time
-[Variable] type
-[Variable] vault"#
-  );
+  assert_eq!(output, "[Keyword] null");
 }
 
 // Arbitrary function call string argument suppresses fref completions regardless of field type
@@ -306,30 +279,7 @@ _type: Directory
 featured: f("|")
 ---
 "#,
-      r#"[Class] Collection
-[Class] Directory
-[Class] Event
-[Class] Person
-[Class] TaskRef
-[Keyword] false
-[Keyword] true
-[Variable] alice
-[Variable] birthday
-[Variable] boolean
-[Variable] date
-[Variable] datetime
-[Variable] dict
-[Variable] file
-[Variable] icon
-[Variable] list
-[Variable] math
-[Variable] number
-[Variable] schema
-[Variable] self
-[Variable] string
-[Variable] time
-[Variable] type
-[Variable] vault"#,
+      "EMPTY",
     ),
     (
       r#"---
@@ -337,30 +287,7 @@ _type: Person
 name: f("|")
 ---
 "#,
-      r#"[Class] Collection
-[Class] Directory
-[Class] Event
-[Class] Person
-[Class] TaskRef
-[Keyword] false
-[Keyword] true
-[Variable] alice
-[Variable] birthday
-[Variable] boolean
-[Variable] date
-[Variable] datetime
-[Variable] dict
-[Variable] file
-[Variable] icon
-[Variable] list
-[Variable] math
-[Variable] number
-[Variable] schema
-[Variable] self
-[Variable] string
-[Variable] time
-[Variable] type
-[Variable] vault"#,
+      "EMPTY",
     ),
   ];
   for (raw_input, expected_output) in cases {
