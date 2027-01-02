@@ -114,6 +114,7 @@ pub fn execute(
     _ => None,
   };
   let file_label = crate::lsp::service::utils::schema::convert_file_name_to_label(&filename);
+  let prefills = collect_matching_source_fields(analysis, db, project, &source_path, &args.schema);
   let frontmatter = build_template(
     db,
     project,
@@ -122,6 +123,7 @@ pub fn execute(
       .as_ref()
       .map(|(field, path)| (field.as_str(), path.as_str())),
     Some(&file_label),
+    Some(&prefills),
   );
 
   // 3. Build the fref text to insert at source cursor
@@ -376,6 +378,125 @@ fn is_schema_field_list(
     .is_some_and(|descriptor| crate::lsp::service::utils::schema::is_list_field(db, descriptor))
 }
 
+// Copy raw frontmatter field values from the source file when the target schema has a
+// non-computed field with the same name and matching type
+fn collect_matching_source_fields(
+  analysis: &Analysis,
+  db: &TypedownDatabase,
+  project: Project,
+  source_path: &Path,
+  target_schema: &str,
+) -> rustc_hash::FxHashMap<String, String> {
+  let mut prefills = rustc_hash::FxHashMap::default();
+  let Some(source_file) = project.value(db).files.get(source_path).copied() else {
+    return prefills;
+  };
+  let Some(source_schema_name) =
+    crate::lsp::service::utils::schema::get_file_schema_name(db, project, source_file)
+  else {
+    return prefills;
+  };
+  let Some(source_content) = analysis.file_rope(source_path).map(|rope| rope.to_string()) else {
+    return prefills;
+  };
+
+  let scope = Scope::new(db, ScopeKind::Project(project));
+  let members_ref = members(db, scope);
+  let members_map = &members_ref.value(db).members;
+
+  let Some(source_sym) = members_map.get(&IStr::new(&source_schema_name)).copied() else {
+    return prefills;
+  };
+  let Some(target_sym) = members_map.get(&IStr::new(target_schema)).copied() else {
+    return prefills;
+  };
+  let Some(source_typ) = evaluate_typ(db, source_sym).value(db).typ.clone() else {
+    return prefills;
+  };
+  let Some(target_typ) = evaluate_typ(db, target_sym).value(db).typ.clone() else {
+    return prefills;
+  };
+  let (Some(source_schema), Some(target_schema_typ)) =
+    (source_typ.as_td_schema_typ(), target_typ.as_td_schema_typ())
+  else {
+    return prefills;
+  };
+
+  let source_entries = extract_frontmatter_raw_entries(&source_content);
+  for (field_name, target_desc) in &target_schema_typ.value(db).fields {
+    if target_desc.computed_func.is_some() {
+      continue;
+    }
+    let Some(source_desc) = source_schema.value(db).fields.get(field_name) else {
+      continue;
+    };
+    if source_desc.computed_func.is_some() {
+      continue;
+    }
+    let (Some(target_field_typ), Some(source_field_typ)) = (
+      target_desc.field_typ.resolve(db),
+      source_desc.field_typ.resolve(db),
+    ) else {
+      continue;
+    };
+    if !typedown_lang::db::types::typecheck::is_subtyp_of(db, &source_field_typ, &target_field_typ)
+    {
+      continue;
+    }
+    if let Some(raw_value) = source_entries.get(field_name.as_str()) {
+      prefills.insert(field_name.to_string(), raw_value.clone());
+    }
+  }
+
+  prefills
+}
+
+// Extract raw YAML field values (everything after `field:`) including indented block list lines
+pub(crate) fn extract_frontmatter_raw_entries(
+  content: &str,
+) -> rustc_hash::FxHashMap<String, String> {
+  let mut entries = rustc_hash::FxHashMap::default();
+  let lines: Vec<&str> = content.lines().collect();
+  if lines.first().map(|line| line.trim()) != Some("---") {
+    return entries;
+  }
+  let Some(closing_line) = lines
+    .iter()
+    .enumerate()
+    .skip(1)
+    .find(|(_, line)| line.trim() == "---")
+    .map(|(index, _)| index)
+  else {
+    return entries;
+  };
+
+  let mut idx = 1;
+  while idx < closing_line {
+    let line = lines[idx];
+    if !line.starts_with(' ')
+      && !line.starts_with('\t')
+      && let Some((key, rest)) = line.split_once(':')
+    {
+      let key = key.trim();
+      if !key.is_empty() && !key.starts_with('#') {
+        let mut value = rest.to_string();
+        let mut next = idx + 1;
+        while next < closing_line && (lines[next].starts_with(' ') || lines[next].starts_with('\t'))
+        {
+          value.push('\n');
+          value.push_str(lines[next]);
+          next += 1;
+        }
+        entries.insert(key.to_string(), value);
+        idx = next;
+        continue;
+      }
+    }
+    idx += 1;
+  }
+  entries
+}
+
 // Build a targeted TextEdit to insert or update a link field inside an existing file's frontmatter
 pub(crate) fn build_frontmatter_link_edit(
   content: &str,
@@ -586,5 +707,17 @@ mod tests {
   fn build_frontmatter_link_edit_returns_none_without_frontmatter() {
     let content = "Just markdown body\n";
     assert!(build_frontmatter_link_edit(content, "owner", "/alice.td", false).is_none());
+  }
+
+  #[test]
+  fn extract_frontmatter_raw_entries_preserves_scalar_and_block_list_values() {
+    let content = "---\n_type: Task\nstatus: \"todo\"\ntags:\n  - \"alpha\"\n  - \"beta\"\n# comment: ignored\n---\n";
+    let entries = extract_frontmatter_raw_entries(content);
+    assert_eq!(entries.get("status").map(String::as_str), Some(" \"todo\""));
+    assert_eq!(
+      entries.get("tags").map(String::as_str),
+      Some("\n  - \"alpha\"\n  - \"beta\"")
+    );
+    assert!(!entries.contains_key("# comment"));
   }
 }

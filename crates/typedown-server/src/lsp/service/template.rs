@@ -1,5 +1,6 @@
 // Shared schema template utilities for code actions and commands
 
+use rustc_hash::FxHashMap;
 use typedown_lang::db::TypedownDatabase;
 use typedown_lang::db::derived::evaluate::evaluate_typ::evaluate_typ;
 use typedown_lang::db::derived::name_resolver::members::members;
@@ -30,7 +31,7 @@ pub fn collect_schemas(
       )
     })
     .map(|(name, _)| {
-      let template = build_template(db, project, name.as_str(), None, label);
+      let template = build_template(db, project, name.as_str(), None, label, None);
       // Strip the _type line and delimiters since init action adds those separately
       let inner = template
         .strip_prefix("---\n")
@@ -70,6 +71,7 @@ pub fn build_template(
   schema_name: &str,
   backward_link: Option<(&str, &str)>,
   label: Option<&str>,
+  prefills: Option<&FxHashMap<String, String>>,
 ) -> String {
   let mut template = format!(
     "---
@@ -108,6 +110,12 @@ _type: {schema_name}
         } else {
           template.push_str(&format!("{field_name}: fref(\"{link_path}\")\n"));
         }
+        continue;
+      }
+
+      // Pre-fill matching non-computed fields copied from the source file
+      if let Some(value) = prefills.and_then(|map| map.get(field_name.as_str())) {
+        template.push_str(&format!("{field_name}:{value}\n"));
         continue;
       }
 
