@@ -1,3 +1,24 @@
+## [0.78.0] - 2027-01-02
+
+### Added
+
+- crates/typedown-server, editors/nvim, editors/vscode
+  - Add frontmatter-wide forward-link code action (handles scalar and list-of-resource fields, disambiguates multiple fields with a `Select` prompt)
+  - Copy matching non-computed source frontmatter fields (including unsaved editor edits and subtype-compatible types) when scaffolding linked resources
+  - Edit existing target frontmatter in place for backward links (scalar, block list, flow list, and missing fields)
+  - Add interactive prompt wizard with numbered `Select` choices (`1,2,3` or exact value), validation roundtrip, and back navigation in Neovim and VSCode; add filename tab-completion relative to the source file directory in Neovim
+  - Suggest declared schema field names inside `follow("...")` and `follow_back(Schema, "...")`
+  - Prefix wrapped `fref` completion labels with `<Schema>: `
+
+### Fixed
+
+- crates/typedown-lang, crates/typedown-server
+  - Block assignments to computed fields on schema instances (`computed-field-assignment`) and exclude computed fields from forward/backward link candidates
+  - Respect list vs scalar field types when generating backward link templates
+  - Generate `# _label` from the deslugified, capitalized filename instead of the schema name for linked resources and empty-file snippets
+  - Suppress `fref` suggestions inside string literal and string-literal-union fields (such as `tags`)
+  - Fix `resolve_relative_path` leading slash at vault root, whole-token matching in `resolve_backward_link_field`, silent empty field fallback, and URI scheme fallback for new files
+
 ## [0.77.2] - 2027-01-02
 
 ### Performance

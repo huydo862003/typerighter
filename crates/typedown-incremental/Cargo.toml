@@ -8,14 +8,14 @@ repository = "https://github.com/Huy-DNA/typerighter"
 
 [dependencies]
 boxcar = "0.2"
-typedown-types = { version = "0.77.2", path = "../typedown-types" }
+typedown-types = { version = "0.78.0", path = "../typedown-types" }
 inventory = "0.3"
 rayon = "1"
 crossbeam-utils = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-typedown-incremental-macros = { version = "0.77.2", path = "macros" }
-typedown-types = { version = "0.77.2", path = "../typedown-types" }
+typedown-incremental-macros = { version = "0.78.0", path = "macros" }
+typedown-types = { version = "0.78.0", path = "../typedown-types" }
 
 [dev-dependencies]
-typedown-macros = { version = "0.77.2", path = "../typedown-macros" }
+typedown-macros = { version = "0.78.0", path = "../typedown-macros" }
