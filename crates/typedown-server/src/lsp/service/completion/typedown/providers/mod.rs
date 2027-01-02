@@ -4,6 +4,7 @@ mod code_block;
 mod container;
 mod emoji;
 mod field_key;
+mod follow_back;
 mod footnote;
 mod fref;
 mod imports;
@@ -37,6 +38,12 @@ pub(super) fn complete(
     CursorPosition::TypeName => Some(type_name::complete(ctx)),
     CursorPosition::MemberAccess { binary } => member_access::complete(ctx, &binary),
     CursorPosition::FrefArg => Some(fref::complete_arg(ctx)),
+    CursorPosition::FollowBackFieldArg { call } => {
+      Some(follow_back::complete_field_arg(ctx, &call))
+    }
+    CursorPosition::FollowFieldArg { call } => {
+      Some(follow_back::complete_follow_field_arg(ctx, &call))
+    }
     CursorPosition::ImportsValue => Some(imports::complete(ctx)),
     CursorPosition::Interpolation => Some(interpolation::complete(ctx)),
     CursorPosition::Value => Some(value::complete(ctx)),

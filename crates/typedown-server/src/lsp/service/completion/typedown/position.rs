@@ -4,9 +4,10 @@
 //! Precedence is the order of the checks in it
 
 use typedown_lang::syntax::ast::YamlMappingEntry;
-use typedown_lang::syntax::ast::{AstNode, BinaryExpr, YamlOpKind};
+use typedown_lang::syntax::ast::{AstNode, BinaryExpr, CallExpr, YamlOpKind};
 use typedown_lang::syntax::red::RedNode;
 use typedown_lang::syntax::syntax_kind::SyntaxKind;
+use typedown_types::istr::IStr;
 
 use crate::core::utils::ast::{containing_fref_expr, find_ancestor, is_in_mapping_value_position};
 use crate::lsp::service::utils::cursor::CursorContext;
@@ -26,6 +27,10 @@ pub(super) enum CursorPosition {
   MemberAccess { binary: BinaryExpr },
   /// Inside the argument of `fref(...)`
   FrefArg,
+  /// Inside the second (field name) argument of `follow_back(Schema, ...)`
+  FollowBackFieldArg { call: RedNode },
+  /// Inside the first (field name) argument of `follow(...)`
+  FollowFieldArg { call: RedNode },
   /// String inside the `_imports` mapping
   ImportsValue,
   /// Inside `${...}`
@@ -94,6 +99,12 @@ pub(super) fn classify(ctx: &CursorContext) -> Option<CursorPosition> {
   }
   if containing_fref_expr(node).is_some() {
     return Some(CursorPosition::FrefArg);
+  }
+  if let Some(call) = is_follow_back_field_arg(node) {
+    return Some(CursorPosition::FollowBackFieldArg { call });
+  }
+  if let Some(call) = is_follow_field_arg(node) {
+    return Some(CursorPosition::FollowFieldArg { call });
   }
   if is_imports_value_position(node) {
     return Some(CursorPosition::ImportsValue);
@@ -225,4 +236,48 @@ fn is_emoji_position(node: &RedNode) -> bool {
     }
   }
   false
+}
+
+// Return the method/function name of a callee (handles both `foo(...)` and `lhs.foo(...)`)
+fn get_callee_name(callee: &RedNode) -> IStr {
+  if let Some(binary) = BinaryExpr::cast(callee.clone())
+    && matches!(binary.op().and_then(|op| op.kind()), Some(YamlOpKind::Dot))
+    && let Some(right) = binary.right()
+  {
+    return right.syntax().text();
+  }
+  callee.text()
+}
+
+// Detect when the cursor is inside the second argument of `follow_back(Schema, <cursor>)`
+fn is_follow_back_field_arg(node: &RedNode) -> Option<RedNode> {
+  let call_node = find_ancestor(node, SyntaxKind::CallExpr)?;
+  let call_expr = CallExpr::cast(call_node.clone())?;
+  let callee = call_expr.callee()?;
+  if get_callee_name(callee.syntax()) != IStr::constant_follow_back() {
+    return None;
+  }
+  // Only trigger inside the second argument (after the comma)
+  let comma = call_node.children().find(|child| child.text() == ",")?;
+  if node.start_offset() <= comma.start_offset() {
+    return None;
+  }
+  Some(call_node)
+}
+
+// Detect when the cursor is inside the first argument of `follow(<cursor>, ...)`
+fn is_follow_field_arg(node: &RedNode) -> Option<RedNode> {
+  let call_node = find_ancestor(node, SyntaxKind::CallExpr)?;
+  let call_expr = CallExpr::cast(call_node.clone())?;
+  let callee = call_expr.callee()?;
+  if get_callee_name(callee.syntax()) != IStr::constant_follow() {
+    return None;
+  }
+  // Only trigger inside the first argument (before any comma)
+  if let Some(comma) = call_node.children().find(|child| child.text() == ",")
+    && node.start_offset() > comma.start_offset()
+  {
+    return None;
+  }
+  Some(call_node)
 }
