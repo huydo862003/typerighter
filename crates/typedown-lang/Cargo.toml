@@ -12,10 +12,8 @@ typedown-incremental = { version = "0.77.2", path = "../typedown-incremental" }
 typedown-types = { version = "0.77.2", path = "../typedown-types" }
 typedown-macros = { version = "0.77.2", path = "../typedown-macros" }
 dashmap = "6.2.1"
-smallvec = "2"
 hashbrown = "0.17.1"
 inventory = "0.3.24"
-bitflags = "2.13.0"
 chrono = "0.4"
 ambassador = "0.5.1"
 derive_more = { version = "2.1.1", features = ["from"] }
