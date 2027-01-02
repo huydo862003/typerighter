@@ -1,6 +1,13 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.78.2] - 2027-01-02
+
+### Fixed
+
+- crates/typedown-server
+  - Suppress bare scope symbols, resource names, and boolean keywords inside quoted string literals during completion
+
 ## [0.78.1] - 2027-01-02
 
 ### Fixed
