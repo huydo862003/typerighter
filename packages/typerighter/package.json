@@ -73,7 +73,7 @@
     "@typerighter/rpc-server": "workspace:*",
     "@vitejs/plugin-vue": "^6.1.1",
     "cac": "^7.1.0",
-    "katex": "^0.19.1",
+    "katex": "^0.19.5",
     "picocolors": "^1.1.1",
     "shiki": "^4.6.1",
     "striptags": "^3.2.0",
