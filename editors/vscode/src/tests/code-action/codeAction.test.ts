@@ -66,8 +66,8 @@ describe('Code Actions', () => {
       new vscode.Range(new vscode.Position(2, 0), new vscode.Position(2, 0)),
     );
 
-    // Filter for schema-typed field actions specifically (not backward links)
-    const typedFieldActions = (actions ?? []).filter((action) => action.title.includes('and link to'));
+    // Filter for the string field itself (not the frontmatter-wide forward link action for other fields)
+    const typedFieldActions = (actions ?? []).filter((action) => action.title.includes('and link to name'));
 
     strictEqual(typedFieldActions.length, 0, 'string field should not offer typed-field create-linked action');
   });
