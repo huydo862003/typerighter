@@ -64,40 +64,122 @@ end
 
 local binary = resolve_lsp_binary()
 
--- Generic prompt resolver for typerighter commands
+-- Parse a select answer: accepts 1-based index or exact choice value
+local function parse_select_answer(input, choices)
+  local trimmed = vim.trim(input)
+  local index = tonumber(trimmed)
+  if index and index >= 1 and index <= #choices and math.floor(index) == index then
+    return choices[index]
+  end
+  for _, choice in ipairs(choices) do
+    if choice == trimmed then
+      return choice
+    end
+  end
+  return nil
+end
+
+-- Generic interactive prompt resolver for typerighter commands
+-- Supports numbered select (1,2,3 or exact value), validation roundtrip, and going back to edit previous steps
 local function resolve_prompts_and_execute(cmd, ctx)
   local args = cmd.arguments and cmd.arguments[1]
   if not args then return end
 
   local prompts = args.prompts or {}
-  if #prompts == 0 then
-    -- No prompts remaining, send directly
-    local client = vim.lsp.get_client_by_id(ctx.client_id)
-    if client then
-      client.request("workspace/executeCommand", {
-        command = cmd.command,
-        arguments = cmd.arguments,
-      })
+  local answers = {}
+
+  local function run_step(step)
+    if step > #prompts then
+      for _, prompt in ipairs(prompts) do
+        args[prompt.field] = answers[prompt.field]
+      end
+      args.prompts = nil
+      local client = vim.lsp.get_client_by_id(ctx.client_id)
+      if client then
+        client.request("workspace/executeCommand", {
+          command = cmd.command,
+          arguments = cmd.arguments,
+        })
+      end
+      return
     end
-    return
+
+    local prompt = prompts[step]
+    local back_hint = step > 1 and " (empty to go back)" or ""
+
+    if prompt.kind == "input" then
+      local default = answers[prompt.field] or prompt.default or ""
+      local input_opts = { prompt = prompt.prompt .. back_hint .. " ", default = default }
+      if prompt.field == "filename" and args.sourceUri then
+        local source_dir = vim.fn.fnamemodify(vim.uri_to_fname(args.sourceUri), ":h")
+        _G._typedown_complete_filenames = function(arg_lead)
+          local pattern = source_dir .. "/" .. (arg_lead or "") .. "*"
+          local matches = vim.fn.glob(pattern, false, true)
+          local results = {}
+          local prefix = source_dir .. "/"
+          for _, match in ipairs(matches) do
+            if match:sub(1, #prefix) == prefix then
+              table.insert(results, match:sub(#prefix + 1))
+            end
+          end
+          return results
+        end
+        input_opts.completion = "customlist,v:lua._typedown_complete_filenames"
+      end
+      vim.ui.input(input_opts, function(value)
+        if value == nil then
+          if step > 1 then
+            run_step(step - 1)
+          end
+          return
+        end
+        local trimmed = vim.trim(value)
+        if trimmed == "" then
+          if step > 1 then
+            run_step(step - 1)
+          else
+            vim.notify("Value cannot be empty", vim.log.levels.WARN)
+            run_step(step)
+          end
+          return
+        end
+        answers[prompt.field] = trimmed
+        run_step(step + 1)
+      end)
+    elseif prompt.kind == "select" then
+      local choices = prompt.choices or {}
+      local numbered = {}
+      for index, choice in ipairs(choices) do
+        table.insert(numbered, string.format("%d. %s", index, choice))
+      end
+      local label = string.format("%s [%s]%s ", prompt.prompt, table.concat(numbered, ", "), back_hint)
+      local default = answers[prompt.field] or ""
+      vim.ui.input({ prompt = label, default = default }, function(value)
+        if value == nil then
+          if step > 1 then
+            run_step(step - 1)
+          end
+          return
+        end
+        if vim.trim(value) == "" and step > 1 then
+          run_step(step - 1)
+          return
+        end
+        local resolved = parse_select_answer(value, choices)
+        if not resolved then
+          vim.notify("Invalid choice. Enter a number (1-" .. #choices .. ") or an exact value.", vim.log.levels.WARN)
+          run_step(step)
+          return
+        end
+        answers[prompt.field] = resolved
+        run_step(step + 1)
+      end)
+    else
+      run_step(step + 1)
+    end
   end
 
-  -- Process the first prompt, then recurse for the rest
-  local prompt = table.remove(prompts, 1)
-
-  if prompt.kind == "input" then
-    vim.ui.input({ prompt = prompt.prompt .. " ", default = prompt.default or "" }, function(value)
-      if not value or value == "" then return end
-      args[prompt.field] = value
-      resolve_prompts_and_execute(cmd, ctx)
-    end)
-  elseif prompt.kind == "select" then
-    vim.ui.select(prompt.choices, { prompt = prompt.prompt }, function(choice)
-      if not choice then return end
-      args[prompt.field] = choice
-      resolve_prompts_and_execute(cmd, ctx)
-    end)
-  end
+  run_step(1)
 end
 
 -- Parse "host:port" into (host, port) components

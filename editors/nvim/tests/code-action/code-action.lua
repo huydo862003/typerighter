@@ -197,4 +197,60 @@ h.test("no create-linked action on string field", function()
   end
 end)
 
+h.test("filename prompt completion suggests existing files in containing directory", function()
+  local temp = h.copy_fixture("basic-vault")
+  h.open_temp(temp, "empty-friend.td")
+  local client = h.wait_for_lsp()
+  h.assert(client, "LSP should attach")
+
+  local captured_opts = nil
+  local orig_input = vim.ui.input
+  vim.ui.input = function(opts, on_confirm)
+    captured_opts = opts
+    -- Cancel immediately so no file is created
+    on_confirm(nil)
+  end
+
+  local source_uri = vim.uri_from_fname(temp .. "/empty-friend.td")
+  local cmd = {
+    command = "_typerighter.createLinkedResource",
+    arguments = {
+      {
+        schema = "Person",
+        sourceUri = source_uri,
+        line = 4,
+        character = 7,
+        insertContext = { kind = "frontmatterValue" },
+        filename = "",
+        prompts = {
+          { kind = "input", field = "filename", prompt = "New Person filename:", default = "untitled" },
+        },
+      },
+    },
+  }
+
+  local handler = client.commands["_typerighter.createLinkedResource"]
+  h.assert(handler, "createLinkedResource command handler should exist")
+  handler(cmd, { client_id = client.id })
+
+  vim.ui.input = orig_input
+
+  h.assert(captured_opts, "vim.ui.input should have been called")
+  h.assert(
+    captured_opts.completion == "customlist,v:lua._typedown_complete_filenames",
+    "filename prompt should configure customlist completion"
+  )
+  local suggestions = _G._typedown_complete_filenames("")
+  local found_alice = false
+  for _, name in ipairs(suggestions) do
+    if name == "alice.td" then
+      found_alice = true
+      break
+    end
+  end
+  h.assert(found_alice, "completion should suggest alice.td from the containing folder")
+
+  h.rm_temp_vault(temp)
+end)
+
 h.finish()
