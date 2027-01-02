@@ -1,3 +1,12 @@
+## [0.77.2] - 2027-01-02
+
+### Performance
+
+- crates/typedown-server, crates/typedown-types
+  - Borrow `project.value(&self.db).files` in `Analysis::file_rope` instead of cloning the full map on every lookup
+  - Use `FxBuildHasher` for `lasso::ThreadedRodeo` in `IStr` instead of `RandomState`
+  - Lazily load `file_rope` in `publish_diagnostics_for_project` only when a file has diagnostics or lint is enabled
+
 ## [0.77.1] - 2027-01-02
 
 ### Performance
