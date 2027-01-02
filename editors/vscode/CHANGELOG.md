@@ -1,6 +1,13 @@
 # Change Log
 
 Full changelog: [CHANGELOG.md](https://github.com/huydo862003/typerighter/blob/main/CHANGELOG.md)
+## [0.78.1] - 2027-01-02
+
+### Fixed
+
+- packages/typerighter
+  - Handle `T[]` array shorthand in `convertPrimitiveTypeToSchema` so union props like `deck?: string | string[]` on builtin components (e.g. `flashcard`) are preserved in `builtin-components.json`
+
 ## [0.78.0] - 2027-01-02
 
 ### Added

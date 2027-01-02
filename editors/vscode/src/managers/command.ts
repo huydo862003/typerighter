@@ -5,16 +5,6 @@ import type {
   LanguageClient,
 } from 'vscode-languageclient/node';
 
-// Parse a select answer: accepts 1-based index or exact choice value
-function parseSelectAnswer (input: string, choices: string[]): string | undefined {
-  const trimmed = input.trim();
-  const index = Number(trimmed);
-  if (Number.isInteger(index) && index >= 1 && index <= choices.length) {
-    return choices[index - 1];
-  }
-  return choices.find((choice) => choice === trimmed);
-}
-
 // Resolve prompts in command args before sending to the LSP server
 // Supports numbered select (1,2,3 or exact value), validation roundtrip, and going back to edit previous steps
 export async function resolvePromptsAndExecute (
@@ -30,25 +20,29 @@ export async function resolvePromptsAndExecute (
   const answers: Record<string, string> = {};
 
   let step = 0;
+
   while (step < prompts.length) {
     const prompt = prompts[step];
-    const backHint = step > 0 ? ' (leave empty to go back)' : '';
+    const backHint = 0 < step ? ' (leave empty to go back)' : '';
 
     if (prompt.kind === 'input') {
       const value = await window.showInputBox({
         prompt: `${prompt.prompt}${backHint}`,
         value: answers[prompt.field] ?? prompt.default ?? '',
       });
+
       if (value === undefined) {
-        if (step > 0) {
+        if (0 < step) {
           step -= 1;
           continue;
         }
+
         return;
       }
       const trimmed = value.trim();
+
       if (trimmed === '') {
-        if (step > 0) {
+        if (0 < step) {
           step -= 1;
           continue;
         }
@@ -64,18 +58,21 @@ export async function resolvePromptsAndExecute (
         prompt: `${prompt.prompt} [${numbered}]${backHint}`,
         value: answers[prompt.field] ?? '',
       });
+
       if (value === undefined) {
-        if (step > 0) {
+        if (0 < step) {
           step -= 1;
           continue;
         }
+
         return;
       }
-      if (value.trim() === '' && step > 0) {
+      if (value.trim() === '' && 0 < step) {
         step -= 1;
         continue;
       }
       const resolved = parseSelectAnswer(value, choices);
+
       if (!resolved) {
         void window.showWarningMessage(`Invalid choice. Enter a number (1-${choices.length}) or an exact value.`);
         continue;
@@ -111,4 +108,16 @@ interface Prompt {
   prompt: string;
   default?: string;
   choices?: string[];
+}
+
+// Parse a select answer: accepts 1-based index or exact choice value
+function parseSelectAnswer (input: string, choices: string[]): string | undefined {
+  const trimmed = input.trim();
+  const index = Number(trimmed);
+
+  if (Number.isInteger(index) && 1 <= index && index <= choices.length) {
+    return choices[index - 1];
+  }
+
+  return choices.find((choice) => choice === trimmed);
 }

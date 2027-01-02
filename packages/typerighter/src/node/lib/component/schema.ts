@@ -204,6 +204,18 @@ function convertPrimitiveTypeToSchema (type: string): JsonSchema | undefined {
         return isNullable ? makeOptional(schema) : schema;
       }
 
+      // Handle array shorthand like 'string[]'
+      if (type.endsWith('[]')) {
+        const inner = convertPrimitiveTypeToSchema(type.slice(0, -2).trim());
+
+        return inner === undefined
+          ? undefined
+          : {
+            type: 'array',
+            items: inner,
+          };
+      }
+
       return undefined;
     }
   }
