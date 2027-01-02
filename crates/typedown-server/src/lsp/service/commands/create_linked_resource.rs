@@ -19,6 +19,7 @@ use typedown_lang::db::derived::typechecker::get_symbol_typ::get_symbol_typ;
 use typedown_lang::db::types::derived::obj_system::TdStaticTyp;
 use typedown_lang::db::types::{Project, Scope, ScopeKind, SymbolKind};
 
+use typedown_types::istr::IStr;
 use typedown_types::path::normalize_path;
 
 use crate::core::analysis::Analysis;
@@ -97,11 +98,11 @@ pub fn execute(
         normalize_path(source_path.strip_prefix(&root_dir).unwrap_or(&source_path));
       // Resolve field at runtime when empty (multi-candidate case)
       let resolved_field = if field.is_empty() {
-        resolve_backward_link_field(db, project, &args.schema, source_schema).unwrap_or_default()
+        resolve_backward_link_field(db, project, &args.schema, source_schema)
       } else {
-        field.clone()
+        Some(field.clone())
       };
-      Some((resolved_field, format!("/{source_relative}")))
+      resolved_field.map(|resolved_field| (resolved_field, format!("/{source_relative}")))
     }
     _ => None,
   };
@@ -126,6 +127,7 @@ pub fn execute(
   let scheme = analysis
     .scheme_map
     .get(&absolute_path)
+    .or_else(|| analysis.scheme_map.get(&source_path))
     .map(String::as_str)
     .unwrap_or("file");
   let new_file_uri = path_to_uri(&absolute_path, scheme);
@@ -214,20 +216,14 @@ fn resolve_relative_path(
   source_path: &Path,
   filename: &str,
 ) -> String {
-  if let Some(dir) = target_dir {
-    format!(
-      "{}/{}",
-      normalize_path(dir.strip_prefix(root_dir).unwrap_or(dir)),
-      filename
-    )
+  let dir = target_dir
+    .as_deref()
+    .unwrap_or_else(|| source_path.parent().unwrap_or(root_dir));
+  let relative_directory = normalize_path(dir.strip_prefix(root_dir).unwrap_or(dir));
+  if relative_directory.is_empty() {
+    filename.to_string()
   } else {
-    let source_dir = source_path.parent().unwrap_or(root_dir);
-    let rel_dir = normalize_path(source_dir.strip_prefix(root_dir).unwrap_or(source_dir));
-    if rel_dir.is_empty() {
-      filename.to_string()
-    } else {
-      format!("{rel_dir}/{filename}")
-    }
+    format!("{relative_directory}/{filename}")
   }
 }
 
@@ -242,7 +238,7 @@ fn find_nearest_schema_directory(
   let mut best: Option<PathBuf> = None;
   let mut best_prefix_length = 0;
 
-  for (path, file) in project.value(db).files.clone().iter() {
+  for (path, file) in &project.value(db).files {
     if !path.starts_with(root_dir) {
       continue;
     }
@@ -286,22 +282,29 @@ fn resolve_backward_link_field(
   source_schema: &str,
 ) -> Option<String> {
   let scope = Scope::new(db, ScopeKind::Project(project));
+  let target_schema_key = IStr::new(target_schema);
   let symbol = *members(db, scope)
     .value(db)
     .members
-    .clone()
-    .get(&typedown_types::istr::IStr::new(target_schema))?;
+    .get(&target_schema_key)?;
   let typ = evaluate_typ(db, symbol).value(db).typ.clone()?;
   let schema = typ.as_td_schema_typ()?;
 
-  for (field_name, descriptor) in schema.value(db).fields.clone() {
+  for (field_name, descriptor) in &schema.value(db).fields {
     let matches = descriptor
       .field_typ
       .resolve(db)
-      .is_some_and(|field_typ| field_typ.display_name(db).contains(source_schema));
+      .is_some_and(|field_typ| display_name_references_schema(&field_typ.display_name(db), source_schema));
     if matches {
       return Some(field_name.to_string());
     }
   }
   None
+}
+
+// Match source_schema as a whole identifier token in display_name rather than a raw substring
+fn display_name_references_schema(display_name: &str, source_schema: &str) -> bool {
+  display_name
+    .split(|ch: char| !(ch.is_alphanumeric() || ch == '_'))
+    .any(|token| token == source_schema)
 }
