@@ -1,4 +1,4 @@
-use super::super::publish_diagnostics_for_project;
+use super::super::super::publish_diagnostics;
 use crate::core::analysis::Analysis;
 use lsp_types::{DiagnosticSeverity, NumberOrString, PublishDiagnosticsParams, Uri};
 use rustc_hash::FxHashMap;
@@ -157,7 +157,7 @@ fn get_short_uri(uri: &Uri) -> &str {
 
 // Serialize project diagnostics into a deterministic snapshot string
 pub(super) fn get_diagnostics_snapshot(analysis: &Analysis) -> String {
-  let notifications = publish_diagnostics_for_project(analysis);
+  let notifications = publish_diagnostics(analysis);
   let mut entries: Vec<(String, u32, u32, String, String)> = Vec::new();
   for notification in notifications {
     let params: PublishDiagnosticsParams =

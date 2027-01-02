@@ -12,7 +12,7 @@ fn diagnostics_should_report_error_for_invalid_vault_configuration() {
   let output = get_diagnostics_snapshot(&analysis);
   assert_eq!(
     output,
-    r#"/vault/typedown.yaml [0:0-0:0] ERROR field-typ-mismatch: Field 'version' type mismatch: expected string"#
+    r#"/vault/typedown.yaml [0:9-0:11] ERROR field-typ-mismatch: Field 'version' type mismatch: expected string"#
   );
 }
 
