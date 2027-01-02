@@ -39,8 +39,10 @@ pub(super) fn complete(ctx: &CursorContext) -> Vec<CompletionItem> {
     ));
   }
 
-  let suppress_fref =
-    inside_str || expected.as_ref().is_some_and(|typ| is_string_literal_or_union(ctx.db, typ));
+  let suppress_fref = inside_str
+    || expected
+      .as_ref()
+      .is_some_and(|typ| is_string_literal_or_union(ctx.db, typ));
 
   items.extend([make_keyword_item("true"), make_keyword_item("false")]);
   push_scope_symbols(ctx, ScopeSymbolOptions { suppress_fref }, &mut items);
