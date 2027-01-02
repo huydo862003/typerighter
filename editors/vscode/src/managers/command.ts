@@ -53,7 +53,9 @@ export async function resolvePromptsAndExecute (
       step += 1;
     } else if (prompt.kind === 'select') {
       const choices = prompt.choices ?? [];
-      const numbered = choices.map((choice, index) => `${index + 1}. ${choice}`).join(', ');
+      const numbered = choices
+        .map((choice, index) => `${index + 1}. ${choice}`)
+        .join(', ');
       const value = await window.showInputBox({
         prompt: `${prompt.prompt} [${numbered}]${backHint}`,
         value: answers[prompt.field] ?? '',
@@ -74,7 +76,9 @@ export async function resolvePromptsAndExecute (
       const resolved = parseSelectAnswer(value, choices);
 
       if (!resolved) {
-        void window.showWarningMessage(`Invalid choice. Enter a number (1-${choices.length}) or an exact value.`);
+        void window.showWarningMessage(
+          `Invalid choice. Enter a number (1-${choices.length}) or an exact value.`,
+        );
         continue;
       }
       answers[prompt.field] = resolved;
@@ -111,7 +115,10 @@ interface Prompt {
 }
 
 // Parse a select answer: accepts 1-based index or exact choice value
-function parseSelectAnswer (input: string, choices: string[]): string | undefined {
+function parseSelectAnswer (
+  input: string,
+  choices: string[],
+): string | undefined {
   const trimmed = input.trim();
   const index = Number(trimmed);
 
