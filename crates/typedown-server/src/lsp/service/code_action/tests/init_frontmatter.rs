@@ -10,9 +10,9 @@ fn code_action_should_offer_schema_initialization_for_empty_frontmatter() {
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
   );
 }
 
@@ -21,7 +21,11 @@ ACTION [quickfix] Initialize as Task
 fn code_action_should_omit_initialization_for_populated_frontmatter() {
   let (analysis, uri) = setup("---\n_type: Task\ntitle: \"hello\"\n---\n");
   let output = get_code_action_snapshot(&analysis, make_params(uri));
-  assert_eq!(output, r#"NONE"#);
+  assert_eq!(
+    output,
+    r#"ACTION [refactor] Create new Person and link to assignee
+  COMMAND _typerighter.createLinkedResource (Create forward link) [{"character":0,"filename":"","insertContext":{"kind":"frontmatterValue"},"line":0,"prompts":[{"default":"untitled","field":"filename","kind":"input","prompt":"Filename:"}],"schema":"Person","sourceUri":"file:///vault/file.td"}]"#
+  );
 }
 
 // Generated initialization templates include schema fields and enum defaults
@@ -32,9 +36,9 @@ fn code_action_should_generate_template_with_schema_fields_and_defaults() {
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
   );
 }
 
@@ -46,9 +50,9 @@ fn code_action_should_insert_frontmatter_delimiters_for_empty_file() {
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n---\n"
+  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n---\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n---\n""#
+  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n---\n""#
   );
 }
 
@@ -64,9 +68,9 @@ Some prose content here.
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n---\n"
+  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n---\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n---\n"
+  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n---\n"
 ACTION [refactor] Create new file and link here
   COMMAND _typerighter.createLinkedResource (Create linked resource) [{"character":0,"filename":"","insertContext":{"kind":"markdownBody"},"line":0,"prompts":[{"choices":["Person","Task"],"field":"schema","kind":"select","prompt":"Schema:"},{"default":"untitled","field":"filename","kind":"input","prompt":"Filename:"}],"schema":"","sourceUri":"file:///vault/file.td"}]"#
   );
@@ -85,9 +89,9 @@ More content
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n---\n"
+  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n---\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n---\n"
+  EDIT /vault/file.td [0:0-0:0] -> "---\n_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n---\n"
 ACTION [refactor] Create new file and link here
   COMMAND _typerighter.createLinkedResource (Create linked resource) [{"character":0,"filename":"","insertContext":{"kind":"markdownBody"},"line":0,"prompts":[{"choices":["Person","Task"],"field":"schema","kind":"select","prompt":"Schema:"},{"default":"untitled","field":"filename","kind":"input","prompt":"Filename:"}],"schema":"","sourceUri":"file:///vault/file.td"}]"#
   );
@@ -104,9 +108,9 @@ fn code_action_should_insert_inside_opening_delimiter_when_closing_is_missing() 
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
   );
 }
 
@@ -122,8 +126,8 @@ fn code_action_should_insert_inside_existing_empty_frontmatter_delimiters() {
   assert_eq!(
     output,
     r#"ACTION [quickfix] Initialize as Person
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"Person\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Person\n# _label: \"File\"\n# _icon: icon.file\nactive: false\nname: \"\"\n"
 ACTION [quickfix] Initialize as Task
-  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"Task\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
+  EDIT /vault/file.td [1:0-1:0] -> "_type: Task\n# _label: \"File\"\n# _icon: icon.file\n# assignee: \"\"\nstatus: \"done\"\ntitle: \"\"\n""#
   );
 }

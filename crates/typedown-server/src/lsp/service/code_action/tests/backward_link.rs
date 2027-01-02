@@ -32,5 +32,9 @@ title: "hello"
 "#,
   );
   let output = get_code_action_snapshot(&analysis, make_params_at(uri, 2, 0));
-  assert_eq!(output, r#"NONE"#);
+  assert_eq!(
+    output,
+    r#"ACTION [refactor] Create new Person and link to assignee
+  COMMAND _typerighter.createLinkedResource (Create forward link) [{"character":0,"filename":"","insertContext":{"kind":"frontmatterValue"},"line":2,"prompts":[{"default":"untitled","field":"filename","kind":"input","prompt":"Filename:"}],"schema":"Person","sourceUri":"file:///vault/file.td"}]"#
+  );
 }

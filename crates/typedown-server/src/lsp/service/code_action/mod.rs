@@ -27,6 +27,7 @@ use crate::lsp::service::commands::create_linked_resource::{
   CreateLinkedResourceArgs, InsertContext,
 };
 use crate::lsp::service::template::{collect_schema_names, collect_schemas, slugify};
+use crate::lsp::service::utils::schema::{convert_file_name_to_label, find_forward_link_fields};
 
 pub fn resolve_code_action(
   analysis: &Analysis,
@@ -84,7 +85,11 @@ pub fn resolve_code_action(
       }
     };
 
-    for (name, template) in collect_schemas(db, project) {
+    let file_label = path
+      .file_name()
+      .and_then(|name| name.to_str())
+      .map(convert_file_name_to_label);
+    for (name, template) in collect_schemas(db, project, file_label.as_deref()) {
       let new_text = if has_delimiters {
         format!(
           "_type: {name}
@@ -121,16 +126,27 @@ _type: {name}
   let offset = lsp_position_to_byte_offset(&rope, params.range.start)?;
   if let Some(node) = node_at_offset(root, offset.saturating_sub(1)) {
     // 1. Schema-typed frontmatter field
-    if let Some(action) = create_linked_for_typed_field(db, project, file, &node, &params) {
-      actions.push(lsp_types::CodeActionOrCommand::CodeAction(action));
-    }
+    let has_field_forward_link =
+      if let Some(action) = create_linked_for_typed_field(db, project, file, &node, &params) {
+        actions.push(lsp_types::CodeActionOrCommand::CodeAction(action));
+        true
+      } else {
+        false
+      };
 
     // 2. Markdown body
     if let Some(action) = create_linked_for_markdown_body(db, project, &node, &params, &rope) {
       actions.push(lsp_types::CodeActionOrCommand::CodeAction(action));
     }
 
-    // 3. Backward link (from frontmatter or markdown body)
+    // 3. Frontmatter-wide forward link (when cursor is not directly on a typed field)
+    if !has_field_forward_link
+      && let Some(action) = create_forward_link_from_schema(db, project, file, &node, &params)
+    {
+      actions.push(lsp_types::CodeActionOrCommand::CodeAction(action));
+    }
+
+    // 4. Backward link (from frontmatter or markdown body)
     if let Some(action) = create_backward_link(db, project, file, &node, &params) {
       actions.push(lsp_types::CodeActionOrCommand::CodeAction(action));
     }
@@ -157,6 +173,83 @@ _type: {name}
   Some(actions)
 }
 
+// Trigger from anywhere in frontmatter or body when the file's schema has non-computed resource fields
+fn create_forward_link_from_schema(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  node: &RedNode,
+  params: &CodeActionParams,
+) -> Option<CodeAction> {
+  let in_frontmatter = find_ancestor(node, SyntaxKind::YamlFrontmatter).is_some();
+  let in_body = find_ancestor(node, SyntaxKind::MdBody).is_some();
+  if !in_frontmatter && !in_body {
+    return None;
+  }
+
+  let candidates = find_forward_link_fields(db, project, file);
+  if candidates.is_empty() {
+    return None;
+  }
+
+  let mut prompts = Vec::new();
+  let (schema, insert_context, title) = if candidates.len() == 1 {
+    let (field_name, target_schema, is_list) = &candidates[0];
+    let context = if *is_list {
+      InsertContext::FrontmatterListItem
+    } else {
+      InsertContext::FrontmatterValue
+    };
+    (
+      target_schema.clone(),
+      context,
+      format!("Create new {target_schema} and link to {field_name}"),
+    )
+  } else {
+    let choices: Vec<String> = candidates
+      .iter()
+      .map(|(field_name, target_schema, _)| format!("{field_name} ({target_schema})"))
+      .collect();
+    prompts.push(commands::Prompt::Select {
+      field: "field".to_string(),
+      prompt: "Field to link from:".to_string(),
+      choices,
+    });
+    (
+      String::new(),
+      InsertContext::FrontmatterValue,
+      "Create new file linking forward".to_string(),
+    )
+  };
+
+  prompts.push(commands::Prompt::Input {
+    field: "filename".to_string(),
+    prompt: "Filename:".to_string(),
+    default: Some("untitled".to_string()),
+  });
+
+  let args = CreateLinkedResourceArgs {
+    schema,
+    source_uri: params.text_document.uri.as_str().to_string(),
+    line: params.range.start.line,
+    character: params.range.start.character,
+    insert_context,
+    filename: String::new(),
+    prompts,
+  };
+
+  Some(CodeAction {
+    title,
+    kind: Some(CodeActionKind::REFACTOR),
+    command: Some(Command {
+      title: "Create forward link".to_string(),
+      command: commands::CREATE_LINKED_RESOURCE.to_string(),
+      arguments: Some(vec![serde_json::to_value(args).ok()?]),
+    }),
+    ..Default::default()
+  })
+}
+
 // Trigger on schema-typed frontmatter fields (e.g., assignee: on a Task with type Person)
 fn create_linked_for_typed_field(
   db: &TypedownDatabase,
@@ -170,6 +263,11 @@ fn create_linked_for_typed_field(
     .key()?
     .as_str()
     .to_string();
+
+  // Computed fields cannot be assigned on instances
+  if is_computed_field_on_file(db, project, file, &key_text) {
+    return None;
+  }
 
   let typ = resolve_entry_type(db, project, file, node, &entry)?;
   let schema_name = extract_schema_name(db, &typ)?;
@@ -297,17 +395,27 @@ fn create_backward_link(
 
   let mut prompts = vec![];
 
+  let mut unique_schemas: Vec<String> = candidates
+    .iter()
+    .map(|(schema, _)| schema.clone())
+    .collect();
+  unique_schemas.dedup();
+
   let (schema, field) = if candidates.len() == 1 {
     candidates[0].clone()
+  } else if unique_schemas.len() == 1 {
+    let field_choices: Vec<String> = candidates.iter().map(|(_, field)| field.clone()).collect();
+    prompts.push(commands::Prompt::Select {
+      field: "field".to_string(),
+      prompt: "Field to link back with:".to_string(),
+      choices: field_choices,
+    });
+    (unique_schemas[0].clone(), String::new())
   } else {
-    let choices: Vec<String> = candidates
-      .iter()
-      .map(|(schema, _)| schema.clone())
-      .collect();
     prompts.push(commands::Prompt::Select {
       field: "schema".to_string(),
       prompt: "Schema to create:".to_string(),
-      choices,
+      choices: unique_schemas.clone(),
     });
     // Field will be resolved at execution time from the chosen schema
     (String::new(), String::new())
@@ -319,8 +427,8 @@ fn create_backward_link(
     default: Some("untitled".to_string()),
   });
 
-  let title = if candidates.len() == 1 {
-    format!("Create new {} linking back here", candidates[0].0)
+  let title = if unique_schemas.len() == 1 {
+    format!("Create new {} linking back here", unique_schemas[0])
   } else {
     "Create new file linking back here".to_string()
   };
@@ -348,6 +456,40 @@ fn create_backward_link(
     }),
     ..Default::default()
   })
+}
+
+// Check if a field on the file's schema is computed
+fn is_computed_field_on_file(
+  db: &TypedownDatabase,
+  project: Project,
+  file: File,
+  field_name: &str,
+) -> bool {
+  let Some(schema_name) = get_file_schema_name(db, project, file) else {
+    return false;
+  };
+  let scope = Scope::new(db, ScopeKind::Project(project));
+  let schema_key = IStr::new(&schema_name);
+  let Some(symbol) = members(db, scope)
+    .value(db)
+    .members
+    .get(&schema_key)
+    .copied()
+  else {
+    return false;
+  };
+  let Some(typ) = evaluate_typ(db, symbol).value(db).typ.clone() else {
+    return false;
+  };
+  let Some(schema) = typ.as_td_schema_typ() else {
+    return false;
+  };
+  let field_key = IStr::new(field_name);
+  schema
+    .value(db)
+    .fields
+    .get(&field_key)
+    .is_some_and(|descriptor| descriptor.computed_func.is_some())
 }
 
 // Resolve the declared type of a mapping entry's value
@@ -451,6 +593,10 @@ fn find_schemas_with_field_typed_as(
     };
 
     for (field_name, descriptor) in &schema.value(db).fields {
+      // Computed fields cannot be assigned on instances
+      if descriptor.computed_func.is_some() {
+        continue;
+      }
       let field_references_source = descriptor
         .field_typ
         .resolve(db)
@@ -461,7 +607,7 @@ fn find_schemas_with_field_typed_as(
     }
   }
 
-  results.sort_by(|left, right| left.0.cmp(&right.0));
+  results.sort();
   results
 }
 

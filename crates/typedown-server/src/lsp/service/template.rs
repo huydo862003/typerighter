@@ -11,7 +11,11 @@ use typedown_lang::db::types::{
 pub use typedown_lang::db::utils::slugify;
 
 // Collect all user-defined schemas with their field templates (for init actions)
-pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, String)> {
+pub fn collect_schemas(
+  db: &TypedownDatabase,
+  project: Project,
+  label: Option<&str>,
+) -> Vec<(String, String)> {
   let scope = Scope::new(db, ScopeKind::Project(project));
 
   members(db, scope)
@@ -26,7 +30,7 @@ pub fn collect_schemas(db: &TypedownDatabase, project: Project) -> Vec<(String, 
       )
     })
     .map(|(name, _)| {
-      let template = build_template(db, project, name.as_str(), None);
+      let template = build_template(db, project, name.as_str(), None, label);
       // Strip the _type line and delimiters since init action adds those separately
       let inner = template
         .strip_prefix("---\n")
@@ -65,6 +69,7 @@ pub fn build_template(
   project: Project,
   schema_name: &str,
   backward_link: Option<(&str, &str)>,
+  label: Option<&str>,
 ) -> String {
   let mut template = format!(
     "---
@@ -82,22 +87,27 @@ _type: {schema_name}
 
   if let Some(schema) = typ.as_ref().and_then(|typ| typ.as_td_schema_typ()) {
     // Builtin metadata fields
-    template.push_str(&format!("# _label: \"{schema_name}\"\n"));
+    let display_label = label.unwrap_or(schema_name);
+    template.push_str(&format!("# _label: \"{display_label}\"\n"));
     template.push_str("# _icon: icon.file\n");
 
     let mut fields: Vec<_> = schema.value(db).fields.clone().into_iter().collect();
     fields.sort_by(|(left, _), (right, _)| left.as_str().cmp(right.as_str()));
     for (field_name, descriptor) in fields {
-      // Pre-fill backward link field
-      if let Some((link_field, link_path)) = backward_link
-        && field_name == link_field
-      {
-        template.push_str(&format!("{field_name}: fref(\"{link_path}\")\n"));
+      // Skip computed fields (auto-calculated, user cannot fill these)
+      if descriptor.computed_func.is_some() {
         continue;
       }
 
-      // Skip computed fields (auto-calculated, user doesn't fill these)
-      if descriptor.computed_func.is_some() {
+      // Pre-fill backward link field, respecting list vs scalar type
+      if let Some((link_field, link_path)) = backward_link
+        && field_name == link_field
+      {
+        if crate::lsp::service::utils::schema::is_list_field(db, &descriptor) {
+          template.push_str(&format!("{field_name}:\n  - fref(\"{link_path}\")\n"));
+        } else {
+          template.push_str(&format!("{field_name}: fref(\"{link_path}\")\n"));
+        }
         continue;
       }
 
